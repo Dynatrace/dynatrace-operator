@@ -6,7 +6,8 @@ data:
             protocol:
                 otlp:
                     tls:
-                        insecure: true
+                        ca_file: /tls/auto/ca.crt
+                        server_name_override: pm-gateway.dynatrace
             resolver:
                 k8s:
                     ports:

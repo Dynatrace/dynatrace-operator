@@ -24,6 +24,7 @@ const (
 type ReceiverOpts struct {
 	CertFile string
 	KeyFile  string
+	ReloadInterval string
 }
 
 // https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.157.0/receiver/statsdreceiver/protocol/protocol.go#L47
@@ -38,9 +39,9 @@ type timerHistogramMapping struct {
 	Histogram    histogramConfig `mapstructure:"histogram"`
 }
 
-func (b *Builder) OTLPReceiver(protocol string, port int) *Builder {
+func (b *Builder) OTLPReceiver(protocol string, port int, opts ReceiverOpts) *Builder {
 	return b.Receiver(OTLPID, map[string]any{"protocols": map[string]any{
-		protocol: buildReceiverConfig(port, ReceiverOpts{}),
+		protocol: buildReceiverConfig(port, opts),
 	}})
 }
 
@@ -100,6 +101,10 @@ func buildReceiverConfig(port int, opts ReceiverOpts) map[string]any {
 
 		if opts.KeyFile != "" {
 			tls["key_file"] = opts.KeyFile
+		}
+
+		if opts.ReloadInterval != "" {
+			tls["reload_interval"] = opts.ReloadInterval
 		}
 
 		cfg["tls"] = tls

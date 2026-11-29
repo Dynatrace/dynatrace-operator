@@ -33,6 +33,9 @@ type scraperConfigData struct {
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
+
+	// GatewayCAFile is the root CA the gateway's server certificate is verified against. Empty disables TLS to the gateway.
+	GatewayCAFile string
 }
 
 func buildConfig(data scraperConfigData) *otelcfg.Config {
@@ -46,13 +49,18 @@ func buildConfig(data scraperConfigData) *otelcfg.Config {
 }
 
 func buildLoadBalancingExporter(data scraperConfigData) component.Config {
+	tls := map[string]any{"insecure": true}
+	if data.GatewayCAFile != "" {
+		tls = map[string]any{
+			"ca_file": data.GatewayCAFile,
+			// The resolver dials the gateway pods by IP, the certificate is issued for the Service.
+			"server_name_override": data.GatewayService,
+		}
+	}
+
 	return map[string]any{
 		"protocol": map[string]any{
-			// The gateway is reached over the cluster-internal network; the hop is
-			// not encrypted, so the exporter must not attempt a TLS handshake.
-			"otlp": map[string]any{
-				"tls": map[string]any{"insecure": true},
-			},
+			"otlp": map[string]any{"tls": tls},
 		},
 		"resolver": map[string]any{
 			"k8s": map[string]any{
