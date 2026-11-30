@@ -250,6 +250,7 @@ func TestEnsureClientCertSecret(t *testing.T) {
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.Equal(t, serviceName+"."+ownerNamespace, leaf.Subject.CommonName)
+		assert.Contains(t, leaf.DNSNames, serviceName+"."+ownerNamespace+".svc")
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage)
 
 		hash2, err := issuer.EnsureClientCertSecret(t.Context(), owner, secretName)
