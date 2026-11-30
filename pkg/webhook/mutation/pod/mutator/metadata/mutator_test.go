@@ -18,6 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/installconfig"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sresource"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
@@ -574,6 +575,112 @@ func TestMutate_ResourceAttributes(t *testing.T) {
 			for _, notWant := range tc.notWantArgs {
 				assert.NotContains(t, request.InstallContainer.Args, notWant)
 			}
+		})
+	}
+}
+
+func TestMutateInjectPullSecretReferenceFF(t *testing.T) {
+	pod := corev1.Pod{
+		Namespace: "test",
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				Name:       "owner",
+				APIVersion: "v1",
+				Kind:       "ReplicationController",
+				Controller: new(true),
+			},
+		},
+	}
+
+	owner := &corev1.ReplicationController{
+		APIVersion: "v1",
+		Kind:       "ReplicationController",
+		Name:       "owner",
+		Namespace:  pod.Namespace,
+	}
+
+	createTestMutationRequest := func(t *testing.T) *dtwebhook.MutationRequest {
+		return &dtwebhook.MutationRequest{
+			Context: t.Context(),
+			BaseRequest: &dtwebhook.BaseRequest{
+				Namespace: &corev1.Namespace{
+					Name: pod.Namespace,
+				},
+				Pod: pod.DeepCopy(),
+				DynaKube: &dynakube.DynaKube{
+					Spec: dynakube.DynaKubeSpec{},
+				},
+			},
+			InstallContainer: &corev1.Container{},
+		}
+	}
+
+	testCases := []struct {
+		name             string
+		customPullSecret string
+		annotations      map[string]string
+		helmEnv          string
+		podRefs          []corev1.LocalObjectReference
+
+		refs []corev1.LocalObjectReference
+	}{
+		{
+			name:             "ff disabled",
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{},
+		},
+		{
+			name:             "ff enabled, CR customPullSecret",
+			customPullSecret: "cr",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}},
+		},
+		{
+			name:        "ff enabled, Helm customPullSecret",
+			annotations: map[string]string{exp.InjectPullSecretReference: "true"},
+			helmEnv:     "helm",
+			refs:        []corev1.LocalObjectReference{{Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets, no duplication",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			podRefs:          []corev1.LocalObjectReference{{Name: "cr"}},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+	}
+
+	assertPullSecrets := func(t *testing.T, podImagePullSecrets []corev1.LocalObjectReference, references ...corev1.LocalObjectReference) {
+		assert.Len(t, podImagePullSecrets, len(references))
+		for _, ref := range references {
+			assert.Contains(t, podImagePullSecrets, ref)
+		}
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			request := createTestMutationRequest(t)
+			request.DynaKube.Annotations = tc.annotations
+			request.DynaKube.Spec.CustomPullSecret = tc.customPullSecret
+			if tc.helmEnv != "" {
+				t.Setenv(k8senv.DTOperatorPullSecretEnvName, tc.helmEnv)
+			}
+			request.Pod.Spec.ImagePullSecrets = tc.podRefs
+
+			mut := NewMutator(fake.NewClient(owner, pod.DeepCopy()))
+			err := mut.Mutate(request)
+			require.NoError(t, err)
+
+			assertPullSecrets(t, request.Pod.Spec.ImagePullSecrets, tc.refs...)
 		})
 	}
 }

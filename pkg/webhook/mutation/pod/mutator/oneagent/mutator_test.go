@@ -396,6 +396,78 @@ func TestReinvoke(t *testing.T) {
 	})
 }
 
+func TestMutateInjectPullSecretReferenceFF(t *testing.T) {
+	mut := NewMutator()
+
+	testCases := []struct {
+		name             string
+		customPullSecret string
+		annotations      map[string]string
+		helmEnv          string
+		podRefs          []corev1.LocalObjectReference
+
+		refs []corev1.LocalObjectReference
+	}{
+		{
+			name:             "ff disabled",
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{},
+		},
+		{
+			name:             "ff enabled, CR customPullSecret",
+			customPullSecret: "cr",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}},
+		},
+		{
+			name:        "ff enabled, Helm customPullSecret",
+			annotations: map[string]string{exp.InjectPullSecretReference: "true"},
+			helmEnv:     "helm",
+			refs:        []corev1.LocalObjectReference{{Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets, no duplication",
+			annotations:      map[string]string{exp.InjectPullSecretReference: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			podRefs:          []corev1.LocalObjectReference{{Name: "cr"}},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+	}
+
+	assertPullSecrets := func(t *testing.T, podImagePullSecrets []corev1.LocalObjectReference, references ...corev1.LocalObjectReference) {
+		assert.Len(t, podImagePullSecrets, len(references))
+		for _, ref := range references {
+			assert.Contains(t, podImagePullSecrets, ref)
+		}
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			request := createTestMutationRequestWithoutInjectedContainers(t)
+			request.DynaKube.Annotations = tc.annotations
+			request.DynaKube.Spec.CustomPullSecret = tc.customPullSecret
+			if tc.helmEnv != "" {
+				t.Setenv(k8senv.DTOperatorPullSecretEnvName, tc.helmEnv)
+			}
+			request.Pod.Spec.ImagePullSecrets = tc.podRefs
+
+			err := mut.Mutate(request)
+			require.NoError(t, err)
+
+			assertPullSecrets(t, request.Pod.Spec.ImagePullSecrets, tc.refs...)
+		})
+	}
+}
+
 func TestAddOneAgentToContainer(t *testing.T) {
 	kubeSystemUUID := "my uuid"
 	networkZone := "my zone"
