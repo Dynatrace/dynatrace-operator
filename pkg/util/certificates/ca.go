@@ -131,12 +131,6 @@ func ParseCertificatePEM(data []byte) (*x509.Certificate, error) {
 	return x509.ParseCertificate(block.Bytes)
 }
 
-// IssueServerCert issues a new server certificate (and key) for the given DNS names, signed by the CA.
-// The validity is clamped to the validity of the CA.
-func (ca *CA) IssueServerCert(dnsNames []string, now time.Time, validity time.Duration) ([]byte, []byte, error) {
-	return ca.IssueCert(dnsNames, x509.ExtKeyUsageServerAuth, now, validity)
-}
-
 // IssueCert issues a new leaf certificate (and key) for the given DNS names and extended key usage
 // (server or client auth for mTLS), signed by the CA. The first DNS name is used as common name.
 // The validity is clamped to the validity of the CA.
