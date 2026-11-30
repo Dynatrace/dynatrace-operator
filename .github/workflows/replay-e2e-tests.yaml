@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   run-in-k8s:
-    name: Run in Kubernetes latest ( main)
+    name: Run in Kubernetes latest (main)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -26,7 +26,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in Kubernetes latest ( main)
+          JOB_NAME: Run in Kubernetes latest (main)
           E2E_ENVIRONMENT: k8s
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -38,7 +38,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-k8s-platform-token:
-    name: Run in Kubernetes latest ( main) (platform token)
+    name: Run in Kubernetes latest (main) (platform token)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -52,7 +52,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in Kubernetes latest ( main) (platform token)
+          JOB_NAME: Run in Kubernetes latest (main) (platform token)
           E2E_ENVIRONMENT: k8s-platform-token
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -64,7 +64,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-k8s-phase3:
-    name: Run in Kubernetes latest ( main) (phase 3)
+    name: Run in Kubernetes latest (main) (phase 3)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -78,7 +78,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in Kubernetes latest ( main) (phase 3)
+          JOB_NAME: Run in Kubernetes latest (main) (phase 3)
           E2E_ENVIRONMENT: k8s-phase3
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-ocp:
-    name: Run in OpenShift latest ( main)
+    name: Run in OpenShift latest (main)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -104,7 +104,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in OpenShift latest ( main)
+          JOB_NAME: Run in OpenShift latest (main)
           E2E_ENVIRONMENT: ocp
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -116,7 +116,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-ocp-platform-token:
-    name: Run in OpenShift latest ( main) (platform token)
+    name: Run in OpenShift latest (main) (platform token)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -130,7 +130,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in OpenShift latest ( main) (platform token)
+          JOB_NAME: Run in OpenShift latest (main) (platform token)
           E2E_ENVIRONMENT: ocp-platform-token
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -142,7 +142,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-ocp-olm:
-    name: Run OLM in OpenShift latest ( main)
+    name: Run OLM in OpenShift latest (main)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -156,7 +156,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run OLM in OpenShift latest ( main)
+          JOB_NAME: Run OLM in OpenShift latest (main)
           E2E_ENVIRONMENT: ocp-olm
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -168,7 +168,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-ocp-olm-platform-token:
-    name: Run OLM in OpenShift latest ( main) (platform token)
+    name: Run OLM in OpenShift latest (main) (platform token)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -182,7 +182,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run OLM in OpenShift latest ( main) (platform token)
+          JOB_NAME: Run OLM in OpenShift latest (main) (platform token)
           E2E_ENVIRONMENT: ocp-olm-platform-token
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
@@ -194,7 +194,7 @@ jobs:
           if-no-files-found: ignore
 
   run-in-ocp-fips:
-    name: Run in FIPS OpenShift ( main)
+    name: Run in FIPS OpenShift (main)
     runs-on: ubuntu-26.04
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
@@ -208,7 +208,7 @@ jobs:
       - name: Replay e2e test
         id: run_e2e_test
         env:
-          JOB_NAME: Run in FIPS OpenShift ( main)
+          JOB_NAME: Run in FIPS OpenShift (main)
           E2E_ENVIRONMENT: ocp-fips
         run: ./hack/e2e-replay/replay.sh
       - name: Upload test results
