@@ -66,11 +66,11 @@ func Feature(t *testing.T) features.Feature {
 
 	builder.Assess("created PrometheusMonitoring", k8sobject.Create(pm))
 	builder.Assess("PrometheusMonitoring becomes ready", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
-	builder.Assess("self-monitoring collector is ready", k8sobject.Expect(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
 
 	var previousTargetAllocatorImage, previousScraperImage, previousGatewayImage string
 
@@ -85,9 +85,9 @@ func Feature(t *testing.T) features.Feature {
 	}))
 	builder.Assess("PrometheusMonitoring is deploying", waitForPhase(pm, status.Deploying))
 	builder.Assess("PrometheusMonitoring becomes ready after update", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready after update", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready after update", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready after update", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready after update", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready after update", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready after update", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
 	builder.Assess("resolved images changed", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
 		return pm.Status.TargetAllocator.ResolvedImage != previousTargetAllocatorImage &&
@@ -136,11 +136,11 @@ func PublicRegistry(t *testing.T) features.Feature {
 
 	builder.Assess("created PrometheusMonitoring", k8sobject.Create(pm))
 	builder.Assess("PrometheusMonitoring becomes ready", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
-	builder.Assess("self-monitoring collector is ready", k8sobject.Expect(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
 
 	builder.Teardown(k8sobject.Delete(pm))
 
