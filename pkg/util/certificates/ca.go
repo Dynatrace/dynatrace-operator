@@ -135,24 +135,17 @@ func ParseCertificatePEM(data []byte) (*x509.Certificate, error) {
 // IssueServerCert issues a new server certificate (and key) for the given DNS names, signed by the CA.
 // The validity is clamped to the validity of the CA.
 func (ca *CA) IssueServerCert(dnsNames []string, now time.Time, validity time.Duration) ([]byte, []byte, error) {
+	return ca.IssueCert(dnsNames, x509.ExtKeyUsageServerAuth, now, validity)
+}
+
+// IssueCert issues a new leaf certificate (and key) for the given DNS names and extended key usage
+// (server or client auth for mTLS), signed by the CA. The first DNS name is used as common name.
+// The validity is clamped to the validity of the CA.
+func (ca *CA) IssueCert(dnsNames []string, usage x509.ExtKeyUsage, now time.Time, validity time.Duration) ([]byte, []byte, error) {
 	if len(dnsNames) == 0 {
 		return nil, nil, errors.New("at least one DNS name is required")
 	}
 
-	return ca.issue(dnsNames[0], dnsNames, x509.ExtKeyUsageServerAuth, now, validity)
-}
-
-// IssueClientCert issues a new client certificate (and key) for mTLS with the given common name, signed by the CA.
-// The validity is clamped to the validity of the CA.
-func (ca *CA) IssueClientCert(commonName string, now time.Time, validity time.Duration) ([]byte, []byte, error) {
-	if commonName == "" {
-		return nil, nil, errors.New("a common name is required")
-	}
-
-	return ca.issue(commonName, nil, x509.ExtKeyUsageClientAuth, now, validity)
-}
-
-func (ca *CA) issue(commonName string, dnsNames []string, usage x509.ExtKeyUsage, now time.Time, validity time.Duration) ([]byte, []byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to generate key: %w", err)
@@ -164,7 +157,7 @@ func (ca *CA) issue(commonName string, dnsNames []string, usage x509.ExtKeyUsage
 	}
 
 	subject := defaultCertSubject
-	subject.CommonName = commonName
+	subject.CommonName = dnsNames[0]
 
 	notAfter := now.Add(validity)
 	if notAfter.After(ca.Cert.NotAfter) {

@@ -84,61 +84,28 @@ func NewIssuer(clt client.Client, operatorNamespace, componentName, serviceName 
 // The certificate is re-issued if the service or the CA changed, or if it is about to expire.
 // It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
 func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
-	if owner == nil || owner.GetNamespace() == "" {
-		return "", errors.New("owner with a namespace is required to ensure a server certificate secret")
-	}
-
-	if i.serviceName == "" {
-		return "", errors.New("service name is required to ensure a server certificate secret")
-	}
-
-	dnsNames := serviceDNSNames(i.serviceName, owner.GetNamespace())
-	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
-
-	return i.ensureCertSecret(ctx, owner, secretName,
-		func(leaf *x509.Certificate) bool {
-			return slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want)
-		},
-		func(ca *certificates.CA, now time.Time) ([]byte, []byte, error) {
-			return ca.IssueServerCert(dnsNames, now, certificates.ServerCertDuration)
-		},
-	)
+	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageServerAuth)
 }
 
-// EnsureClientCertSecret is the mTLS counterpart of EnsureServerCertSecret: it makes sure that a TLS Secret named
-// secretName, owned by owner, exists in the namespace of the owner, and contains a valid client certificate
-// signed by the current operator root CA. Its common name is the first DNS name of the service of the Issuer
-// (in the namespace of the owner), like for the server certificate.
+// EnsureClientCertSecret is the mTLS counterpart of EnsureServerCertSecret: the Secret contains a client certificate
+// for the same DNS names of the service of the Issuer, signed by the current operator root CA.
 // The certificate is re-issued if the service or the CA changed, or if it is about to expire.
 // It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
 func (i *Issuer) EnsureClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
+	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageClientAuth)
+}
+
+func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, usage x509.ExtKeyUsage) (string, error) {
 	if owner == nil || owner.GetNamespace() == "" {
-		return "", errors.New("owner with a namespace is required to ensure a client certificate secret")
+		return "", errors.New("owner with a namespace is required to ensure a certificate secret")
 	}
 
 	if i.serviceName == "" {
-		return "", errors.New("service name is required to ensure a client certificate secret")
+		return "", errors.New("service name is required to ensure a certificate secret")
 	}
 
-	commonName := serviceDNSNames(i.serviceName, owner.GetNamespace())[0]
+	dnsNames := serviceDNSNames(i.serviceName, owner.GetNamespace())
 
-	return i.ensureCertSecret(ctx, owner, secretName,
-		func(leaf *x509.Certificate) bool {
-			return leaf.Subject.CommonName == commonName && slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageClientAuth)
-		},
-		func(ca *certificates.CA, now time.Time) ([]byte, []byte, error) {
-			return ca.IssueClientCert(commonName, now, certificates.ServerCertDuration)
-		},
-	)
-}
-
-// leafMatcher reports whether an existing leaf certificate still has the wanted identity.
-type leafMatcher func(leaf *x509.Certificate) bool
-
-// certIssuer issues a new leaf certificate and key (PEM).
-type certIssuer func(ca *certificates.CA, now time.Time) (certPEM, keyPEM []byte, err error)
-
-func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, matches leafMatcher, issue certIssuer) (string, error) {
 	now := time.Now()
 
 	ca, err := i.loadCA(ctx, now)
@@ -163,7 +130,7 @@ func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secr
 			return err
 		}
 
-		hash, reissued, err = i.mutate(secret, ca, matches, issue, now)
+		hash, reissued, err = i.mutate(secret, ca, dnsNames, usage, now)
 
 		return err
 	})
@@ -192,7 +159,7 @@ func (i *Issuer) loadCA(ctx context.Context, now time.Time) (*certificates.CA, e
 }
 
 // mutate brings the secret to the desired state, the certificate is only re-issued if needed, so a valid secret stays unchanged.
-func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, matches leafMatcher, issue certIssuer, now time.Time) (hash string, reissued bool, err error) {
+func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) (hash string, reissued bool, err error) {
 	// the type is immutable
 	if secret.ResourceVersion != "" && secret.Type != corev1.SecretTypeTLS {
 		return "", false, k8sobject.ErrRecreate
@@ -200,8 +167,8 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, matches leaf
 
 	secret.Type = corev1.SecretTypeTLS
 
-	if needsReissue(secret, ca, matches, now) {
-		certPEM, keyPEM, err := issue(ca, now)
+	if needsReissue(secret, ca, dnsNames, usage, now) {
+		certPEM, keyPEM, err := ca.IssueCert(dnsNames, usage, now, certificates.ServerCertDuration)
 		if err != nil {
 			return "", false, err
 		}
@@ -231,7 +198,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, matches leaf
 	return hash, reissued, nil
 }
 
-func needsReissue(existing *corev1.Secret, ca *certificates.CA, matches leafMatcher, now time.Time) bool {
+func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) bool {
 	if !bytes.Equal(existing.Data[CACertKey], ca.CertPEM) {
 		return true
 	}
@@ -245,7 +212,11 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, matches leafMatc
 		return true
 	}
 
-	if !matches(leaf) {
+	// the first DNS name is the common name
+	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
+	if leaf.Subject.CommonName != dnsNames[0] ||
+		!slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want) ||
+		!slices.Contains(leaf.ExtKeyUsage, usage) {
 		return true
 	}
 
