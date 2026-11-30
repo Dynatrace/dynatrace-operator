@@ -160,7 +160,7 @@ type gatewayConfigData struct {
 	Endpoint           string
 	CustomCAPath       string
 	ResourceAttributes map[string]string
-	TLS otelcfg.ReceiverOpts
+	TLS                otelcfg.ReceiverOpts
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string

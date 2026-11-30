@@ -22,8 +22,8 @@ const (
 )
 
 type ReceiverOpts struct {
-	CertFile string
-	KeyFile  string
+	CertFile       string
+	KeyFile        string
 	ReloadInterval string
 }
 
