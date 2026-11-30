@@ -6,6 +6,7 @@ package tls
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"slices"
@@ -92,7 +93,52 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 	}
 
 	dnsNames := serviceDNSNames(i.serviceName, owner.GetNamespace())
+	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
 
+	return i.ensureCertSecret(ctx, owner, secretName,
+		func(leaf *x509.Certificate) bool {
+			return slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want)
+		},
+		func(ca *certificates.CA, now time.Time) ([]byte, []byte, error) {
+			return ca.IssueServerCert(dnsNames, now, certificates.ServerCertDuration)
+		},
+	)
+}
+
+// EnsureClientCertSecret is the mTLS counterpart of EnsureServerCertSecret: it makes sure that a TLS Secret named
+// secretName, owned by owner, exists in the namespace of the owner, and contains a valid client certificate
+// signed by the current operator root CA. Its common name is the first DNS name of the service of the Issuer
+// (in the namespace of the owner), like for the server certificate.
+// The certificate is re-issued if the service or the CA changed, or if it is about to expire.
+// It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
+func (i *Issuer) EnsureClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
+	if owner == nil || owner.GetNamespace() == "" {
+		return "", errors.New("owner with a namespace is required to ensure a client certificate secret")
+	}
+
+	if i.serviceName == "" {
+		return "", errors.New("service name is required to ensure a client certificate secret")
+	}
+
+	commonName := serviceDNSNames(i.serviceName, owner.GetNamespace())[0]
+
+	return i.ensureCertSecret(ctx, owner, secretName,
+		func(leaf *x509.Certificate) bool {
+			return leaf.Subject.CommonName == commonName && slices.Contains(leaf.ExtKeyUsage, x509.ExtKeyUsageClientAuth)
+		},
+		func(ca *certificates.CA, now time.Time) ([]byte, []byte, error) {
+			return ca.IssueClientCert(commonName, now, certificates.ServerCertDuration)
+		},
+	)
+}
+
+// leafMatcher reports whether an existing leaf certificate still has the wanted identity.
+type leafMatcher func(leaf *x509.Certificate) bool
+
+// certIssuer issues a new leaf certificate and key (PEM).
+type certIssuer func(ca *certificates.CA, now time.Time) (certPEM, keyPEM []byte, err error)
+
+func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, matches leafMatcher, issue certIssuer) (string, error) {
 	now := time.Now()
 
 	ca, err := i.loadCA(ctx, now)
@@ -117,7 +163,7 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 			return err
 		}
 
-		hash, reissued, err = i.mutate(secret, ca, dnsNames, now)
+		hash, reissued, err = i.mutate(secret, ca, matches, issue, now)
 
 		return err
 	})
@@ -126,7 +172,7 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 	}
 
 	if reissued {
-		logd.FromContext(ctx).Info("issued server certificate", "secret", secret.Name, "namespace", secret.Namespace)
+		logd.FromContext(ctx).Info("issued certificate", "secret", secret.Name, "namespace", secret.Namespace)
 	}
 
 	return hash, nil
@@ -146,7 +192,7 @@ func (i *Issuer) loadCA(ctx context.Context, now time.Time) (*certificates.CA, e
 }
 
 // mutate brings the secret to the desired state, the certificate is only re-issued if needed, so a valid secret stays unchanged.
-func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, now time.Time) (hash string, reissued bool, err error) {
+func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, matches leafMatcher, issue certIssuer, now time.Time) (hash string, reissued bool, err error) {
 	// the type is immutable
 	if secret.ResourceVersion != "" && secret.Type != corev1.SecretTypeTLS {
 		return "", false, k8sobject.ErrRecreate
@@ -154,9 +200,8 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 
 	secret.Type = corev1.SecretTypeTLS
 
-	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
-	if needsReissue(secret, ca, want, now) {
-		certPEM, keyPEM, err := ca.IssueServerCert(dnsNames, now, certificates.ServerCertDuration)
+	if needsReissue(secret, ca, matches, now) {
+		certPEM, keyPEM, err := issue(ca, now)
 		if err != nil {
 			return "", false, err
 		}
@@ -186,7 +231,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 	return hash, reissued, nil
 }
 
-func needsReissue(existing *corev1.Secret, ca *certificates.CA, wantDNSNames []string, now time.Time) bool {
+func needsReissue(existing *corev1.Secret, ca *certificates.CA, matches leafMatcher, now time.Time) bool {
 	if !bytes.Equal(existing.Data[CACertKey], ca.CertPEM) {
 		return true
 	}
@@ -200,7 +245,7 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, wantDNSNames []s
 		return true
 	}
 
-	if !slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), wantDNSNames) {
+	if !matches(leaf) {
 		return true
 	}
 
