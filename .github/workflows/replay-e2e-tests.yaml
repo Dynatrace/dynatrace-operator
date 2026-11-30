@@ -1,0 +1,316 @@
+# Replays a previous E2E tests run without running any test:
+# each job prints the log recorded for the job of the same name in hack/e2e-replay/
+# and reports the same cluster status and result as the recorded run.
+name: Replay E2E tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      e2e-make-target:
+        description: 'Make target path under test/e2e/ to run instead of the default suite (e.g. "cloudnative/codemodules"). Leave empty to run the full default suite.'
+        required: false
+      target:
+        description: 'Target branch of the replayed run (part of the job names, and thus of the replay file names)'
+        required: true
+        default: 'main'
+      run-e2e-in-k8s:
+        description: 'Run E2E tests in Kubernetes cluster'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-k8s-platform-token:
+        description: 'Run E2E tests in Kubernetes cluster with platform token'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-k8s-phase3:
+        description: 'Run E2E tests in Kubernetes cluster with phase 3 tenant'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-ocp:
+        description: 'Run E2E tests in OpenShift cluster'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-ocp-platform-token:
+        description: 'Run E2E tests in OpenShift cluster with platform token'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-ocp-olm:
+        description: 'Run OLM E2E tests in OpenShift cluster'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-ocp-olm-platform-token:
+        description: 'Run OLM E2E tests in OpenShift cluster platform token'
+        default: true
+        required: false
+        type: boolean
+      run-e2e-in-ocp-fips:
+        description: 'Run E2E tests in using FIPS OpenShift cluster'
+        default: true
+        required: false
+        type: boolean
+      notify-slack:
+        description: 'Send the replayed results to Slack'
+        default: false
+        required: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  run-in-k8s:
+    if: ${{ github.event.inputs.run-e2e-in-k8s != 'false' }}
+    name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }})
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }})
+          E2E_ENVIRONMENT: k8s
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-k8s
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-k8s-platform-token:
+    if: ${{ github.event.inputs.run-e2e-in-k8s-platform-token != 'false' }}
+    name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+          E2E_ENVIRONMENT: k8s-platform-token
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-k8s-platform-token
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-k8s-phase3:
+    if: ${{ github.event.inputs.run-e2e-in-k8s-phase3 != 'false' }}
+    name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (phase 3)
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (phase 3)
+          E2E_ENVIRONMENT: k8s-phase3
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-k8s-phase3
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-ocp:
+    if: ${{ github.event.inputs.run-e2e-in-ocp != 'false' }}
+    name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }})
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }})
+          E2E_ENVIRONMENT: ocp
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-ocp
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-ocp-platform-token:
+    if: ${{ github.event.inputs.run-e2e-in-ocp-platform-token != 'false' }}
+    name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+          E2E_ENVIRONMENT: ocp-platform-token
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-ocp-platform-token
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-ocp-olm:
+    if: ${{ github.event.inputs.run-e2e-in-ocp-olm != 'false' }}
+    name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }})
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }})
+          E2E_ENVIRONMENT: ocp-olm
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-ocp-olm
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-ocp-olm-platform-token:
+    if: ${{ github.event.inputs.run-e2e-in-ocp-olm-platform-token != 'false' }}
+    name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
+          E2E_ENVIRONMENT: ocp-olm-platform-token
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-ocp-olm-platform-token
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  run-in-ocp-fips:
+    if: ${{ github.event.inputs.run-e2e-in-ocp-fips != 'false' }}
+    name: Run in FIPS OpenShift (${{ github.event.inputs.target || 'main' }})
+    runs-on: ubuntu-26.04
+    outputs:
+      cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      job_id: ${{ job.check_run_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Replay e2e test
+        id: run_e2e_test
+        env:
+          JOB_NAME: Run in FIPS OpenShift (${{ github.event.inputs.target || 'main' }})
+          E2E_ENVIRONMENT: ocp-fips
+        run: ./hack/e2e-replay/replay.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-ocp-fips
+          path: e2e-results/
+          if-no-files-found: ignore
+
+  report:
+    name: Report test results
+    needs: [ "run-in-k8s", "run-in-k8s-platform-token", "run-in-k8s-phase3", "run-in-ocp", "run-in-ocp-platform-token", "run-in-ocp-olm", "run-in-ocp-olm-platform-token", "run-in-ocp-fips"]
+    runs-on: ubuntu-26.04
+    if: ${{ always() }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: hack/e2e-replay
+      - name: Download test results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-results-*
+          path: e2e-results
+      - name: Write report
+        # The arguments set the column order. Environments without an artifact still get a column, without results.
+        run: |
+          python3 hack/e2e-replay/report.py \
+            e2e-results/e2e-results-k8s \
+            e2e-results/e2e-results-k8s-platform-token \
+            e2e-results/e2e-results-k8s-phase3 \
+            e2e-results/e2e-results-ocp \
+            e2e-results/e2e-results-ocp-platform-token \
+            e2e-results/e2e-results-ocp-olm \
+            e2e-results/e2e-results-ocp-olm-platform-token \
+            e2e-results/e2e-results-ocp-fips \
+            > e2e-report.md
+          cat e2e-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: e2e-report.md
