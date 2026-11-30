@@ -139,18 +139,32 @@ func (ca *CA) IssueServerCert(dnsNames []string, now time.Time, validity time.Du
 		return nil, nil, errors.New("at least one DNS name is required")
 	}
 
+	return ca.issue(dnsNames[0], dnsNames, x509.ExtKeyUsageServerAuth, now, validity)
+}
+
+// IssueClientCert issues a new client certificate (and key) for mTLS with the given common name, signed by the CA.
+// The validity is clamped to the validity of the CA.
+func (ca *CA) IssueClientCert(commonName string, now time.Time, validity time.Duration) ([]byte, []byte, error) {
+	if commonName == "" {
+		return nil, nil, errors.New("a common name is required")
+	}
+
+	return ca.issue(commonName, nil, x509.ExtKeyUsageClientAuth, now, validity)
+}
+
+func (ca *CA) issue(commonName string, dnsNames []string, usage x509.ExtKeyUsage, now time.Time, validity time.Duration) ([]byte, []byte, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to generate server key: %w", err)
+		return nil, nil, fmt.Errorf("failed to generate key: %w", err)
 	}
 
 	serial, err := rand.Int(rand.Reader, serialNumberLimit)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to generate server cert serial number: %w", err)
+		return nil, nil, fmt.Errorf("failed to generate certificate serial number: %w", err)
 	}
 
 	subject := defaultCertSubject
-	subject.CommonName = dnsNames[0]
+	subject.CommonName = commonName
 
 	notAfter := now.Add(validity)
 	if notAfter.After(ca.Cert.NotAfter) {
@@ -166,17 +180,17 @@ func (ca *CA) IssueServerCert(dnsNames []string, now time.Time, validity time.Du
 		BasicConstraintsValid: true,
 		IsCA:                  false,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		ExtKeyUsage:           []x509.ExtKeyUsage{usage},
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, template, ca.Cert, key.Public(), ca.Key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to create server certificate: %w", err)
+		return nil, nil, fmt.Errorf("failed to create certificate: %w", err)
 	}
 
 	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to marshal server key: %w", err)
+		return nil, nil, fmt.Errorf("failed to marshal key: %w", err)
 	}
 
 	return pem.EncodeToMemory(&pem.Block{Type: pemHeaderCert, Bytes: der}),

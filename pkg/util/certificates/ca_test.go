@@ -144,3 +144,26 @@ func TestParseCertificatePEM(t *testing.T) {
 	_, err = ParseCertificatePEM(pem.EncodeToMemory(&pem.Block{Type: pemHeaderCert, Bytes: []byte("x")}))
 	require.Error(t, err)
 }
+
+func TestIssueClientCert(t *testing.T) {
+	ca, err := NewCA(testNow)
+	require.NoError(t, err)
+
+	certPEM, keyPEM, err := ca.IssueClientCert("client", testNow, ServerCertDuration)
+	require.NoError(t, err)
+	assert.NotEmpty(t, keyPEM)
+
+	leaf, err := ParseCertificatePEM(certPEM)
+	require.NoError(t, err)
+	assert.Equal(t, "client", leaf.Subject.CommonName)
+	assert.Empty(t, leaf.DNSNames)
+	assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage)
+
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.Cert)
+	_, err = leaf.Verify(x509.VerifyOptions{Roots: pool, CurrentTime: testNow, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
+	require.NoError(t, err)
+
+	_, _, err = ca.IssueClientCert("", testNow, ServerCertDuration)
+	require.Error(t, err)
+}
