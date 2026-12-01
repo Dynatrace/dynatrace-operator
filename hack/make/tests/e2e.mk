@@ -1,9 +1,14 @@
 GOTESTFLAGS := -v -count 1 -tags e2e
 GOTESTCMD := go test $(GOTESTFLAGS)
 
+GOTESTSUMFLAGS = \
+	--format standard-verbose \
+	--junitfile results/$(notdir $(@D)).xml \
+	--jsonfile-timing-events results/$(notdir $(@D)).jsonfile-timing-events.log
+
 ## Start a test and save the result to an xml file
 test/e2e/%/publish:
-	@make GOTESTCMD='gotestsum --format standard-verbose --junitfile results/$(notdir $(@D)).xml -- $(GOTESTFLAGS)' $(@D)
+	@make GOTESTCMD='gotestsum $(GOTESTSUMFLAGS) -- $(GOTESTFLAGS)' $(@D)
 
 ## Start a test and skip TEARDOWN steps if it fails
 test/e2e/%/debug:
