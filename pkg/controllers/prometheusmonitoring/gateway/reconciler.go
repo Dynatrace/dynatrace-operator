@@ -5,8 +5,6 @@ package gateway
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -21,6 +19,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -41,6 +40,9 @@ const (
 	// mounted as relay.yaml (see --config=/conf/relay.yaml on the container).
 	gatewayConfigKey     = "relay"
 	configHashAnnotation = "internal.operator.dynatrace.com/gateway-config-hash"
+	// proxyHashAnnotation forces a rollout when the content of the proxy secret (proxy.valueFrom) changes,
+	// as env vars sourced from a secret are not refreshed in running pods.
+	proxyHashAnnotation = "internal.operator.dynatrace.com/gateway-proxy-hash"
 
 	trustedCAFile = "rootca.pem"
 
@@ -70,6 +72,7 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
+	ProxyHash     string
 	StatefulSet   *appsv1.StatefulSet
 }
 
@@ -88,6 +91,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
 		r.reconcileConfigMap,
+		r.calculateProxyHash,
 		r.reconcileStatefulset,
 		r.reconcileService,
 	} {
@@ -130,8 +134,28 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	checksum := sha256.Sum256([]byte(rendered))
-	s.ConfigMapHash = hex.EncodeToString(checksum[:])
+	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
+	if err != nil {
+		return fmt.Errorf("hash gateway config: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Reconciler) calculateProxyHash(ctx context.Context, s *reconcileScope) error {
+	if !s.DynaKube.HasProxy() {
+		return nil
+	}
+
+	proxyURL, err := s.DynaKube.Proxy(ctx, r)
+	if err != nil {
+		return fmt.Errorf("get proxy: %w", err)
+	}
+
+	s.ProxyHash, err = hasher.GenerateSecureHash([]any{proxyURL})
+	if err != nil {
+		return fmt.Errorf("hash proxy: %w", err)
+	}
 
 	return nil
 }
@@ -212,6 +236,12 @@ func mutateStatefulSet(sts *appsv1.StatefulSet, s *reconcileScope) error {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(sts.Spec.Template.Annotations, s.Spec.Annotations)
 	sts.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	if s.ProxyHash != "" {
+		sts.Spec.Template.Annotations[proxyHashAnnotation] = s.ProxyHash
+	} else {
+		delete(sts.Spec.Template.Annotations, proxyHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		sts.Spec.Replicas = s.Spec.Replicas

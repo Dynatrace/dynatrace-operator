@@ -5,8 +5,6 @@ package gateway
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -18,6 +16,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
@@ -129,8 +128,9 @@ func TestReconcileConfigMap(t *testing.T) {
 
 		helpers.AssertGolden(t, filepath.Join("testdata", "configmap.yaml"), cm)
 
-		sum := sha256.Sum256([]byte(cm.Data[gatewayConfigKey]))
-		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+		expectedHash, err := hasher.GenerateSecureHash(cm.Data[gatewayConfigKey])
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, s.ConfigMapHash)
 	})
 
 	t.Run("resource attributes are rendered into the configmap", func(t *testing.T) {
@@ -445,5 +445,56 @@ func TestNoProxyEnvVar(t *testing.T) {
 		noProxy := k8senv.Find(envVars, "NO_PROXY")
 		require.NotNil(t, noProxy)
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default,"+host1+","+host2, noProxy.Value)
+	})
+}
+
+func TestProxyHashAnnotation(t *testing.T) {
+	newScope := func(secretValue string) (*Reconciler, *reconcileScope) {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &apitypes.ValueSource{ValueFrom: "proxy-secret"}
+		c := fake.NewClient(&corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
+			Data:       map[string][]byte{dynakube.ProxyKey: []byte(secretValue)},
+		})
+
+		return &Reconciler{Client: c}, newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
+	}
+
+	t.Run("proxy secret content change changes the hash annotation", func(t *testing.T) {
+		r, s := newScope("http://proxy-a:3128")
+		require.NoError(t, r.calculateProxyHash(t.Context(), s))
+		require.NotEmpty(t, s.ProxyHash)
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, mutateStatefulSet(sts, s))
+		hash := sts.Spec.Template.Annotations[proxyHashAnnotation]
+		assert.Equal(t, s.ProxyHash, hash)
+
+		r, s = newScope("http://proxy-b:3128")
+		require.NoError(t, r.calculateProxyHash(t.Context(), s))
+		require.NoError(t, mutateStatefulSet(sts, s))
+		assert.NotEqual(t, hash, sts.Spec.Template.Annotations[proxyHashAnnotation])
+	})
+
+	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
+		r, s := newScope("http://proxy-a:3128")
+		require.NoError(t, r.calculateProxyHash(t.Context(), s))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, mutateStatefulSet(sts, s))
+		require.Contains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
+
+		dk := s.DynaKube
+		dk.Spec.Proxy = nil
+		s = newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
+		require.NoError(t, r.calculateProxyHash(t.Context(), s))
+		require.NoError(t, mutateStatefulSet(sts, s))
+		assert.NotContains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
+	})
+
+	t.Run("missing proxy secret returns error", func(t *testing.T) {
+		_, s := newScope("x")
+		r := &Reconciler{Client: fake.NewClient()}
+		require.Error(t, r.calculateProxyHash(t.Context(), s))
 	})
 }
