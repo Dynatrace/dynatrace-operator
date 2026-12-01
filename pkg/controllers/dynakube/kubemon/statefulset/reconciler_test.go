@@ -43,7 +43,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
@@ -865,66 +864,49 @@ func TestReconcileProxy(t *testing.T) {
 		assert.NotContains(t, sts.Spec.Template.Annotations, statefulset.AnnotationProxyHash)
 	})
 
-	t.Run("proxy value change changes the hash", func(t *testing.T) {
+	t.Run("annotation holds the proxy hash from the status", func(t *testing.T) {
 		dk := newTestDynaKube()
-		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy-a:3128"}
-		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
+		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy:3128"}
+		dk.Status.ProxyURLHash = "proxy-hash"
 
-		initialHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-		require.NotEmpty(t, initialHash)
+		sts := reconcileAndGetSTS(t, dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
 
-		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy-b:3128"}
-
-		changedHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-		assert.NotEmpty(t, changedHash)
-		assert.NotEqual(t, initialHash, changedHash)
+		assert.Equal(t, "proxy-hash", sts.Spec.Template.Annotations[statefulset.AnnotationProxyHash])
 	})
 
-	t.Run("proxy secret content change changes the hash", func(t *testing.T) {
+	t.Run("proxy change updates the annotation", func(t *testing.T) {
 		dk := newTestDynaKube()
 		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
-		proxySecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
-			Data:       map[string][]byte{dynakube.ProxyKey: []byte("http://proxy-a:3128")},
-		}
-		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk), proxySecret)
-
-		initialHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-		require.NotEmpty(t, initialHash)
-
-		proxySecret.Data[dynakube.ProxyKey] = []byte("http://proxy-b:3128")
-		require.NoError(t, fakeClient.Update(t.Context(), proxySecret))
-
-		changedHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-		assert.NotEmpty(t, changedHash)
-		assert.NotEqual(t, initialHash, changedHash)
-	})
-
-	t.Run("same proxy as value or as secret gives the same hash", func(t *testing.T) {
-		const proxyURL = "http://proxy:3128"
-
-		dk := newTestDynaKube()
-		dk.Spec.Proxy = &types.ValueSource{Value: proxyURL}
-		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk), &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
-			Data:       map[string][]byte{dynakube.ProxyKey: []byte(proxyURL)},
-		})
-
-		valueHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-
-		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
-
-		secretHash := reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash]
-		assert.Equal(t, valueHash, secretHash)
-	})
-
-	t.Run("returns error when the proxy secret is missing", func(t *testing.T) {
-		dk := newTestDynaKube()
-		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "missing-proxy-secret"}
+		dk.Status.ProxyURLHash = "proxy-hash-a"
 		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
 
-		err := statefulset.NewReconciler(fakeClient).Reconcile(t.Context(), dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
-		require.ErrorContains(t, err, "missing-proxy-secret")
+		require.Equal(t, "proxy-hash-a", reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash])
+
+		dk.Status.ProxyURLHash = "proxy-hash-b"
+
+		assert.Equal(t, "proxy-hash-b", reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash])
+	})
+
+	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy:3128"}
+		dk.Status.ProxyURLHash = "proxy-hash"
+		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
+
+		require.Contains(t, reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations, statefulset.AnnotationProxyHash)
+
+		dk.Spec.Proxy = nil
+
+		assert.NotContains(t, reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations, statefulset.AnnotationProxyHash)
+	})
+
+	t.Run("stale status hash is ignored when proxy is not set", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Status.ProxyURLHash = "stale-hash"
+
+		sts := reconcileAndGetSTS(t, dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, statefulset.AnnotationProxyHash)
 	})
 }
 
