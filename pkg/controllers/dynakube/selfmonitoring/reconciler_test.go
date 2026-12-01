@@ -275,9 +275,9 @@ func TestReconcileConfigMap(t *testing.T) {
 		cm := getObject(t, c, &corev1.ConfigMap{})
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm)
 
-		expectedHash, err := hasher.GenerateSecureHash(cm.Data[configKey])
+		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], []byte(nil)})
 		require.NoError(t, err)
-		assert.Equal(t, expectedHash, s.ConfigMapHash)
+		assert.Equal(t, expected, s.ConfigMapHash)
 	})
 
 	t.Run("trusted CAs and resource attributes", func(t *testing.T) {
