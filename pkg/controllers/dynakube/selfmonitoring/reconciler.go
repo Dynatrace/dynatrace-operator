@@ -186,8 +186,16 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	checksum := sha256.Sum256([]byte(rendered))
-	s.ConfigMapHash = hex.EncodeToString(checksum[:])
+	// CA content is hashed too, so CA rotation rolls the pods.
+	trustedCAs, err := s.DynaKube.TrustedCAs(ctx, r.apiReader)
+	if err != nil && !k8serrors.IsNotFound(err) {
+		return err
+	}
+
+	hash := sha256.New()
+	hash.Write([]byte(rendered))
+	hash.Write(trustedCAs)
+	s.ConfigMapHash = hex.EncodeToString(hash.Sum(nil))
 
 	return nil
 }
@@ -449,7 +457,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			Name: prometheusmonitoring.CACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
-				Items:       []corev1.KeyToPath{{Key: "certs", Path: trustedCAFile}},
+				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: trustedCAFile}},
 				DefaultMode: defaultMode,
 			},
 		})
