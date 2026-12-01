@@ -1,10 +1,11 @@
 CRD_BASE_OPTIONS := crd:crdVersions=v1,ignoreUnexportedFields=true
-# DynaKube strips descriptions to stay within etcd's 1 MB object size limit.
+# DynaKube strips all descriptions to stay within etcd's 1 MB object size limit
+# and the 256KiB limit of the last-applied-configuration annotation used by client-side `kubectl apply`.
 CRD_STRIP_DESC := $(CRD_BASE_OPTIONS),maxDescLen=0
-# Smaller CRDs (EdgeConnect, PrometheusMonitoring) keep full descriptions.
+# Smaller CRDs (EdgeConnect, PrometheusMonitoring) keep their descriptions, except for the ones listed below.
 CRD_KEEP_DESC := $(CRD_BASE_OPTIONS)
-# The PrometheusMonitoring CRD embeds Kubernetes pod-spec types. Their descriptions are stripped,
-# otherwise the CRD exceeds the 256KiB limit of the last-applied-configuration annotation and `kubectl apply` fails.
+# The PrometheusMonitoring CRD embeds Kubernetes pod-spec types. Their descriptions are stripped after generation,
+# otherwise the CRD exceeds the annotation limit mentioned above and `kubectl apply` fails.
 CRD_PROMETHEUS_FILE := config/crd/bases/dynatrace.com_prometheusmonitorings.yaml
 CRD_PROMETHEUS_STRIP_DESC_FIELDS := volumes,volumeMounts,env,affinity,tolerations,topologySpreadConstraints,resources
 
