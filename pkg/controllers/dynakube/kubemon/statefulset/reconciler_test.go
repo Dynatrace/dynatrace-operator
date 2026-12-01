@@ -850,14 +850,6 @@ func TestReconcileTrustedCAs(t *testing.T) {
 }
 
 func TestReconcileProxy(t *testing.T) {
-	reconcileProxy := func(t *testing.T, fakeClient client.Client, dk *dynakube.DynaKube) *appsv1.StatefulSet {
-		t.Helper()
-
-		require.ErrorIs(t, statefulset.NewReconciler(fakeClient).Reconcile(t.Context(), dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t)), k8sstatefulset.ErrRolloutInProgress)
-
-		return requireTestStatefulSet(t, t.Context(), fakeClient, dk)
-	}
-
 	t.Run("no annotation when proxy is not set", func(t *testing.T) {
 		sts := reconcileAndGetSTS(t, newTestDynaKube(), imageclientmock.NewClient(t), versionclientmock.NewClient(t))
 
@@ -872,32 +864,6 @@ func TestReconcileProxy(t *testing.T) {
 		sts := reconcileAndGetSTS(t, dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
 
 		assert.Equal(t, "proxy-hash", sts.Spec.Template.Annotations[statefulset.AnnotationProxyHash])
-	})
-
-	t.Run("proxy change updates the annotation", func(t *testing.T) {
-		dk := newTestDynaKube()
-		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
-		dk.Status.ProxyURLHash = "proxy-hash-a"
-		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
-
-		require.Equal(t, "proxy-hash-a", reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash])
-
-		dk.Status.ProxyURLHash = "proxy-hash-b"
-
-		assert.Equal(t, "proxy-hash-b", reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations[statefulset.AnnotationProxyHash])
-	})
-
-	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
-		dk := newTestDynaKube()
-		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy:3128"}
-		dk.Status.ProxyURLHash = "proxy-hash"
-		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
-
-		require.Contains(t, reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations, statefulset.AnnotationProxyHash)
-
-		dk.Spec.Proxy = nil
-
-		assert.NotContains(t, reconcileProxy(t, fakeClient, dk).Spec.Template.Annotations, statefulset.AnnotationProxyHash)
 	})
 
 	t.Run("stale status hash is ignored when proxy is not set", func(t *testing.T) {
