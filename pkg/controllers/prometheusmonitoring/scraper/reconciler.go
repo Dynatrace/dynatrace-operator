@@ -18,6 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
@@ -41,6 +42,7 @@ const (
 	scraperConfigKey     = "scraper"
 	scraperConfigFile    = "scraper.yaml"
 	configHashAnnotation = "internal.operator.dynatrace.com/scraper-config-hash"
+	caHashAnnotation     = "internal.operator.dynatrace.com/scraper-ca-hash"
 
 	healthCheckPortName = "health"
 
@@ -152,6 +154,10 @@ func buildScraperConfigData(s *reconcileScope) scraperConfigData {
 		data.SelfMonitoringEndpoint = s.DynaKube.SelfMonitoringOTLPEndpoint()
 	}
 
+	if s.DynaKube.IsTLSAutomatic() {
+		data.GatewayCAFile = filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey)
+	}
+
 	if interval := s.Spec.TargetsPollInterval; interval != nil && interval.Duration > 0 {
 		data.TargetsPollInterval = s.Spec.TargetsPollInterval.Duration.String()
 	}
@@ -216,6 +222,13 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
 
+	// The collector loads its CA file only at startup, so the pods have to be restarted when the operator root CA changes.
+	if s.DynaKube.IsTLSAutomatic() {
+		deploy.Spec.Template.Annotations[caHashAnnotation] = s.DynaKube.Status.CA.PublicHash
+	} else {
+		delete(deploy.Spec.Template.Annotations, caHashAnnotation)
+	}
+
 	if s.Spec.Replicas != nil {
 		deploy.Spec.Replicas = s.Spec.Replicas
 	}
@@ -267,7 +280,7 @@ func buildContainer(s *reconcileScope, current corev1.Container) corev1.Containe
 			{Name: healthCheckPortName, ContainerPort: otelcfg.ExtensionsHealthCheckPort, Protocol: corev1.ProtocolTCP},
 		},
 		Env:          append(buildEnv(s), s.Spec.Env...),
-		VolumeMounts: append(buildVolumeMounts(), s.Spec.VolumeMounts...),
+		VolumeMounts: append(buildVolumeMounts(s), s.Spec.VolumeMounts...),
 		Resources:    s.Spec.Resources,
 		SecurityContext: &corev1.SecurityContext{
 			Privileged:               new(false),
@@ -338,7 +351,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 	// every reconcile sees a nil-vs-0644 diff and issues a spurious Update.
 	defaultMode := new(int32(0o644))
 
-	return []corev1.Volume{
+	volumes := []corev1.Volume{
 		{
 			Name: prometheusmonitoring.ConfigVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
@@ -348,10 +361,31 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			},
 		},
 	}
+
+	if s.DynaKube.IsTLSAutomatic() {
+		// Only the CA of the gateway's certificate is projected, the scraper presents no certificate (KOD-006 §6.4).
+		// Unlike the immutable operator CA bundle, the Secret is updated in place, so the kubelet propagates a new CA.
+		volumes = append(volumes, corev1.Volume{
+			Name: prometheusmonitoring.TLSVolumeName,
+			Secret: &corev1.SecretVolumeSource{
+				SecretName:  s.Owner.Gateway().GetTLSSecretName(),
+				Items:       []corev1.KeyToPath{{Key: operatortls.CACertKey, Path: operatortls.CACertKey}},
+				DefaultMode: defaultMode,
+			},
+		})
+	}
+
+	return volumes
 }
 
-func buildVolumeMounts() []corev1.VolumeMount {
-	return []corev1.VolumeMount{
+func buildVolumeMounts(s *reconcileScope) []corev1.VolumeMount {
+	mounts := []corev1.VolumeMount{
 		{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
 	}
+
+	if s.DynaKube.IsTLSAutomatic() {
+		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+	}
+
+	return mounts
 }

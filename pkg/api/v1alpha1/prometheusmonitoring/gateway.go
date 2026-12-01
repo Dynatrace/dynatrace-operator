@@ -44,3 +44,8 @@ func NewGateway(spec *GatewaySpec, name string) *Gateway {
 func (g *Gateway) GetStatefulSetName() string {
 	return g.namePrefix + GatewayNameSuffix
 }
+
+// GetTLSSecretName returns the name of the Secret holding the gateway's server certificate.
+func (g *Gateway) GetTLSSecretName() string {
+	return g.GetStatefulSetName() + "-tls"
+}
