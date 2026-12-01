@@ -1,7 +1,8 @@
 // Copyright Dynatrace LLC
 // SPDX-License-Identifier: Apache-2.0
 
-// strip-descriptions removes the OpenAPI "description" entries below the given schema properties of a CRD file.
+// strip-descriptions removes the OpenAPI "description" entries of the fields nested in the given schema properties of a CRD file.
+// The description of the given properties themselves is kept.
 //
 // Usage: strip-descriptions <crd-file> <property>[,<property>...]
 //
@@ -53,7 +54,7 @@ func stripDescriptions(content []byte, properties []string) ([]byte, error) {
 	// 1-based line numbers of the "description" keys to remove
 	var descriptionLines []int
 
-	collectDescriptions(&root, properties, false, &descriptionLines)
+	collectDescriptions(&root, properties, false, false, &descriptionLines)
 
 	if len(descriptionLines) == 0 {
 		return content, nil
@@ -98,25 +99,27 @@ func stripDescriptions(content []byte, properties []string) ([]byte, error) {
 	return bytes.Join(result, []byte("\n")), nil
 }
 
-// collectDescriptions walks the node tree. Once a key from properties is entered, every "description" key with a scalar value is collected.
+// collectDescriptions walks the node tree. Once a key from properties is entered, every "description" key with a scalar value below it is collected.
+// The description of the property itself (the "top" mapping) is kept, only the descriptions of its nested fields are collected.
 // A schema property that is itself named "description" has a mapping as value and is therefore kept.
-func collectDescriptions(node *yaml.Node, properties []string, inside bool, lines *[]int) {
+func collectDescriptions(node *yaml.Node, properties []string, inside, top bool, lines *[]int) {
 	switch node.Kind {
 	case yaml.DocumentNode, yaml.SequenceNode:
 		for _, child := range node.Content {
-			collectDescriptions(child, properties, inside, lines)
+			collectDescriptions(child, properties, inside, false, lines)
 		}
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			key, value := node.Content[i], node.Content[i+1]
 
-			if inside && key.Value == "description" && value.Kind == yaml.ScalarNode {
+			if inside && !top && key.Value == "description" && value.Kind == yaml.ScalarNode {
 				*lines = append(*lines, key.Line)
 
 				continue
 			}
 
-			collectDescriptions(value, properties, inside || slices.Contains(properties, key.Value), lines)
+			enters := !inside && slices.Contains(properties, key.Value)
+			collectDescriptions(value, properties, inside || enters, enters, lines)
 		}
 	}
 }

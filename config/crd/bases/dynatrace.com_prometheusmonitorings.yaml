@@ -68,6 +68,9 @@ spec:
                   run stateful processors and export to Dynatrace via OTLP/HTTP.
                 properties:
                   affinity:
+                    description: |-
+                      Full affinity rules (nodeAffinity, podAffinity, podAntiAffinity) for the
+                      component pods.
                     properties:
                       nodeAffinity:
                         properties:
@@ -517,6 +520,9 @@ spec:
                       type: string
                     type: array
                   env:
+                    description: |-
+                      Additional environment variables for the main application container.
+                      Entries are appended to the ones set by the operator; if a name is used twice, the last entry (the one defined here) wins.
                     items:
                       properties:
                         name:
@@ -634,6 +640,7 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    description: Resource requests and limits for each component pod.
                     properties:
                       claims:
                         items:
@@ -667,6 +674,7 @@ spec:
                         type: object
                     type: object
                   tolerations:
+                    description: Tolerations for the component pods.
                     items:
                       properties:
                         effect:
@@ -683,6 +691,7 @@ spec:
                       type: object
                     type: array
                   topologySpreadConstraints:
+                    description: Topology spread constraints for the component pods.
                     items:
                       properties:
                         labelSelector:
@@ -774,6 +783,9 @@ spec:
                         type: string
                     type: object
                   volumeMounts:
+                    description: |-
+                      Additional volume mounts for the main application container.
+                      Entries are appended to the ones set by the operator, their mount paths must not collide with the operator's mounts.
                     items:
                       properties:
                         bindMountOptions:
@@ -804,6 +816,9 @@ spec:
                     - mountPath
                     x-kubernetes-list-type: map
                   volumes:
+                    description: |-
+                      Additional volumes for the component pods.
+                      Entries are appended to the ones set by the operator, their names must not collide with the operator's volumes.
                     items:
                       properties:
                         configMap:
@@ -1299,6 +1314,9 @@ spec:
                   scrape their assigned targets and forward OTLP to the gateway pool.
                 properties:
                   affinity:
+                    description: |-
+                      Full affinity rules (nodeAffinity, podAffinity, podAntiAffinity) for the
+                      component pods.
                     properties:
                       nodeAffinity:
                         properties:
@@ -1748,6 +1766,9 @@ spec:
                       type: string
                     type: array
                   env:
+                    description: |-
+                      Additional environment variables for the main application container.
+                      Entries are appended to the ones set by the operator; if a name is used twice, the last entry (the one defined here) wins.
                     items:
                       properties:
                         name:
@@ -1865,6 +1886,7 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    description: Resource requests and limits for each component pod.
                     properties:
                       claims:
                         items:
@@ -1951,6 +1973,7 @@ spec:
                     format: duration
                     type: string
                   tolerations:
+                    description: Tolerations for the component pods.
                     items:
                       properties:
                         effect:
@@ -1967,6 +1990,7 @@ spec:
                       type: object
                     type: array
                   topologySpreadConstraints:
+                    description: Topology spread constraints for the component pods.
                     items:
                       properties:
                         labelSelector:
@@ -2021,6 +2045,9 @@ spec:
                       type: object
                     type: array
                   volumeMounts:
+                    description: |-
+                      Additional volume mounts for the main application container.
+                      Entries are appended to the ones set by the operator, their mount paths must not collide with the operator's mounts.
                     items:
                       properties:
                         bindMountOptions:
@@ -2051,6 +2078,9 @@ spec:
                     - mountPath
                     x-kubernetes-list-type: map
                   volumes:
+                    description: |-
+                      Additional volumes for the component pods.
+                      Entries are appended to the ones set by the operator, their names must not collide with the operator's volumes.
                     items:
                       properties:
                         configMap:
@@ -2542,6 +2572,9 @@ spec:
                   discovery metadata and distributes scrape targets across the scraper pool.
                 properties:
                   affinity:
+                    description: |-
+                      Full affinity rules (nodeAffinity, podAffinity, podAntiAffinity) for the
+                      component pods.
                     properties:
                       nodeAffinity:
                         properties:
@@ -3092,6 +3125,9 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                   env:
+                    description: |-
+                      Additional environment variables for the main application container.
+                      Entries are appended to the ones set by the operator; if a name is used twice, the last entry (the one defined here) wins.
                     items:
                       properties:
                         name:
@@ -3209,6 +3245,7 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    description: Resource requests and limits for each component pod.
                     properties:
                       claims:
                         items:
@@ -3296,6 +3333,7 @@ spec:
                         type: string
                     type: object
                   tolerations:
+                    description: Tolerations for the component pods.
                     items:
                       properties:
                         effect:
@@ -3312,6 +3350,7 @@ spec:
                       type: object
                     type: array
                   topologySpreadConstraints:
+                    description: Topology spread constraints for the component pods.
                     items:
                       properties:
                         labelSelector:
@@ -3366,6 +3405,9 @@ spec:
                       type: object
                     type: array
                   volumeMounts:
+                    description: |-
+                      Additional volume mounts for the main application container.
+                      Entries are appended to the ones set by the operator, their mount paths must not collide with the operator's mounts.
                     items:
                       properties:
                         bindMountOptions:
@@ -3396,6 +3438,9 @@ spec:
                     - mountPath
                     x-kubernetes-list-type: map
                   volumes:
+                    description: |-
+                      Additional volumes for the component pods.
+                      Entries are appended to the ones set by the operator, their names must not collide with the operator's volumes.
                     items:
                       properties:
                         configMap:

@@ -39,6 +39,7 @@ const expected = `properties:
     description: kept
     type: string
   volumes:
+    description: single line
     items:
       properties:
         description:
@@ -52,7 +53,7 @@ const expected = `properties:
 `
 
 func TestStripDescriptions(t *testing.T) {
-	t.Run("strips descriptions only below the given properties", func(t *testing.T) {
+	t.Run("strips descriptions only below the given properties and keeps their own", func(t *testing.T) {
 		result, err := stripDescriptions([]byte(input), []string{"volumes"})
 		require.NoError(t, err)
 		assert.Equal(t, expected, string(result))
