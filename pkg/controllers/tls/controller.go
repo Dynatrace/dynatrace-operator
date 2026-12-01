@@ -140,7 +140,7 @@ func (c *Controller) ensureCA(ctx context.Context) (*corev1.Secret, error) {
 		case errors.Is(err, certificates.ErrInvalidCA):
 			log.Info("operator root CA is invalid, regenerating it", "reason", err.Error(), "name", CASecretName, "namespace", c.namespace)
 
-			// Note: This case is rather unlikely. As the CA would only go invalid after 10 years and the Secret is `immutable`.
+			// Note: This case is rather unlikely. As the CA would only go invalid after 100 years and the Secret is `immutable`.
 			// The secret being immutable is also the reason to need this recreate
 			return k8sobject.ErrRecreate
 		default:

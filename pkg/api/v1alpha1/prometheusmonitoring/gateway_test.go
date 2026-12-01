@@ -18,4 +18,5 @@ func TestGateway(t *testing.T) {
 	// visible on the PrometheusMonitoring it came from.
 	assert.Same(t, spec, gateway.GatewaySpec)
 	assert.Equal(t, "pm-gateway", gateway.GetStatefulSetName())
+	assert.Equal(t, "pm-gateway-tls", gateway.GetTLSSecretName())
 }

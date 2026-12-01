@@ -77,7 +77,7 @@ func TestBuilder(t *testing.T) {
 		},
 		{
 			"receivers_otlp_grpc",
-			func(b *Builder) { b.OTLPReceiver("grpc", OTLPReceiverGRPCPort).SelfMonitoring("") },
+			func(b *Builder) { b.OTLPReceiver("grpc", OTLPReceiverGRPCPort, ReceiverOpts{}).SelfMonitoring("") },
 			[]pipeline.Signal{pipeline.SignalMetrics},
 		},
 		{
