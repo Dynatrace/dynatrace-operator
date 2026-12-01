@@ -7,12 +7,6 @@ inputs:
   flc-environment:
     description: The environment FLC uses
     required: true
-  platform:
-    description: Platform of the FLC environment (e.g. "k8s", "ocp")
-    required: true
-  platform-version:
-    description: Platform version of the FLC environment (e.g. "latest", "1-31", "4-20")
-    required: true
   target-branch:
     description: Target branch to run E2E tests over
     required: true
@@ -151,16 +145,6 @@ runs:
     - name: Install gotestsum
       shell: bash
       run: go install gotest.tools/gotestsum@latest
-    - name: Write FLC parameters
-      shell: bash
-      run: ref/.github/scripts/write-e2e-flc-parameters.sh
-      env:
-        FLC_NAMESPACE: ${{ inputs.flc-namespace }}
-        FLC_ENVIRONMENT: ${{ inputs.flc-environment }}
-        PLATFORM: ${{ inputs.platform }}
-        PLATFORM_VERSION: ${{ inputs.platform-version }}
-        USE_PLATFORM_TOKEN: ${{ inputs.use-platform-token }}
-        USE_TENANT_PHASE3: ${{ inputs.use-tenant-phase3 }}
     - name: Create cluster
       id: create_cluster
       shell: bash
@@ -233,9 +217,7 @@ runs:
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: e2e-test-logs-${{ inputs.flc-environment }}
-        path: |
-          target/results/*.log
-          target/results/flc-parameters.json
+        name: e2e-test-logs
+        path: target/results/*.log
         if-no-files-found: ignore
         retention-days: 7
