@@ -5,8 +5,6 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -22,6 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -192,10 +191,10 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	hash := sha256.New()
-	hash.Write([]byte(rendered))
-	hash.Write(trustedCAs)
-	s.ConfigMapHash = hex.EncodeToString(hash.Sum(nil))
+	s.ConfigMapHash, err = hasher.GenerateSecureHash([]any{rendered, trustedCAs})
+	if err != nil {
+		return fmt.Errorf("hash self-monitoring config: %w", err)
+	}
 
 	return nil
 }

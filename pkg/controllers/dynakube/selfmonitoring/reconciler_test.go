@@ -5,8 +5,6 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -17,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
@@ -276,8 +275,9 @@ func TestReconcileConfigMap(t *testing.T) {
 		cm := getObject(t, c, &corev1.ConfigMap{})
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm)
 
-		sum := sha256.Sum256([]byte(cm.Data[configKey]))
-		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], []byte(nil)})
+		require.NoError(t, err)
+		assert.Equal(t, expected, s.ConfigMapHash)
 	})
 
 	t.Run("trusted CAs and resource attributes", func(t *testing.T) {
