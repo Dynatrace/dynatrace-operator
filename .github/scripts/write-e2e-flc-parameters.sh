@@ -21,12 +21,13 @@ fi
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
 
+# do not fail if a variable was forgotten
 cat > "$OUTPUT_FILE" <<EOF
 {
-  "namespace": "${FLC_NAMESPACE}",
-  "environment": "${FLC_ENVIRONMENT}",
-  "platform": "${PLATFORM}",
-  "version": "${PLATFORM_VERSION}",
+  "namespace": "${FLC_NAMESPACE:-}",
+  "environment": "${FLC_ENVIRONMENT:-}",
+  "platform": "${PLATFORM:-}",
+  "version": "${PLATFORM_VERSION:-}",
   "token": "${token}",
   "tenantPhase3": ${tenant_phase3}
 }

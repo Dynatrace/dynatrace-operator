@@ -155,6 +155,7 @@ runs:
       shell: bash
       run: ref/.github/scripts/write-e2e-flc-parameters.sh
       env:
+        OUTPUT_FILE: target/results/flc-parameters.json
         FLC_NAMESPACE: ${{ inputs.flc-namespace }}
         FLC_ENVIRONMENT: ${{ inputs.flc-environment }}
         PLATFORM: ${{ inputs.platform }}
