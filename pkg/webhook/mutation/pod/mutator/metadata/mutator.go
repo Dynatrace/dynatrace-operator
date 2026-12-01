@@ -17,7 +17,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/arg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
-	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/imagepullsecret"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/volumes"
 	"github.com/pkg/errors"
@@ -71,8 +70,6 @@ func initResources(dk *dynakube.DynaKube) corev1.ResourceRequirements {
 func (mut *Mutator) Mutate(request *dtwebhook.MutationRequest) error {
 	_, log := logd.NewFromContext(request.Context, "metadata-enrichment")
 	log.Info("adding metadata-enrichment to pod", "name", request.PodName())
-
-	imagepullsecret.Add(request.BaseRequest)
 
 	request.InstallContainer.Resources = initResources(request.DynaKube)
 
