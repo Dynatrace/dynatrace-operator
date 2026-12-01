@@ -2,6 +2,7 @@
 manifests/crd/generate: prerequisites/controller-gen
 	$(CONTROLLER_GEN) "$(CRD_STRIP_DESC)" $(CRD_PATHS_DYNAKUBE) output:crd:artifacts:config=config/crd/bases
 	$(CONTROLLER_GEN) "$(CRD_KEEP_DESC)" $(CRD_PATHS_KEEP_DESC) output:crd:artifacts:config=config/crd/bases
+	go run ./hack/crd/strip-descriptions $(CRD_PROMETHEUS_FILE) $(CRD_PROMETHEUS_STRIP_DESC_FIELDS)
 
 ## Generates a CRD in config/crd and then applies it to a cluster using kubectl
 manifests/crd/install: prerequisites/kustomize manifests/crd/generate

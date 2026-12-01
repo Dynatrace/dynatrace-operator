@@ -3,6 +3,10 @@ CRD_BASE_OPTIONS := crd:crdVersions=v1,ignoreUnexportedFields=true
 CRD_STRIP_DESC := $(CRD_BASE_OPTIONS),maxDescLen=0
 # Smaller CRDs (EdgeConnect, PrometheusMonitoring) keep full descriptions.
 CRD_KEEP_DESC := $(CRD_BASE_OPTIONS)
+# The PrometheusMonitoring CRD embeds Kubernetes pod-spec types. Their descriptions are stripped,
+# otherwise the CRD exceeds the 256KiB limit of the last-applied-configuration annotation and `kubectl apply` fails.
+CRD_PROMETHEUS_FILE := config/crd/bases/dynatrace.com_prometheusmonitorings.yaml
+CRD_PROMETHEUS_STRIP_DESC_FIELDS := volumes,volumeMounts,env,affinity,tolerations,topologySpreadConstraints,resources
 
 # Auto-discover versioned packages per CRD kind: pkg/api/<version>/<kind>.
 # New API versions under that kind are picked up automatically when their directories are added.
