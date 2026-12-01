@@ -294,6 +294,75 @@ func TestConfigConfigMapHashAnnotation(t *testing.T) {
 	})
 }
 
+func TestProxyHashAnnotation(t *testing.T) {
+	t.Run("no annotation when proxy is not set", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		require.NoError(t, NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationProxyHash)
+	})
+
+	t.Run("annotation holds the hash of the proxy value", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		const proxyURL = "http://proxy:3128"
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.Proxy = &types.ValueSource{Value: proxyURL}
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		require.NoError(t, NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+
+		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[annotationProxyHash])
+	})
+
+	t.Run("annotation holds the hash of the proxy secret content", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		const proxyURL = "http://secret-proxy:3128"
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
+		proxySecret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
+			Data:       map[string][]byte{dynakube.ProxyKey: []byte(proxyURL)},
+		}
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), proxySecret)
+
+		require.NoError(t, NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+
+		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[annotationProxyHash])
+	})
+
+	t.Run("returns error when the proxy secret is missing", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "missing-proxy-secret"}
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		err := NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk)
+		require.ErrorContains(t, err, "missing-proxy-secret")
+	})
+}
+
 func TestStatefulsetBase(t *testing.T) {
 	t.Run("replicas", func(t *testing.T) {
 		statefulSet := getWorkload(t, getTestDynakubeWithTelemetryIngest())

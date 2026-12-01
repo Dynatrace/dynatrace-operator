@@ -36,6 +36,7 @@ const (
 	annotationTelemetryIngestSecretHash                 = api.InternalFlagPrefix + "telemetry-ingest-secret-hash"
 	annotationTelemetryIngestConfigurationConfigMapHash = api.InternalFlagPrefix + "telemetry-ingest-config-hash"
 	annotationDataIngestTokenSecretHash                 = api.InternalFlagPrefix + "data-ingest-token-hash"
+	annotationProxyHash                                 = api.InternalFlagPrefix + "proxy-hash"
 
 	runAs int64 = 10001
 
@@ -186,6 +187,15 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 
 	templateAnnotations[annotationDataIngestTokenSecretHash] = dataIngestTokenHash
 
+	proxyHash, err := r.calculateProxyHash(ctx, dk)
+	if err != nil {
+		return nil, err
+	}
+
+	if proxyHash != "" {
+		templateAnnotations[annotationProxyHash] = proxyHash
+	}
+
 	return templateAnnotations, nil
 }
 
@@ -236,6 +246,24 @@ func (r *Reconciler) calculateDataIngestTokenHash(ctx context.Context, dk *dynak
 	}
 
 	return hasher.GenerateSecureHash(tokens.DataIngestToken().Value)
+}
+
+func (r *Reconciler) calculateProxyHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
+	if !dk.HasProxy() {
+		return "", nil
+	}
+
+	proxyURL, err := dk.Proxy(ctx, r.apiReader)
+	if err != nil {
+		return "", errors.WithStack(err)
+	}
+
+	hash, err := hasher.GenerateSecureHash(proxyURL)
+	if err != nil {
+		return "", errors.Wrap(err, "can't hash proxy")
+	}
+
+	return hash, nil
 }
 
 func (r *Reconciler) checkDataIngestTokenExists(ctx context.Context, dk *dynakube.DynaKube) bool {

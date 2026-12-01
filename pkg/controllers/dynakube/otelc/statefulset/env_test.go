@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -154,7 +155,11 @@ func TestProxyEnvsProxySecret(t *testing.T) {
 				dk.Spec.ActiveGate = *tt.activeGate
 			}
 
-			statefulSet := getWorkload(t, dk)
+			proxySecret := &corev1.Secret{
+				ObjectMeta: metav1.ObjectMeta{Name: testProxySecretName, Namespace: dk.Namespace},
+				Data:       map[string][]byte{dynakube.ProxyKey: []byte("http://proxy:3128")},
+			}
+			statefulSet := getStatefulset(t, dk, getTokens(dk.Name, dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), proxySecret)
 
 			assert.Contains(t, statefulSet.Spec.Template.Spec.Containers[0].Env, corev1.EnvVar{
 				Name: envHTTPSProxy,
