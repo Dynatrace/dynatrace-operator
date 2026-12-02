@@ -9,6 +9,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	opconsts "github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	dtcsi "github.com/Dynatrace/dynatrace-operator/pkg/controllers/csi"
+	dynakubeProxy "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	oacommon "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/cloudnative"
@@ -169,7 +171,7 @@ func WithProxy(t *testing.T, proxySpec *types.ValueSource) features.Feature {
 	istio.AssessIstio(builder, cloudNativeDynakube, *sampleApp)
 	builder.Assess("codemodules have been downloaded", provisioner.InstalledImage(cloudNativeDynakube, cloudNativeDynakube.OneAgent().GetCustomCodeModulesImage(), provisioner.ImageInstaller))
 
-	builder.Assess("check env variables of oneagent pods", checkOneAgentEnvVars(cloudNativeDynakube))
+	builder.Assess("check proxy config of oneagent pods", checkOneAgentProxyConfig(cloudNativeDynakube))
 	builder.Assess("check proxy settings in ruxitagentproc.conf", proxy.CheckRuxitAgentProcFileHasProxySetting(*sampleApp, proxySpec))
 
 	cloudnative.AssessSampleContainer(builder, sampleApp, func() []byte { return nil }, nil)
@@ -307,7 +309,7 @@ func WithProxyAndAutomaticAGCert(t *testing.T, proxySpec *types.ValueSource) fea
 	istio.AssessIstio(builder, cloudNativeDynakube, *sampleApp)
 	builder.Assess("codemodules have been downloaded", provisioner.InstalledImage(cloudNativeDynakube, cloudNativeDynakube.OneAgent().GetCustomCodeModulesImage(), provisioner.ImageInstaller))
 
-	builder.Assess("check env variables of oneagent pods", checkOneAgentEnvVars(cloudNativeDynakube))
+	builder.Assess("check proxy config of oneagent pods", checkOneAgentProxyConfig(cloudNativeDynakube))
 	builder.Assess("check proxy settings in ruxitagentproc.conf", proxy.CheckRuxitAgentProcFileHasProxySetting(*sampleApp, proxySpec))
 
 	agTLSSecret := corev1.Secret{
@@ -643,7 +645,7 @@ func isVolumeAttached(t *testing.T, volumes []corev1.Volume, volumeName string) 
 	return result
 }
 
-func checkOneAgentEnvVars(dk *dynakube.DynaKube) features.Func {
+func checkOneAgentProxyConfig(dk *dynakube.DynaKube) features.Func {
 	const containerName = "dynatrace-oneagent"
 
 	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
@@ -652,7 +654,7 @@ func checkOneAgentEnvVars(dk *dynakube.DynaKube) features.Func {
 			Name:      dk.OneAgent().GetDaemonsetName(),
 			Namespace: dk.Namespace,
 		}).ForEachPod(func(pod *corev1.Pod) {
-			checkEnvVarsInContainer(t, pod, containerName, httpsProxy)
+			checkProxyConfigInContainer(t, pod, containerName, dk.Name)
 		})
 
 		require.NoError(t, err)
@@ -661,20 +663,30 @@ func checkOneAgentEnvVars(dk *dynakube.DynaKube) features.Func {
 	}
 }
 
-func checkEnvVarsInContainer(t *testing.T, pod *corev1.Pod, containerName string, envVar string) {
-	matched := false
-	for _, container := range pod.Spec.Containers {
-		if container.Name == containerName {
-			matched = true
-			require.NotNil(t, container.Env)
-			require.True(t, k8senv.Contains(container.Env, envVar))
-			for _, env := range container.Env {
-				if env.Name == envVar {
-					require.NotEmpty(t, env.Value)
-				}
-			}
+func checkProxyConfigInContainer(t *testing.T, pod *corev1.Pod, containerName string, dkName string) {
+	var container *corev1.Container
+	for i := range pod.Spec.Containers {
+		if pod.Spec.Containers[i].Name == containerName {
+			container = &pod.Spec.Containers[i]
 		}
 	}
 
-	require.Truef(t, matched, "no container found with name %s", containerName)
+	require.NotNilf(t, container, "no container found with name %s in pod %s", containerName, pod.Name)
+
+	assert.Falsef(t, k8senv.Contains(container.Env, httpsProxy), "container %s must not have deprecated env var %s", containerName, httpsProxy)
+
+	for _, arg := range container.Args {
+		assert.NotContainsf(t, arg, "--set-proxy", "container %s must not have deprecated --set-proxy argument", containerName)
+	}
+
+	assert.Truef(t, slices.ContainsFunc(container.VolumeMounts, func(vm corev1.VolumeMount) bool {
+		return vm.Name == dynakubeProxy.SecretVolumeName &&
+			vm.MountPath == dynakubeProxy.SecretMountPath
+	}), "container %s must mount volume %s at %s", containerName, dynakubeProxy.SecretVolumeName, dynakubeProxy.SecretMountPath)
+
+	assert.Truef(t, slices.ContainsFunc(pod.Spec.Volumes, func(v corev1.Volume) bool {
+		return v.Name == dynakubeProxy.SecretVolumeName &&
+			v.Secret != nil &&
+			v.Secret.SecretName == dynakubeProxy.BuildSecretName(dkName)
+	}), "pod %s must have volume %s backed by secret %s", pod.Name, dynakubeProxy.SecretVolumeName, dynakubeProxy.BuildSecretName(dkName))
 }
