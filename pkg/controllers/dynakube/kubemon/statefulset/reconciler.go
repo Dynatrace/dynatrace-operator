@@ -528,9 +528,9 @@ func (r *Reconciler) buildDesiredStatefulSet(ctx context.Context, dk *dynakube.D
 		return nil, err
 	}
 
-	proxyHash, err := r.getProxyHash(ctx, dk)
-	if err != nil {
-		return nil, err
+	proxyHash := ""
+	if dk.HasProxy() {
+		proxyHash = dk.Status.ProxyURLHash
 	}
 
 	km := dk.KubernetesMonitoring()
@@ -770,24 +770,6 @@ func (r *Reconciler) getTrustedCAsHash(ctx context.Context, dk *dynakube.DynaKub
 	hash, err := hasher.GenerateSecureHash(trustedCAs)
 	if err != nil {
 		return "", errors.Wrap(err, "can't hash trusted CAs")
-	}
-
-	return hash, nil
-}
-
-func (r *Reconciler) getProxyHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
-	if !dk.HasProxy() {
-		return "", nil
-	}
-
-	proxyURL, err := dk.Proxy(ctx, r.kubeClient)
-	if err != nil {
-		return "", errors.WithStack(err)
-	}
-
-	hash, err := hasher.GenerateSecureHash(proxyURL)
-	if err != nil {
-		return "", errors.Wrap(err, "can't hash proxy")
 	}
 
 	return hash, nil
