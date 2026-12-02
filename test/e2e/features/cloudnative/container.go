@@ -73,28 +73,27 @@ func AssessOneAgentContainer(builder *features.FeatureBuilder, dk *dynakube.Dyna
 //   - trustedCAs are never mounted there regardless of their value
 func checkOneAgentContainer(dk *dynakube.DynaKube, agCrtFunc func() []byte, _ []byte) features.Func {
 	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
-		const customPemPath = "mnt/dynatrace/certs/activegate/custom.pem"
+		const (
+			containerName = "dynatrace-oneagent"
+			customPemPath = "mnt/dynatrace/certs/activegate/custom.pem"
+		)
 
 		resources := envConfig.Client().Resources()
 
 		pods := k8spod.ListForOwner(ctx, t, resources, dk.OneAgent().GetDaemonsetName(), dk.Namespace)
 		require.NotEmpty(t, pods.Items)
 
+		activeGateCert := string(agCrtFunc())
+
 		for _, pod := range pods.Items {
 			if pod.DeletionTimestamp != nil {
 				continue
 			}
 
-			require.NotEmpty(t, pod.Spec.Containers)
-
-			for _, container := range pod.Spec.Containers {
-				containerName := container.Name
-
-				if string(agCrtFunc()) == "" {
-					checkFileNotFound(ctx, t, resources, &pod, containerName, customPemPath)
-				} else {
-					checkFileContents(ctx, t, resources, &pod, containerName, customPemPath, string(agCrtFunc()))
-				}
+			if activeGateCert == "" {
+				checkFileNotFound(ctx, t, resources, &pod, containerName, customPemPath)
+			} else {
+				checkFileContents(ctx, t, resources, &pod, containerName, customPemPath, activeGateCert)
 			}
 		}
 
@@ -125,7 +124,17 @@ func checkActiveGateContainer(dk *dynakube.DynaKube, trustedCAs []byte) features
 	}
 }
 
+func checkContainerExist(t *testing.T, pod *corev1.Pod, containerName string) {
+	for _, container := range pod.Spec.Containers {
+		if container.Name == containerName {
+			return
+		}
+	}
+	require.Failf(t, "containter %s not found in pod %s", containerName, pod.Name)
+}
+
 func checkFileContents(ctx context.Context, t *testing.T, testResources *resources.Resources, testPod *corev1.Pod, containerName string, filename string, certificates string) { //nolint:revive
+	checkContainerExist(t, testPod, containerName)
 	catCommand := shell.Shell(shell.Cat(filename))
 	executionResult, err := k8spod.Exec(ctx, testResources, testPod, containerName, catCommand...)
 
@@ -139,6 +148,7 @@ func checkFileContents(ctx context.Context, t *testing.T, testResources *resourc
 }
 
 func checkFileNotFound(ctx context.Context, t *testing.T, testResources *resources.Resources, testPod *corev1.Pod, containerName string, filename string) { //nolint:revive
+	checkContainerExist(t, testPod, containerName)
 	existsCommand := shell.Shell(shell.Exists(filename))
 	executionResult, err := k8spod.Exec(ctx, testResources, testPod, containerName, existsCommand...)
 
