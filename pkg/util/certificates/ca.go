@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	// CACertDuration is the validity of the operator root CA.
-	CACertDuration = 10 * 365 * 24 * time.Hour
+	// CACertDuration is the validity of the operator root CA, it is never rotated (KOD-006 §6.3).
+	CACertDuration = 100 * 365 * 24 * time.Hour
 	// ServerCertDuration is the default validity of certificates issued by the operator root CA.
-	ServerCertDuration = 365 * 24 * time.Hour
+	// They are static, re-issued only if the CA or the SANs change (KOD-006 §6.1).
+	ServerCertDuration = 10 * 365 * 24 * time.Hour
 	// ServerCertRenewalThreshold is the remaining validity below which a server certificate should be re-issued.
 	ServerCertRenewalThreshold = 30 * 24 * time.Hour
 

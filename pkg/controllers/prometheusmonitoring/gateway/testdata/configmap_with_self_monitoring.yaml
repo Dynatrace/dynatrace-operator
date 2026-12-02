@@ -171,6 +171,10 @@ data:
             protocols:
                 grpc:
                     endpoint: ${env:MY_POD_IP}:4317
+                    tls:
+                        cert_file: /tls/auto/tls.crt
+                        key_file: /tls/auto/tls.key
+                        reload_interval: 1m
     service:
         extensions:
             - health_check
