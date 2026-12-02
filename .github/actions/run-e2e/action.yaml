@@ -151,17 +151,6 @@ runs:
     - name: Install gotestsum
       shell: bash
       run: go install gotest.tools/gotestsum@latest
-    - name: Write FLC parameters
-      shell: bash
-      run: ref/.github/scripts/write-e2e-flc-parameters.sh
-      env:
-        OUTPUT_FILE: target/results/flc-parameters.json
-        FLC_NAMESPACE: ${{ inputs.flc-namespace }}
-        FLC_ENVIRONMENT: ${{ inputs.flc-environment }}
-        PLATFORM: ${{ inputs.platform }}
-        PLATFORM_VERSION: ${{ inputs.platform-version }}
-        USE_PLATFORM_TOKEN: ${{ inputs.use-platform-token }}
-        USE_TENANT_PHASE3: ${{ inputs.use-tenant-phase3 }}
     - name: Create cluster
       id: create_cluster
       shell: bash
@@ -237,6 +226,5 @@ runs:
         name: e2e-test-logs-${{ inputs.flc-environment }}
         path: |
           target/results/*.log
-          target/results/flc-parameters.json
         if-no-files-found: ignore
         retention-days: 7
