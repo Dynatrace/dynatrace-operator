@@ -422,6 +422,10 @@ tests:
     asserts:
       - isNull:
           path: spec.template.spec.imagePullSecrets
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DT_OPERATOR_PULL_SECRET
 
   - it: should exist on olm (but different and without highavailabilty mode)
     set:
@@ -602,6 +606,11 @@ tests:
       - equal:
           path: spec.template.spec.imagePullSecrets[0].name
           value: pull-secret
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DT_OPERATOR_PULL_SECRET
+            value: pull-secret
 
   - it: should take custom labels
     set:
