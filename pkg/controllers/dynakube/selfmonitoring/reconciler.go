@@ -188,8 +188,11 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 	}
 
 	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return nil
 }
 
 func buildConfigData(dk *dynakube.DynaKube) selfMonitoringConfigData {
@@ -255,7 +258,6 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) {
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
 
-	// the proxy secret is only referenced by the pod, so the pod must be restarted when its content changes
 	if s.DynaKube.HasProxy() {
 		deploy.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
 	} else {
