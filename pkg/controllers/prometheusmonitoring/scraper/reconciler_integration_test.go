@@ -12,6 +12,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/scraper"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -23,6 +24,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 // Integration tests for the scraper reconciler against a real API server. Drive one PrometheusMonitoring through
@@ -49,6 +51,10 @@ func TestReconcileLifecycle(t *testing.T) {
 	clt := integrationtests.SetupTestEnvironment(t)
 	integrationtests.CreateNamespace(t, clt, integrationNamespace)
 
+	// The scraper's client certificate is signed by the operator root CA, which the Operator creates at startup.
+	_, err := operatortls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
+	require.NoError(t, err)
+
 	pm := &prometheusmonitoring.PrometheusMonitoring{
 		Name: integrationPMName, Namespace: integrationNamespace,
 		Spec: prometheusmonitoring.PrometheusMonitoringSpec{DynaKubeName: integrationDynaKubeName},
@@ -57,7 +63,7 @@ func TestReconcileLifecycle(t *testing.T) {
 
 	deps := &lifecycleDeps{
 		clt:        clt,
-		reconciler: &scraper.Reconciler{Client: clt},
+		reconciler: &scraper.Reconciler{Client: clt, OperatorNamespace: integrationNamespace},
 		pm:         pm,
 		// A custom pull secret is set so imagePullSecrets is a non-empty value, letting the
 		// stabilize phase prove it reconciles without spurious Update calls.
@@ -126,7 +132,7 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 	deployRV := getDeployment(t, deps).ResourceVersion
 
 	counting := &updateCallCounter{Client: deps.clt}
-	reconciler := &scraper.Reconciler{Client: counting}
+	reconciler := &scraper.Reconciler{Client: counting, OperatorNamespace: integrationNamespace}
 
 	imgClient := imagemock.NewClient(t)
 	imgClient.EXPECT().GetComponentLatestInfo(mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("no scraper image available")).Maybe()

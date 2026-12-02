@@ -186,6 +186,8 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 			CertFile:       filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
 			KeyFile:        filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
 			ReloadInterval: tlsReloadInterval,
+			// Only the scrapers, with a client certificate signed by the operator root CA, may send data.
+			ClientCAFile: filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey),
 		}
 	}
 

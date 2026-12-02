@@ -28,7 +28,7 @@ spec:
     metadata:
       annotations:
         custom: annotation
-        internal.operator.dynatrace.com/scraper-ca-hash: ca-hash
+        internal.operator.dynatrace.com/tls-cert-hash: cert-hash
         internal.operator.dynatrace.com/scraper-config-hash: deadbeef
       labels:
         app.kubernetes.io/instance: pm
@@ -104,6 +104,8 @@ spec:
       nodeSelector:
         disk: ssd
       priorityClassName: high-priority
+      securityContext:
+        fsGroup: 65532
       serviceAccountName: dynatrace-prometheus-scraper
       tolerations:
       - key: k
@@ -118,9 +120,6 @@ spec:
         name: dynatrace-otel-config
       - name: dynatrace-tls
         secret:
-          defaultMode: 420
-          items:
-          - key: ca.crt
-            path: ca.crt
-          secretName: pm-gateway-tls
+          defaultMode: 288
+          secretName: pm-scraper-tls
 status: {}
