@@ -55,6 +55,7 @@ var (
 		exp.InjectionLabelVersionDetectionKey,
 		exp.InjectionFailurePolicyKey,
 		exp.InjectPullSecretReferenceKey,
+		exp.InjectionPullSecretReplicationKey,
 		// oneagent.go
 		exp.OAInitialConnectRetryKey,
 		exp.OAPrivilegedKey,
