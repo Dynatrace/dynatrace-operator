@@ -371,6 +371,10 @@ func dynaKubeProxyChanged(oldDK, newDK *dynakube.DynaKube) bool {
 		return true
 	}
 
+	if oldDK.Status.ProxyURLHash != newDK.Status.ProxyURLHash {
+		return true
+	}
+
 	if oldDK.Spec.Proxy != nil {
 		return *oldDK.Spec.Proxy != *newDK.Spec.Proxy
 	}

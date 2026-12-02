@@ -40,8 +40,7 @@ const (
 	// mounted as relay.yaml (see --config=/conf/relay.yaml on the container).
 	gatewayConfigKey     = "relay"
 	configHashAnnotation = "internal.operator.dynatrace.com/gateway-config-hash"
-	// proxyHashAnnotation forces a rollout when the content of the proxy secret (proxy.valueFrom) changes,
-	// as env vars sourced from a secret are not refreshed in running pods.
+
 	proxyHashAnnotation = "internal.operator.dynatrace.com/gateway-proxy-hash"
 
 	trustedCAFile = "rootca.pem"
@@ -72,7 +71,6 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
-	ProxyHash     string
 	StatefulSet   *appsv1.StatefulSet
 }
 
@@ -91,7 +89,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
 		r.reconcileConfigMap,
-		r.calculateProxyHash,
 		r.reconcileStatefulset,
 		r.reconcileService,
 	} {
@@ -137,24 +134,6 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
 	if err != nil {
 		return fmt.Errorf("hash gateway config: %w", err)
-	}
-
-	return nil
-}
-
-func (r *Reconciler) calculateProxyHash(ctx context.Context, s *reconcileScope) error {
-	if !s.DynaKube.HasProxy() {
-		return nil
-	}
-
-	proxyURL, err := s.DynaKube.Proxy(ctx, r)
-	if err != nil {
-		return fmt.Errorf("get proxy: %w", err)
-	}
-
-	s.ProxyHash, err = hasher.GenerateSecureHash([]any{proxyURL})
-	if err != nil {
-		return fmt.Errorf("hash proxy: %w", err)
 	}
 
 	return nil
@@ -237,8 +216,8 @@ func mutateStatefulSet(sts *appsv1.StatefulSet, s *reconcileScope) error {
 	maps.Copy(sts.Spec.Template.Annotations, s.Spec.Annotations)
 	sts.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
 
-	if s.ProxyHash != "" {
-		sts.Spec.Template.Annotations[proxyHashAnnotation] = s.ProxyHash
+	if s.DynaKube.HasProxy() {
+		sts.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
 	} else {
 		delete(sts.Spec.Template.Annotations, proxyHashAnnotation)
 	}

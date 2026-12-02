@@ -464,6 +464,17 @@ func Test_dynaKubeProxyChanged(t *testing.T) {
 	}
 }
 
+func Test_dynaKubeProxyChangedWithStatusHash(t *testing.T) {
+	proxy := &types.ValueSource{ValueFrom: "secret"}
+	oldDK := &dynakube.DynaKube{Spec: dynakube.DynaKubeSpec{Proxy: proxy}}
+	newDK := &dynakube.DynaKube{Spec: dynakube.DynaKubeSpec{Proxy: proxy}}
+
+	assert.False(t, dynaKubeProxyChanged(oldDK, newDK))
+
+	newDK.Status.ProxyURLHash = "changed"
+	assert.True(t, dynaKubeProxyChanged(oldDK, newDK))
+}
+
 func Test_dynaKubeProxyChangedWithNoProxyFF(t *testing.T) {
 	tests := []struct {
 		name       string

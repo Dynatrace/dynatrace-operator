@@ -449,52 +449,31 @@ func TestNoProxyEnvVar(t *testing.T) {
 }
 
 func TestProxyHashAnnotation(t *testing.T) {
-	newScope := func(secretValue string) (*Reconciler, *reconcileScope) {
+	newScope := func(hash string) *reconcileScope {
 		dk := newTestDynaKube()
 		dk.Spec.Proxy = &apitypes.ValueSource{ValueFrom: "proxy-secret"}
-		c := fake.NewClient(&corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
-			Data:       map[string][]byte{dynakube.ProxyKey: []byte(secretValue)},
-		})
+		dk.Status.ProxyURLHash = hash
 
-		return &Reconciler{Client: c}, newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
+		return newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
 	}
 
-	t.Run("proxy secret content change changes the hash annotation", func(t *testing.T) {
-		r, s := newScope("http://proxy-a:3128")
-		require.NoError(t, r.calculateProxyHash(t.Context(), s))
-		require.NotEmpty(t, s.ProxyHash)
-
+	t.Run("annotation follows the status hash", func(t *testing.T) {
 		sts := &appsv1.StatefulSet{}
-		require.NoError(t, mutateStatefulSet(sts, s))
-		hash := sts.Spec.Template.Annotations[proxyHashAnnotation]
-		assert.Equal(t, s.ProxyHash, hash)
+		require.NoError(t, mutateStatefulSet(sts, newScope("hash-a")))
+		assert.Equal(t, "hash-a", sts.Spec.Template.Annotations[proxyHashAnnotation])
 
-		r, s = newScope("http://proxy-b:3128")
-		require.NoError(t, r.calculateProxyHash(t.Context(), s))
-		require.NoError(t, mutateStatefulSet(sts, s))
-		assert.NotEqual(t, hash, sts.Spec.Template.Annotations[proxyHashAnnotation])
+		require.NoError(t, mutateStatefulSet(sts, newScope("hash-b")))
+		assert.Equal(t, "hash-b", sts.Spec.Template.Annotations[proxyHashAnnotation])
 	})
 
 	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
-		r, s := newScope("http://proxy-a:3128")
-		require.NoError(t, r.calculateProxyHash(t.Context(), s))
-
 		sts := &appsv1.StatefulSet{}
+		s := newScope("hash-a")
 		require.NoError(t, mutateStatefulSet(sts, s))
 		require.Contains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
 
-		dk := s.DynaKube
-		dk.Spec.Proxy = nil
-		s = newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
-		require.NoError(t, r.calculateProxyHash(t.Context(), s))
+		s.DynaKube.Spec.Proxy = nil
 		require.NoError(t, mutateStatefulSet(sts, s))
 		assert.NotContains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
-	})
-
-	t.Run("missing proxy secret returns error", func(t *testing.T) {
-		_, s := newScope("x")
-		r := &Reconciler{Client: fake.NewClient()}
-		require.Error(t, r.calculateProxyHash(t.Context(), s))
 	})
 }
