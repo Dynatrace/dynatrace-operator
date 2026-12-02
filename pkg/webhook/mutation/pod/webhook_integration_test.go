@@ -878,8 +878,8 @@ func testBootstrapperArgs(t *testing.T, clt client.Client, tt bootstrapperArgsTe
 			},
 		},
 	}
-	if tt.withoutDeprecated {
-		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "false"
+	if !tt.withoutDeprecated {
+		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "true"
 	}
 	integrationtests.CreateDynakube(t, clt, dk)
 
@@ -970,8 +970,8 @@ func testOTLP(t *testing.T, clt client.Client, tt otlpTestCase) {
 	integrationtests.CreateKubernetesObject(t, clt, getOTLPExporterSecret(ns.Name))
 
 	dk := getReadyOTLPDynaKube()
-	if tt.withoutDeprecatedKeys {
-		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "false"
+	if !tt.withoutDeprecatedKeys {
+		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "true"
 	}
 	dk.Spec.ResourceAttributes = tt.resourceAttributes
 	dk.Spec.OTLPExporterConfiguration.AdditionalResourceAttributes = tt.otlpAttributes
