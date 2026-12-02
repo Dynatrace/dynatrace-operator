@@ -13,6 +13,7 @@ const (
 	InjectionAutomaticKey             = FFPrefix + "automatic-injection"
 	InjectionLabelVersionDetectionKey = FFPrefix + "label-version-detection"
 	InjectionFailurePolicyKey         = FFPrefix + "injection-failure-policy"
+	InjectPullSecretReferenceKey      = FFPrefix + "inject-pull-secret-reference"
 
 	// Deprecated: This field will be removed in a future release.
 	InjectionSeccompKey = FFPrefix + "init-container-seccomp-profile"
@@ -69,4 +70,9 @@ func (ff *FeatureFlags) GetInjectionFailurePolicy() string {
 
 func (ff *FeatureFlags) HasInitSeccomp() bool {
 	return ff.getBoolWithDefault(InjectionSeccompKey, true)
+}
+
+// IsInjectPullSecretReferenceEnabled is a feature flag that causes injection webhook to append customPullSecret to the Pod's imagePullSecrets.
+func (ff *FeatureFlags) IsInjectPullSecretReferenceEnabled() bool {
+	return ff.getBoolWithDefault(InjectPullSecretReferenceKey, false)
 }
