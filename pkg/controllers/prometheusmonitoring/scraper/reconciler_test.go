@@ -148,6 +148,22 @@ func TestReconcileConfigMap(t *testing.T) {
 		helpers.AssertGolden(t, "testdata/configmap_with_self_monitoring.yaml", cm)
 	})
 
+	t.Run("tls off connects to the gateway without TLS", func(t *testing.T) {
+		pm := newTestPM("pm", "dynatrace")
+		dk := newTestDynaKube()
+		dk.Spec.TLS.Mode = dynakube.TLSModeOff
+		s := newTestScopeWithDynaKube(pm, dk)
+		c := fake.NewClient()
+		r := &Reconciler{Client: c}
+
+		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
+
+		cm := &corev1.ConfigMap{}
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: s.Spec.GetDeploymentName(), Namespace: pm.Namespace}, cm))
+
+		helpers.AssertGolden(t, "testdata/configmap_tls_off.yaml", cm)
+	})
+
 	t.Run("merge labels", func(t *testing.T) {
 		pm := newTestPM("pm", "dynatrace")
 		s := newTestScope(pm)
@@ -207,6 +223,7 @@ func TestReconcileDeployment(t *testing.T) {
 		pm.Spec.Scraper.Strategy = appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}
 		s := newTestScope(pm)
 		s.ConfigMapHash = "deadbeef"
+		s.DynaKube.Status.CA.PublicHash = "ca-hash"
 		c := fake.NewClient()
 		r := &Reconciler{Client: c}
 
@@ -338,11 +355,12 @@ func findEnv(t *testing.T, envs []corev1.EnvVar, name string) corev1.EnvVar {
 }
 
 func TestBuildVolumes(t *testing.T) {
-	t.Run("config volume only", func(t *testing.T) {
+	t.Run("tls off: config volume only", func(t *testing.T) {
 		s := newTestScope(newTestPM("pm", "dynatrace"))
+		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
 
 		volumes := buildVolumes(s)
-		mounts := buildVolumeMounts()
+		mounts := buildVolumeMounts(s)
 
 		require.Len(t, volumes, 1)
 		assert.Equal(t, prometheusmonitoring.ConfigVolumeName, volumes[0].Name)
@@ -350,6 +368,38 @@ func TestBuildVolumes(t *testing.T) {
 		require.Len(t, mounts, 1)
 		assert.Equal(t, prometheusmonitoring.ConfigMountDir, mounts[0].MountPath)
 	})
+
+	t.Run("tls automatic: only the CA of the gateway's certificate", func(t *testing.T) {
+		s := newTestScope(newTestPM("pm", "dynatrace"))
+
+		volumes := buildVolumes(s)
+		mounts := buildVolumeMounts(s)
+
+		require.Len(t, volumes, 2)
+		assert.Equal(t, prometheusmonitoring.TLSVolumeName, volumes[1].Name)
+		require.NotNil(t, volumes[1].Secret)
+		assert.Equal(t, "pm-gateway-tls", volumes[1].Secret.SecretName)
+		// The gateway's private key must not reach the scraper.
+		assert.Equal(t, []corev1.KeyToPath{{Key: "ca.crt", Path: "ca.crt"}}, volumes[1].Secret.Items)
+
+		require.Len(t, mounts, 2)
+		assert.Equal(t, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true}, mounts[1])
+	})
+}
+
+func TestCAHashAnnotation(t *testing.T) {
+	pm := newTestPM("pm", "dynatrace")
+	s := newTestScope(pm)
+	s.DynaKube.Status.CA.PublicHash = "ca-hash"
+	deploy := &appsv1.Deployment{}
+
+	require.NoError(t, mutateDeployment(deploy, s))
+	assert.Equal(t, "ca-hash", deploy.Spec.Template.Annotations[caHashAnnotation], "a new CA restarts the scraper, it loads its CA only at startup")
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	require.NoError(t, mutateDeployment(deploy, s))
+	assert.NotContains(t, deploy.Spec.Template.Annotations, caHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
 }
 
 func TestMutateDeploymentIsIdempotent(t *testing.T) {

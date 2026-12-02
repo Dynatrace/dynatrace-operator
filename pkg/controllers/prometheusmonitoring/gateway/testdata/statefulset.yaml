@@ -94,6 +94,9 @@ spec:
         - mountPath: /var/lib/dynatrace/secrets/tokens
           name: dt-token
           readOnly: true
+        - mountPath: /tls/auto
+          name: dynatrace-tls
+          readOnly: true
       nodeSelector:
         disk: ssd
       priorityClassName: high-priority
@@ -120,6 +123,10 @@ spec:
               - key: dataIngestToken
                 path: data-ingest-token
               name: dk
+      - name: dynatrace-tls
+        secret:
+          defaultMode: 288
+          secretName: pm-gateway-tls
   updateStrategy:
     rollingUpdate:
       partition: 1

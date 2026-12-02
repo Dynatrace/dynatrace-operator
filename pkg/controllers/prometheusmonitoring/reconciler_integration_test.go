@@ -88,6 +88,7 @@ var dynaKubeSpecChanges = []dynaKubeSpecChange{
 	{name: "trusted CAs", change: func(spec *dynakube.DynaKubeSpec) { spec.TrustedCAs = "test" }},
 	{name: "proxy", change: func(spec *dynakube.DynaKubeSpec) { spec.Proxy = &types.ValueSource{Value: "test"} }},
 	{name: "API request threshold", change: func(spec *dynakube.DynaKubeSpec) { spec.DynatraceAPIRequestThreshold = new(uint16(14)) }},
+	{name: "tls mode", change: func(spec *dynakube.DynaKubeSpec) { spec.TLS.Mode = dynakube.TLSModeOff }},
 }
 
 func TestSetupWithManager(t *testing.T) {
@@ -194,6 +195,17 @@ func TestSetupWithManager(t *testing.T) {
 
 		assertReconcileTriggered(t, key, func() {
 			require.NoError(t, clt.Create(t.Context(), dep))
+		})
+	})
+
+	t.Run("update to an owned Secret triggers reconcile", func(t *testing.T) {
+		pm, key := createPrometheusMonitoring(t)
+
+		secret := &corev1.Secret{Name: "owned-secret", Namespace: pm.Namespace}
+		require.NoError(t, controllerutil.SetControllerReference(pm, secret, scheme.Scheme))
+
+		assertReconcileTriggered(t, key, func() {
+			require.NoError(t, clt.Create(t.Context(), secret))
 		})
 	})
 
