@@ -28,6 +28,6 @@ var (
 	SelfMonitoringVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName}
 	SelfMonitoringVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath}
 
-	TargetAllocatorVolumeNames      = []string{ConfigVolumeName}
-	TargetAllocatorVolumeMountPaths = []string{ConfigMountDir}
+	TargetAllocatorVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
+	TargetAllocatorVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}
 )

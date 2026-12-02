@@ -18,4 +18,5 @@ func TestTargetAllocator(t *testing.T) {
 	// visible on the PrometheusMonitoring it came from.
 	assert.Same(t, spec, ta.TargetAllocatorSpec)
 	assert.Equal(t, "pm-allocator", ta.GetDeploymentName())
+	assert.Equal(t, "pm-allocator-tls", ta.GetTLSSecretName())
 }

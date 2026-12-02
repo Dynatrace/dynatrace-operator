@@ -42,19 +42,21 @@ const (
 	scraperConfigKey     = "scraper"
 	scraperConfigFile    = "scraper.yaml"
 	configHashAnnotation = "internal.operator.dynatrace.com/scraper-config-hash"
-	caHashAnnotation     = "internal.operator.dynatrace.com/scraper-ca-hash"
 
 	healthCheckPortName = "health"
 
-	// targetAllocatorPort is the TA Service's plain HTTP port (not the container
-	// listen port 8080 — the Service maps 80 → http-port/8080 on the pod).
-	targetAllocatorPort = 80
+	// The TA Service's mTLS and plain HTTP ports, not the container listen ports 8443/8080.
+	targetAllocatorHTTPSPort = 443
+	targetAllocatorHTTPPort  = 80
 
 	serviceAccountName = "dynatrace-prometheus-scraper"
+
+	nonRootID = 65532
 )
 
 type Reconciler struct {
 	client.Client
+	OperatorNamespace string
 }
 
 type reconcileScope struct {
@@ -66,6 +68,7 @@ type reconcileScope struct {
 	ImageClient image.Client
 	// Computed during reconcile
 	ConfigMapHash string
+	TLSCertHash   string
 	Deployment    *appsv1.Deployment
 }
 
@@ -88,6 +91,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 	var err error
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
+		r.reconcileTLSSecret,
 		r.reconcileConfigMap,
 		r.reconcileDeployment,
 	} {
@@ -109,6 +113,25 @@ type imageResolver struct {
 func (r imageResolver) GetImage() string               { return r.Spec.Scraper.Image }
 func (r imageResolver) SetImage(imageURI string)       { r.Status.Scraper.ResolvedImage = imageURI }
 func (r imageResolver) PublicRegistryOverride() string { return r.Spec.PublicRegistryOverride }
+
+// reconcileTLSSecret issues the client certificate the scraper presents to the target allocator and the gateway.
+// Both servers only check that it is signed by the operator root CA, so one certificate covers both connections.
+func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if !s.DynaKube.IsTLSAutomatic() {
+		return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
+	}
+
+	issuer := operatortls.NewIssuer(r, r.OperatorNamespace, k8slabel.OTelScraperAppName, s.Spec.GetDeploymentName())
+
+	hash, err := issuer.EnsureClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	if err != nil {
+		return fmt.Errorf("ensure tls secret: %w", err)
+	}
+
+	s.TLSCertHash = hash
+
+	return nil
+}
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {
 	log := logd.FromContext(ctx)
@@ -142,12 +165,11 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 // their endpoints follow from the owning PrometheusMonitoring name.
 func buildScraperConfigData(s *reconcileScope) scraperConfigData {
 	namespace := s.Owner.Namespace
+	targetAllocator := serviceAddress(s.Owner.TargetAllocator().GetDeploymentName(), namespace)
 
 	data := scraperConfigData{
-		TargetAllocatorEndpoint: "http://" + net.JoinHostPort(
-			serviceAddress(s.Owner.TargetAllocator().GetDeploymentName(), namespace), strconv.Itoa(targetAllocatorPort),
-		),
-		GatewayService: s.Owner.Gateway().GetStatefulSetName() + "." + namespace,
+		TargetAllocatorEndpoint: "http://" + net.JoinHostPort(targetAllocator, strconv.Itoa(targetAllocatorHTTPPort)),
+		GatewayService:          s.Owner.Gateway().GetStatefulSetName() + "." + namespace,
 	}
 
 	if s.DynaKube.IsSelfMonitoringEnabled() {
@@ -155,7 +177,8 @@ func buildScraperConfigData(s *reconcileScope) scraperConfigData {
 	}
 
 	if s.DynaKube.IsTLSAutomatic() {
-		data.GatewayCAFile = filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey)
+		data.TargetAllocatorEndpoint = "https://" + net.JoinHostPort(targetAllocator, strconv.Itoa(targetAllocatorHTTPSPort))
+		data.TLSDir = prometheusmonitoring.TLSMountPath
 	}
 
 	if interval := s.Spec.TargetsPollInterval; interval != nil && interval.Duration > 0 {
@@ -222,11 +245,11 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
 
-	// The collector loads its CA file only at startup, so the pods have to be restarted when the operator root CA changes.
+	// The collector loads its certificate and CA only at startup, so the pods have to be restarted when they are re-issued.
 	if s.DynaKube.IsTLSAutomatic() {
-		deploy.Spec.Template.Annotations[caHashAnnotation] = s.DynaKube.Status.CA.PublicHash
+		deploy.Spec.Template.Annotations[operatortls.CertHashAnnotation] = s.TLSCertHash
 	} else {
-		delete(deploy.Spec.Template.Annotations, caHashAnnotation)
+		delete(deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation)
 	}
 
 	if s.Spec.Replicas != nil {
@@ -249,6 +272,8 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	deploy.Spec.Template.Spec.Tolerations = s.Spec.Tolerations
 	deploy.Spec.Template.Spec.TopologySpreadConstraints = s.Spec.TopologySpreadConstraints
 	deploy.Spec.Template.Spec.ImagePullSecrets = s.DynaKube.CustomPullSecretReferences()
+	// fsGroup lets the container (RunAsGroup nonRootID) read the group-readable private key of the TLS volume.
+	deploy.Spec.Template.Spec.SecurityContext = &corev1.PodSecurityContext{FSGroup: new(int64(nonRootID))}
 	deploy.Spec.Template.Spec.Volumes = append(buildVolumes(s), s.Spec.Volumes.AsCoreV1()...)
 	// The stored container is passed in so buildContainer can preserve apiserver-defaulted
 	// fields (e.g. ImagePullPolicy, probe timeouts) and avoid spurious diffs.
@@ -286,8 +311,8 @@ func buildContainer(s *reconcileScope, current corev1.Container) corev1.Containe
 			Privileged:               new(false),
 			AllowPrivilegeEscalation: new(false),
 			RunAsNonRoot:             new(true),
-			RunAsUser:                new(int64(65532)),
-			RunAsGroup:               new(int64(65532)),
+			RunAsUser:                new(int64(nonRootID)),
+			RunAsGroup:               new(int64(nonRootID)),
 			ReadOnlyRootFilesystem:   new(true),
 			SeccompProfile:           &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 			Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
@@ -363,14 +388,13 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 	}
 
 	if s.DynaKube.IsTLSAutomatic() {
-		// Only the CA of the gateway's certificate is projected, the scraper presents no certificate (KOD-006 §6.4).
-		// Unlike the immutable operator CA bundle, the Secret is updated in place, so the kubelet propagates a new CA.
+		// The client certificate, and the operator root CA that signed the servers' certificates.
 		volumes = append(volumes, corev1.Volume{
 			Name: prometheusmonitoring.TLSVolumeName,
 			Secret: &corev1.SecretVolumeSource{
-				SecretName:  s.Owner.Gateway().GetTLSSecretName(),
-				Items:       []corev1.KeyToPath{{Key: operatortls.CACertKey, Path: operatortls.CACertKey}},
-				DefaultMode: defaultMode,
+				SecretName: s.Spec.GetTLSSecretName(),
+				// Group-readable, the file holds the private key.
+				DefaultMode: new(int32(0o440)),
 			},
 		})
 	}

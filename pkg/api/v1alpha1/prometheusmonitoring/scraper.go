@@ -55,3 +55,8 @@ func NewScraper(spec *ScraperSpec, name string) *Scraper {
 func (s *Scraper) GetDeploymentName() string {
 	return s.namePrefix + ScraperNameSuffix
 }
+
+// GetTLSSecretName returns the name of the Secret holding the scraper's client certificate.
+func (s *Scraper) GetTLSSecretName() string {
+	return s.GetDeploymentName() + "-tls"
+}

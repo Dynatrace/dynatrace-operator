@@ -4,9 +4,13 @@
 package scraper
 
 import (
+	"path/filepath"
+
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
+	corev1 "k8s.io/api/core/v1"
 )
 
 // Component and pipeline IDs are typed constants so that MustNewID validates the names
@@ -34,8 +38,16 @@ type scraperConfigData struct {
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
 
-	// GatewayCAFile is the root CA the gateway's server certificate is verified against. Empty disables TLS to the gateway.
-	GatewayCAFile string
+	// TLSDir holds the client certificate and the CA for mTLS to the target allocator and the gateway. Empty disables TLS.
+	TLSDir string
+}
+
+func buildClientTLS(dir string) map[string]any {
+	return map[string]any{
+		"ca_file":   filepath.Join(dir, operatortls.CACertKey),
+		"cert_file": filepath.Join(dir, corev1.TLSCertKey),
+		"key_file":  filepath.Join(dir, corev1.TLSPrivateKeyKey),
+	}
 }
 
 func buildConfig(data scraperConfigData) *otelcfg.Config {
@@ -50,12 +62,10 @@ func buildConfig(data scraperConfigData) *otelcfg.Config {
 
 func buildLoadBalancingExporter(data scraperConfigData) component.Config {
 	tls := map[string]any{"insecure": true}
-	if data.GatewayCAFile != "" {
-		tls = map[string]any{
-			"ca_file": data.GatewayCAFile,
-			// The resolver dials the gateway pods by IP, the certificate is issued for the Service.
-			"server_name_override": data.GatewayService,
-		}
+	if data.TLSDir != "" {
+		tls = buildClientTLS(data.TLSDir)
+		// The resolver dials the gateway pods by IP, the certificate is issued for the Service.
+		tls["server_name_override"] = data.GatewayService
 	}
 
 	return map[string]any{
@@ -94,11 +104,16 @@ func buildLoadBalancingExporter(data scraperConfigData) component.Config {
 // assigns each scraper its share. collector_id identifies this pod in that assignment,
 // so it must be unique and stable per pod.
 func buildPrometheusReceiver(data scraperConfigData) component.Config {
-	return map[string]any{
-		"target_allocator": map[string]any{
-			"endpoint":     data.TargetAllocatorEndpoint,
-			"interval":     data.TargetsPollInterval,
-			"collector_id": "${env:MY_POD_NAME}",
-		},
+	targetAllocator := map[string]any{
+		"endpoint":     data.TargetAllocatorEndpoint,
+		"interval":     data.TargetsPollInterval,
+		"collector_id": "${env:MY_POD_NAME}",
 	}
+
+	// Used for the scrape configs and the targets: the target allocator serves resolved secrets only over mTLS.
+	if data.TLSDir != "" {
+		targetAllocator["tls"] = buildClientTLS(data.TLSDir)
+	}
+
+	return map[string]any{"target_allocator": targetAllocator}
 }

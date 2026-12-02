@@ -181,6 +181,8 @@ data:
                     endpoint: ${env:MY_POD_IP}:4317
                     tls:
                         cert_file: /tls/auto/tls.crt
+                        client_ca_file: /tls/auto/ca.crt
+                        client_ca_file_reload: true
                         key_file: /tls/auto/tls.key
                         reload_interval: 1m
     service:

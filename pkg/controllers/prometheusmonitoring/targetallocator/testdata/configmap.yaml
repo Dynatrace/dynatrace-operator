@@ -26,11 +26,11 @@ data:
         app.kubernetes.io/name: dynatrace-collector
     filter_strategy: relabel-config
     https:
-      ca_file_path: ""
-      enabled: false
+      ca_file_path: /tls/auto/ca.crt
+      enabled: true
       listen_addr: :8443
-      tls_cert_file_path: ""
-      tls_key_file_path: ""
+      tls_cert_file_path: /tls/auto/tls.crt
+      tls_key_file_path: /tls/auto/tls.key
     listen_addr: :8080
     prometheus_cr:
       enabled: true

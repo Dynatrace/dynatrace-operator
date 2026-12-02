@@ -21,10 +21,6 @@ spec:
     port: 443
     protocol: TCP
     targetPort: https-port
-  - name: http-port
-    port: 80
-    protocol: TCP
-    targetPort: http-port
   selector:
     app.kubernetes.io/instance: pm
     app.kubernetes.io/managed-by: dynatrace-operator
