@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/metadataenrichment"
@@ -14,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/bootstrapperconfig"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/annotations"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	webhookmock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/webhook/mutation/pod/mutator"
@@ -424,5 +426,93 @@ func getTestNamespace() *corev1.Namespace {
 		Labels: map[string]string{
 			dtwebhook.InjectionInstanceLabel: testDynakubeName,
 		},
+	}
+}
+
+func TestMutateInjectPullSecretReferenceFF(t *testing.T) {
+	testCases := []struct {
+		name             string
+		customPullSecret string
+		annotations      map[string]string
+		helmEnv          string
+		podRefs          []corev1.LocalObjectReference
+		refs             []corev1.LocalObjectReference
+	}{
+		{
+			name:             "ff disabled",
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{},
+		},
+		{
+			name:             "ff enabled, CR customPullSecret",
+			customPullSecret: "cr",
+			annotations:      map[string]string{exp.InjectPullSecretReferenceKey: "true"},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}},
+		},
+		{
+			name:        "ff enabled, Helm customPullSecret",
+			annotations: map[string]string{exp.InjectPullSecretReferenceKey: "true"},
+			helmEnv:     "helm",
+			refs:        []corev1.LocalObjectReference{{Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets",
+			annotations:      map[string]string{exp.InjectPullSecretReferenceKey: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+		{
+			name:             "ff enabled, CR and Helm customPullSecrets, no duplication",
+			annotations:      map[string]string{exp.InjectPullSecretReferenceKey: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			podRefs:          []corev1.LocalObjectReference{{Name: "cr"}},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+		{
+			name:             "oaMutator disabled, ff enabled, CR and Helm customPullSecrets, no duplication",
+			annotations:      map[string]string{exp.InjectPullSecretReferenceKey: "true"},
+			customPullSecret: "cr",
+			helmEnv:          "helm",
+			podRefs:          []corev1.LocalObjectReference{{Name: "cr"}},
+			refs:             []corev1.LocalObjectReference{{Name: "cr"}, {Name: "helm"}},
+		},
+	}
+
+	assertPullSecrets := func(t *testing.T, podImagePullSecrets []corev1.LocalObjectReference, references ...corev1.LocalObjectReference) {
+		assert.Len(t, podImagePullSecrets, len(references))
+		for _, ref := range references {
+			assert.Contains(t, podImagePullSecrets, ref)
+		}
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			oaMutator := webhookmock.NewMutator(t)
+			oaMutator.EXPECT().IsEnabled(anyCtx, mock.Anything).Return(true).Once()
+			oaMutator.EXPECT().Mutate(mock.Anything).Return(nil).Once()
+
+			metaMutator := webhookmock.NewMutator(t)
+			metaMutator.EXPECT().Mutate(mock.Anything).Return(nil).Once()
+
+			h := createTestHandler(oaMutator, metaMutator)
+
+			request := createTestMutationRequest(t, getTestDynakube())
+			request.DynaKube.Annotations = tc.annotations
+			request.DynaKube.Spec.CustomPullSecret = tc.customPullSecret
+
+			if tc.helmEnv != "" {
+				t.Setenv(k8senv.DTOperatorPullSecretEnvName, tc.helmEnv)
+			}
+
+			request.Pod.Spec.ImagePullSecrets = tc.podRefs
+
+			err := h.handlePodMutation(request)
+			require.NoError(t, err)
+
+			assertPullSecrets(t, request.Pod.Spec.ImagePullSecrets, tc.refs...)
+		})
 	}
 }
