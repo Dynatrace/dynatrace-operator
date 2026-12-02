@@ -150,7 +150,10 @@ runs:
         token: ${{ github.token }}
     - name: Install gotestsum
       shell: bash
-      run: go install gotest.tools/gotestsum@latest
+      env:
+        # renovate datasource=go depName=gotest.tools/gotestsum
+        GOTESTSUM_VERSION: v1.13.0
+      run: go install "gotest.tools/gotestsum@${GOTESTSUM_VERSION}"
     - name: Create cluster
       id: create_cluster
       shell: bash
