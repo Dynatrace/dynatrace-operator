@@ -187,12 +187,12 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 
 	templateAnnotations[annotationDataIngestTokenSecretHash] = dataIngestTokenHash
 
-	proxyHash, err := r.calculateProxyHash(ctx, dk)
-	if err != nil {
-		return nil, err
-	}
+	if dk.HasProxy() {
+		proxyHash, err := r.calculateProxyHash(ctx, dk)
+		if err != nil {
+			return nil, err
+		}
 
-	if proxyHash != "" {
 		templateAnnotations[annotationProxyHash] = proxyHash
 	}
 
@@ -249,10 +249,6 @@ func (r *Reconciler) calculateDataIngestTokenHash(ctx context.Context, dk *dynak
 }
 
 func (r *Reconciler) calculateProxyHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
-	if !dk.HasProxy() {
-		return "", nil
-	}
-
 	proxyURL, err := dk.Proxy(ctx, r.apiReader)
 	if err != nil {
 		return "", errors.WithStack(err)
