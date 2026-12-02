@@ -36,7 +36,7 @@ var prometheusLabelRenames = []struct{ semconv, prometheus string }{
 
 func buildConfig(data gatewayConfigData) *otelcfg.Config {
 	return otelcfg.NewBuilder().
-		OTLPReceiver("grpc", otelcfg.OTLPReceiverGRPCPort).
+		OTLPReceiver("grpc", otelcfg.OTLPReceiverGRPCPort, data.TLS).
 		MemoryLimiter(otelcfg.PrometheusMonitoringMemoryLimiter).
 		Processor(metricStartTimeID, otelcfg.Empty).
 		Processor(otelcfg.CumulativeToDeltaID, map[string]any{

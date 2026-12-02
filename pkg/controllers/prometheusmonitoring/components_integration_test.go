@@ -20,6 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/gateway"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/scraper"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/targetallocator"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -72,6 +73,8 @@ func TestReconcileOrchestration(t *testing.T) {
 	t.Run("dynakube phase is ignored", func(t *testing.T) { testDynaKubePhaseIsIgnored(t, clt) })
 	t.Run("stops at the first failing component", func(t *testing.T) { testStopsAtFirstError(t, clt) })
 	t.Run("multiple monitorings", func(t *testing.T) { testMultiplePrometheusMonitorings(t, clt) })
+	t.Run("tls mode switch", func(t *testing.T) { testTLSModeSwitch(t, clt) })
+	t.Run("operator root CA unavailable", func(t *testing.T) { testCAUnavailable(t, clt) })
 }
 
 // All objects of a component share the component's name.
@@ -82,6 +85,7 @@ func gatewayObjects(pm *prometheusmonitoring.PrometheusMonitoring) []client.Obje
 		&corev1.ConfigMap{Name: name, Namespace: pm.Namespace},
 		&appsv1.StatefulSet{Name: name, Namespace: pm.Namespace},
 		&corev1.Service{Name: name, Namespace: pm.Namespace},
+		&corev1.Secret{Name: pm.Gateway().GetTLSSecretName(), Namespace: pm.Namespace},
 	}
 }
 
@@ -235,7 +239,7 @@ func testDynaKubePhaseIsIgnored(t *testing.T, clt client.Client) {
 // scraper behind. Nothing rolls back.
 func testStopsAtFirstError(t *testing.T, clt client.Client) {
 	f := newFixture(t, clt, "first-error")
-	f.r = newReconcilerWithImages(t, clt, map[image.ComponentType]string{image.OTelCollector: testCollectorImage})
+	f.r = newReconcilerWithImages(t, clt, f.ns, map[image.ComponentType]string{image.OTelCollector: testCollectorImage})
 
 	require.ErrorContains(t, f.reconcile(t), "reconcile target allocator")
 
@@ -247,6 +251,41 @@ func testStopsAtFirstError(t *testing.T, clt client.Client) {
 	f.assertObjectsAbsent(t, scraperObjects(f.pm), "the scraper is reconciled after the target allocator")
 
 	assert.Equal(t, status.Error, f.getStoredPrometheusMonitoring(t).Status.Phase)
+}
+
+// testTLSModeSwitch asserts that the gateway's server certificate follows spec.tls.mode of the DynaKube.
+// What the components render for each mode is covered by their own tests.
+func testTLSModeSwitch(t *testing.T, clt client.Client) {
+	f := newFixture(t, clt, "tls-mode-switch")
+	secret := &corev1.Secret{Name: f.pm.Gateway().GetTLSSecretName(), Namespace: f.ns}
+
+	setTLSMode := func(mode dynakube.TLSMode) {
+		f.dk.Spec.TLS.Mode = mode
+		require.NoError(t, clt.Update(t.Context(), f.dk))
+	}
+
+	require.NoError(t, f.reconcile(t))
+	f.assertIsManaged(t, secret)
+
+	setTLSMode(dynakube.TLSModeOff)
+	require.NoError(t, f.reconcile(t))
+	f.assertObjectsAbsent(t, []client.Object{secret}, "tls mode off removes the server certificate")
+
+	setTLSMode(dynakube.TLSModeAutomatic)
+	require.NoError(t, f.reconcile(t))
+	f.assertIsManaged(t, secret)
+}
+
+// testCAUnavailable asserts that nothing is deployed while the operator root CA is missing: the gateway is
+// reconciled first, and its server certificate can not be issued.
+func testCAUnavailable(t *testing.T, clt client.Client) {
+	f := newFixture(t, clt, "tls-no-ca")
+	require.NoError(t, clt.Delete(t.Context(), &corev1.Secret{Name: operatortls.CASecretName, Namespace: f.ns}))
+
+	require.ErrorContains(t, f.reconcile(t), "operator root CA unavailable")
+
+	assert.Equal(t, status.Error, f.getStoredPrometheusMonitoring(t).Status.Phase)
+	f.assertObjectsAbsent(t, allManagedObjects(f.pm), "the reconcile stops at the gateway's server certificate")
 }
 
 func testMultiplePrometheusMonitorings(t *testing.T, clt client.Client) {
@@ -279,8 +318,10 @@ func testMultiplePrometheusMonitorings(t *testing.T, clt client.Client) {
 
 	pms := []*prometheusmonitoring.PrometheusMonitoring{newPM("pm-one"), newPM("pm-two")}
 
+	createOperatorCA(t, clt, metav1.NamespaceDefault)
+
 	for _, pm := range pms {
-		require.NoError(t, (&gateway.Reconciler{Client: clt}).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, (&gateway.Reconciler{Client: clt, OperatorNamespace: metav1.NamespaceDefault}).Reconcile(t.Context(), pm, dk, nil))
 		require.NoError(t, (&targetallocator.Reconciler{Client: clt}).Reconcile(t.Context(), pm, dk, nil))
 		require.NoError(t, (&scraper.Reconciler{Client: clt}).Reconcile(t.Context(), pm, dk, nil))
 	}
@@ -298,6 +339,7 @@ func assertDistinctResourceNames(t *testing.T, pms []*prometheusmonitoring.Prome
 	for _, pm := range pms {
 		for kind, name := range map[string]string{
 			"gateway":         pm.Gateway().GetStatefulSetName(),
+			"gateway-tls":     pm.Gateway().GetTLSSecretName(),
 			"scraper":         pm.Scraper().GetDeploymentName(),
 			"targetallocator": pm.TargetAllocator().GetDeploymentName(),
 		} {
@@ -446,17 +488,28 @@ func newFixture(t *testing.T, clt client.Client, name string) *fixture {
 	}
 	integrationtests.CreateKubernetesObject(t, clt, pm)
 
-	return &fixture{clt: clt, r: newStubbedReconciler(t, clt), pm: pm, dk: dk, ns: ns}
+	createOperatorCA(t, clt, ns)
+
+	return &fixture{clt: clt, r: newStubbedReconciler(t, clt, ns), pm: pm, dk: dk, ns: ns}
+}
+
+// createOperatorCA runs the tls Controller once, which creates the operator root CA in namespace the way the
+// Operator does at startup. The fixture namespace doubles as the operator namespace.
+func createOperatorCA(t *testing.T, clt client.Client, namespace string) {
+	t.Helper()
+
+	_, err := operatortls.NewController(clt, namespace).Reconcile(t.Context(), ctrl.Request{})
+	require.NoError(t, err)
 }
 
 // newStubbedReconciler is the production reconciler with only the Dynatrace API client factory
 // replaced, so no test reaches out to a tenant. Its image client answers the way fleet management
 // does, which is where the components' images come from when the spec names none. Gateway and
 // scraper are both plain OTel Collectors, so they share one component type and therefore one image.
-func newStubbedReconciler(t *testing.T, clt client.Client) *Reconciler {
+func newStubbedReconciler(t *testing.T, clt client.Client, operatorNamespace string) *Reconciler {
 	t.Helper()
 
-	return newReconcilerWithImages(t, clt, map[image.ComponentType]string{
+	return newReconcilerWithImages(t, clt, operatorNamespace, map[image.ComponentType]string{
 		image.OTelCollector:   testCollectorImage,
 		image.TargetAllocator: testTargetAllocatorImage,
 	})
@@ -464,7 +517,7 @@ func newStubbedReconciler(t *testing.T, clt client.Client) *Reconciler {
 
 // newReconcilerWithImages is newStubbedReconciler with the fleet management answers spelled out, so
 // a test can leave a component's image out and make that component's reconcile fail.
-func newReconcilerWithImages(t *testing.T, clt client.Client, images map[image.ComponentType]string) *Reconciler {
+func newReconcilerWithImages(t *testing.T, clt client.Client, operatorNamespace string, images map[image.ComponentType]string) *Reconciler {
 	t.Helper()
 
 	imageClient := imagemock.NewClient(t)
@@ -478,7 +531,7 @@ func newReconcilerWithImages(t *testing.T, clt client.Client, images map[image.C
 			return &image.Info{URI: uri}, nil
 		}).Maybe()
 
-	r := NewReconciler(clt)
+	r := NewReconciler(clt, operatorNamespace)
 	r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 		return &dynatrace.Client{Images: imageClient}, nil
 	}

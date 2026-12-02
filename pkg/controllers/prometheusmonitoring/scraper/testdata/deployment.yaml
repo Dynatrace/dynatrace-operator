@@ -28,6 +28,7 @@ spec:
     metadata:
       annotations:
         custom: annotation
+        internal.operator.dynatrace.com/scraper-ca-hash: ca-hash
         internal.operator.dynatrace.com/scraper-config-hash: deadbeef
       labels:
         app.kubernetes.io/instance: pm
@@ -97,6 +98,9 @@ spec:
         - mountPath: /conf
           name: dynatrace-otel-config
           readOnly: true
+        - mountPath: /tls/auto
+          name: dynatrace-tls
+          readOnly: true
       nodeSelector:
         disk: ssd
       priorityClassName: high-priority
@@ -112,4 +116,11 @@ spec:
             path: scraper.yaml
           name: pm-scraper
         name: dynatrace-otel-config
+      - name: dynatrace-tls
+        secret:
+          defaultMode: 420
+          items:
+          - key: ca.crt
+            path: ca.crt
+          secretName: pm-gateway-tls
 status: {}

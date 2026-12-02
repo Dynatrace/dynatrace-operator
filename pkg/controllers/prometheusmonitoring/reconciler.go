@@ -35,15 +35,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 )
 
-func Add(mgr manager.Manager, _ string) error {
-	return NewReconciler(mgr.GetClient()).SetupWithManager(mgr)
+func Add(mgr manager.Manager, namespace string) error {
+	return NewReconciler(mgr.GetClient(), namespace).SetupWithManager(mgr)
 }
 
-func NewReconciler(c client.Client) *Reconciler {
+func NewReconciler(c client.Client, operatorNamespace string) *Reconciler {
 	return &Reconciler{
 		Client:             c,
 		targetAllocator:    &targetallocator.Reconciler{Client: c},
-		gateway:            &gateway.Reconciler{Client: c},
+		gateway:            &gateway.Reconciler{Client: c, OperatorNamespace: operatorNamespace},
 		scraper:            &scraper.Reconciler{Client: c},
 		newDynatraceClient: dynatrace.NewClientFromDynakube,
 	}
@@ -268,6 +268,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&appsv1.Deployment{}).
 		Owns(&appsv1.StatefulSet{}).
 		Owns(&corev1.ConfigMap{}).
+		Owns(&corev1.Secret{}).
 		Owns(&corev1.Service{}).
 		Watches(
 			&dynakube.DynaKube{},
@@ -333,6 +334,7 @@ func newDynaKubeChangedPredicate() predicate.Funcs {
 				oldDK.Status.KubernetesClusterName != newDK.Status.KubernetesClusterName ||
 				oldDK.Tokens() != newDK.Tokens() ||
 				oldDK.Status.CA.PublicHash != newDK.Status.CA.PublicHash ||
+				oldDK.TLSMode() != newDK.TLSMode() ||
 				oldDK.Spec.TrustedCAs != newDK.Spec.TrustedCAs ||
 				oldDK.Spec.CustomPullSecret != newDK.Spec.CustomPullSecret ||
 				oldDK.IsSelfMonitoringEnabled() != newDK.IsSelfMonitoringEnabled() ||

@@ -32,6 +32,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 )
 
+const testOperatorNamespace = "dynatrace"
+
 func TestReconcile(t *testing.T) {
 	req := ctrl.Request{Name: "prometheusmonitoring", Namespace: "dynatrace"}
 
@@ -49,13 +51,13 @@ func TestReconcile(t *testing.T) {
 				return expectErr
 			},
 		}, &prometheusmonitoring.PrometheusMonitoring{})
-		_, err := NewReconciler(c).Reconcile(t.Context(), req)
+		_, err := NewReconciler(c, testOperatorNamespace).Reconcile(t.Context(), req)
 		require.ErrorIs(t, err, expectErr)
 	})
 
 	t.Run("get prometheusmonitoring deleted", func(t *testing.T) {
 		c := fake.NewClient(&prometheusmonitoring.PrometheusMonitoring{})
-		assertReconcileDone(t, NewReconciler(c), req)
+		assertReconcileDone(t, NewReconciler(c, testOperatorNamespace), req)
 	})
 
 	t.Run("get dynakube error", func(t *testing.T) {
@@ -72,14 +74,14 @@ func TestReconcile(t *testing.T) {
 				return expectErr
 			},
 		}, pm)
-		_, err := NewReconciler(c).Reconcile(t.Context(), req)
+		_, err := NewReconciler(c, testOperatorNamespace).Reconcile(t.Context(), req)
 		require.ErrorIs(t, err, expectErr)
 	})
 
 	t.Run("dynakube not found", func(t *testing.T) {
 		pm := &prometheusmonitoring.PrometheusMonitoring{Name: req.Name, Namespace: req.Namespace, Spec: prometheusmonitoring.PrometheusMonitoringSpec{DynaKubeName: "dk"}}
 		c := fake.NewClient(pm)
-		result, err := NewReconciler(c).Reconcile(t.Context(), req)
+		result, err := NewReconciler(c, testOperatorNamespace).Reconcile(t.Context(), req)
 		require.NoError(t, err)
 		require.Empty(t, result)
 		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(pm), pm))
@@ -95,7 +97,7 @@ func TestReconcile(t *testing.T) {
 	t.Run("dynakube recovered after not found", func(t *testing.T) {
 		pm := &prometheusmonitoring.PrometheusMonitoring{Name: req.Name, Namespace: req.Namespace, Spec: prometheusmonitoring.PrometheusMonitoringSpec{DynaKubeName: "dk"}}
 		c := fake.NewClient(pm)
-		r := NewReconciler(c)
+		r := NewReconciler(c, testOperatorNamespace)
 		_, err := r.Reconcile(t.Context(), req)
 		require.NoError(t, err)
 
@@ -115,7 +117,7 @@ func TestReconcile(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: "dk", Namespace: req.Namespace, Spec: dynakube.DynaKubeSpec{APIURL: "https://tenant.dynatrace.com/api"}}
 		secret := &corev1.Secret{Name: "dk", Namespace: req.Namespace, Data: map[string][]byte{token.APIKey: []byte("api-token"), token.DataIngestKey: []byte("data-ingest-token")}}
 		c := fake.NewClient(pm, dk, secret)
-		r := NewReconciler(c)
+		r := NewReconciler(c, testOperatorNamespace)
 		expectErr := errors.New("boom")
 		r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 			return nil, expectErr
@@ -139,7 +141,7 @@ func TestReconcile(t *testing.T) {
 		m := newMockTargetAllocatorReconciler(t)
 		m.EXPECT().Reconcile(t.Context(), mock.Anything, dk, image.Client(nil)).Return(expectErr).Once()
 		c := fake.NewClient(pm, dk, secret)
-		r := NewReconciler(c)
+		r := NewReconciler(c, testOperatorNamespace)
 		r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 			return &dynatrace.Client{}, nil
 		}
@@ -166,7 +168,7 @@ func TestReconcile(t *testing.T) {
 		sm := newMockScraperReconciler(t)
 		sm.EXPECT().Reconcile(t.Context(), mock.Anything, dk, image.Client(nil)).Return(expectErr).Once()
 		c := fake.NewClient(pm, dk, secret)
-		r := NewReconciler(c)
+		r := NewReconciler(c, testOperatorNamespace)
 		r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 			return &dynatrace.Client{}, nil
 		}
@@ -208,7 +210,7 @@ func TestReconcile_prerequisites(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := fake.NewClient(append(tt.objects, pm.DeepCopy())...)
 
-			result, err := NewReconciler(c).Reconcile(t.Context(), req)
+			result, err := NewReconciler(c, testOperatorNamespace).Reconcile(t.Context(), req)
 			require.NoError(t, err)
 			assert.Empty(t, result)
 
@@ -241,7 +243,7 @@ func TestReconcile_prerequisitesReadError(t *testing.T) {
 		},
 	}, pm, dk)
 
-	_, err := NewReconciler(c).Reconcile(t.Context(), req)
+	_, err := NewReconciler(c, testOperatorNamespace).Reconcile(t.Context(), req)
 
 	require.ErrorIs(t, err, forbidden)
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(pm), pm))
@@ -268,7 +270,7 @@ func TestReconcile_prerequisitesRecover(t *testing.T) {
 	sm.EXPECT().Reconcile(t.Context(), mock.Anything, dk, image.Client(nil)).Return(nil).Once()
 
 	c := fake.NewClient(pm, dk, secret)
-	r := NewReconciler(c)
+	r := NewReconciler(c, testOperatorNamespace)
 	r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 		return &dynatrace.Client{}, nil
 	}
@@ -316,7 +318,7 @@ func TestReconcile_dynaKubePhaseIsIgnored(t *testing.T) {
 			sm.EXPECT().Reconcile(t.Context(), mock.Anything, dk, image.Client(nil)).Return(nil).Once()
 
 			c := fake.NewClient(pm, dk, secret)
-			r := NewReconciler(c)
+			r := NewReconciler(c, testOperatorNamespace)
 			r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 				return &dynatrace.Client{}, nil
 			}
@@ -364,6 +366,8 @@ func Test_newDynaKubeChangedPredicate(t *testing.T) {
 			dk.Status.Conditions = []metav1.Condition{{Type: "Other", Status: metav1.ConditionTrue, Reason: "r", Message: "m"}}
 		}, false},
 		{"resource attributes", func(dk *dynakube.DynaKube) { dk.Spec.ResourceAttributes = map[string]string{"a": "b"} }, true},
+		{"tls mode", func(dk *dynakube.DynaKube) { dk.Spec.TLS.Mode = dynakube.TLSModeOff }, true},
+		{"tls mode unset to its default", func(dk *dynakube.DynaKube) { dk.Spec.TLS.Mode = dynakube.TLSModeAutomatic }, false},
 	}
 
 	p := newDynaKubeChangedPredicate()
@@ -522,7 +526,7 @@ func TestReconcile_dynaKubeDeletedAfterPrerequisitesMet(t *testing.T) {
 	sm.EXPECT().Reconcile(t.Context(), mock.Anything, dk, image.Client(nil)).Return(nil).Once()
 
 	c := fake.NewClient(pm, dk, secret)
-	r := NewReconciler(c)
+	r := NewReconciler(c, testOperatorNamespace)
 	r.newDynatraceClient = func(context.Context, client.Reader, *dynakube.DynaKube, string, string, time.Duration) (*dynatrace.Client, error) {
 		return &dynatrace.Client{}, nil
 	}

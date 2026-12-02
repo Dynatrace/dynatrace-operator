@@ -13,14 +13,17 @@ const (
 	TrustedCAMountPath = "/tls/custom/cacerts"
 	TokenVolumeName    = "dt-token"
 	TokenMountPath     = consts.DTComponentsSecretsRootDir + "/tokens"
+
+	TLSVolumeName = "dynatrace-tls"
+	TLSMountPath  = "/tls/auto"
 )
 
 var (
-	GatewayVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName}
-	GatewayVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath}
+	GatewayVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName, TLSVolumeName}
+	GatewayVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath, TLSMountPath}
 
-	ScraperVolumeNames      = []string{ConfigVolumeName}
-	ScraperVolumeMountPaths = []string{ConfigMountDir}
+	ScraperVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
+	ScraperVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}
 
 	SelfMonitoringVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName}
 	SelfMonitoringVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath}

@@ -26,6 +26,7 @@ import (
 	kubemoncustomproperties "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/customproperties"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/statefulset"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8smount"
@@ -43,6 +44,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
@@ -846,6 +848,56 @@ func TestReconcileTrustedCAs(t *testing.T) {
 
 		err := statefulset.NewReconciler(fakeClient).Reconcile(t.Context(), dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
 		require.ErrorContains(t, err, "boom")
+	})
+}
+
+func TestReconcileProxy(t *testing.T) {
+	t.Run("no annotation when proxy is not set", func(t *testing.T) {
+		sts := reconcileAndGetSTS(t, newTestDynaKube(), imageclientmock.NewClient(t), versionclientmock.NewClient(t))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, statefulset.AnnotationProxyHash)
+	})
+
+	t.Run("annotation holds the hash of the proxy value", func(t *testing.T) {
+		const proxyURL = "http://proxy:3128"
+
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{Value: proxyURL}
+
+		sts := reconcileAndGetSTS(t, dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
+
+		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[statefulset.AnnotationProxyHash])
+	})
+
+	t.Run("annotation holds the hash of the proxy secret content", func(t *testing.T) {
+		const proxyURL = "http://proxy:3128"
+
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
+		proxySecret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "proxy-secret", Namespace: dk.Namespace},
+			Data:       map[string][]byte{dynakube.ProxyKey: []byte(proxyURL)},
+		}
+		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk), proxySecret)
+
+		require.ErrorIs(t, statefulset.NewReconciler(fakeClient).Reconcile(t.Context(), dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t)), k8sstatefulset.ErrRolloutInProgress)
+		sts := requireTestStatefulSet(t, t.Context(), fakeClient, dk)
+
+		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[statefulset.AnnotationProxyHash])
+	})
+
+	t.Run("returns error when the proxy secret is missing", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "missing-proxy-secret"}
+		fakeClient := fake.NewClient(dk, newTestTenantSecret(dk), newTestAuthTokenSecret(dk))
+
+		err := statefulset.NewReconciler(fakeClient).Reconcile(t.Context(), dk, imageclientmock.NewClient(t), versionclientmock.NewClient(t))
+
+		require.ErrorContains(t, err, "missing-proxy-secret")
 	})
 }
 

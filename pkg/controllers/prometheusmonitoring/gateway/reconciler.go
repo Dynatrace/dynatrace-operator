@@ -17,6 +17,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
@@ -57,10 +58,13 @@ const (
 	// Mounted as a directory, not subPath: subPath mounts don't receive live Secret
 	// updates, which would break token rotation.
 	tokenFileName = "data-ingest-token"
+
+	tlsReloadInterval = "1m"
 )
 
 type Reconciler struct {
 	client.Client
+	OperatorNamespace string
 }
 
 type reconcileScope struct {
@@ -88,6 +92,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 	var err error
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
+		r.reconcileTLSSecret,
 		r.reconcileConfigMap,
 		r.reconcileStatefulset,
 		r.reconcileService,
@@ -110,6 +115,21 @@ type imageResolver struct {
 func (r imageResolver) GetImage() string               { return r.Spec.Gateway.Image }
 func (r imageResolver) SetImage(imageURI string)       { r.Status.Gateway.ResolvedImage = imageURI }
 func (r imageResolver) PublicRegistryOverride() string { return r.Spec.PublicRegistryOverride }
+
+func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if !s.DynaKube.IsTLSAutomatic() {
+		return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
+	}
+
+	issuer := operatortls.NewIssuer(r, r.OperatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
+
+	// The hash is not needed: the gateway reloads a re-issued certificate without a restart.
+	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+		return fmt.Errorf("ensure tls secret: %w", err)
+	}
+
+	return nil
+}
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {
 	name := s.Spec.GetStatefulSetName()
@@ -143,6 +163,7 @@ type gatewayConfigData struct {
 	Endpoint           string
 	CustomCAPath       string
 	ResourceAttributes map[string]string
+	TLS                otelcfg.ReceiverOpts
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
@@ -161,6 +182,14 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 
 	if dk.Spec.TrustedCAs != "" {
 		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+	}
+
+	if dk.IsTLSAutomatic() {
+		data.TLS = otelcfg.ReceiverOpts{
+			CertFile:       filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
+			KeyFile:        filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
+			ReloadInterval: tlsReloadInterval,
+		}
 	}
 
 	return data
@@ -426,6 +455,17 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 		})
 	}
 
+	if dk.IsTLSAutomatic() {
+		volumes = append(volumes, corev1.Volume{
+			Name: prometheusmonitoring.TLSVolumeName,
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: s.Spec.GetTLSSecretName(),
+				// Group-readable like the token, the file holds the private key.
+				DefaultMode: new(int32(0o440)),
+			},
+		})
+	}
+
 	return volumes
 }
 
@@ -439,6 +479,10 @@ func buildVolumeMounts(s *reconcileScope) []corev1.VolumeMount {
 
 	if dk.Spec.TrustedCAs != "" {
 		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
+	}
+
+	if dk.IsTLSAutomatic() {
+		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
 	}
 
 	return mounts

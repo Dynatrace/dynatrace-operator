@@ -12,6 +12,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/gateway"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -22,6 +23,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 // Integration tests for the gateway reconciler against a real API server. Drive one PrometheusMonitoring through
@@ -49,6 +51,10 @@ func TestReconcileLifecycle(t *testing.T) {
 	clt := integrationtests.SetupTestEnvironment(t)
 	integrationtests.CreateNamespace(t, clt, integrationNamespace)
 
+	// The gateway's server certificate is signed by the operator root CA, which the Operator creates at startup.
+	_, err := operatortls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
+	require.NoError(t, err)
+
 	pm := &prometheusmonitoring.PrometheusMonitoring{
 		Name: integrationPMName, Namespace: integrationNamespace,
 		Spec: prometheusmonitoring.PrometheusMonitoringSpec{DynaKubeName: integrationDynaKubeName},
@@ -63,7 +69,7 @@ func TestReconcileLifecycle(t *testing.T) {
 
 	deps := &lifecycleDeps{
 		clt:        clt,
-		reconciler: &gateway.Reconciler{Client: clt},
+		reconciler: &gateway.Reconciler{Client: clt, OperatorNamespace: integrationNamespace},
 		pm:         pm,
 		// A custom pull secret is set so imagePullSecrets is a non-empty value, letting the
 		// stabilize phase prove it reconciles without spurious Update calls.
@@ -78,6 +84,7 @@ func TestReconcileLifecycle(t *testing.T) {
 	t.Run("provision", func(t *testing.T) { runProvisionPhase(t, deps) })
 	t.Run("stabilize", func(t *testing.T) { runStabilizePhase(t, deps) })
 	t.Run("update", func(t *testing.T) { runUpdatePhase(t, deps) })
+	t.Run("tls-off", func(t *testing.T) { runTLSOffPhase(t, deps) })
 }
 
 // runMissingImagePhase reconciles before an image is configured. The ConfigMap has no image dependency and is created;
@@ -106,10 +113,12 @@ func runProvisionPhase(t *testing.T, deps *lifecycleDeps) {
 	cm := getConfigMap(t, deps)
 	sts := getStatefulSet(t, deps)
 	svc := getService(t, deps)
+	secret := getTLSSecret(t, deps)
 
 	assert.True(t, metav1.IsControlledBy(cm, deps.pm))
 	assert.True(t, metav1.IsControlledBy(sts, deps.pm))
 	assert.True(t, metav1.IsControlledBy(svc, deps.pm))
+	assert.True(t, metav1.IsControlledBy(secret, deps.pm))
 
 	require.Len(t, sts.Spec.Template.Spec.Containers, 1)
 	assert.Equal(t, integrationImage, sts.Spec.Template.Spec.Containers[0].Image)
@@ -132,9 +141,10 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 	cmRV := getConfigMap(t, deps).ResourceVersion
 	stsRV := getStatefulSet(t, deps).ResourceVersion
 	svcRV := getService(t, deps).ResourceVersion
+	secretRV := getTLSSecret(t, deps).ResourceVersion
 
 	counting := &updateCallCounter{Client: deps.clt}
-	reconciler := &gateway.Reconciler{Client: counting}
+	reconciler := &gateway.Reconciler{Client: counting, OperatorNamespace: deps.reconciler.OperatorNamespace}
 
 	for range 3 {
 		require.NoError(t, reconciler.Reconcile(t.Context(), deps.pm, deps.dk, deps.imageClient))
@@ -142,6 +152,7 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 		assert.Equal(t, cmRV, getConfigMap(t, deps).ResourceVersion)
 		assert.Equal(t, stsRV, getStatefulSet(t, deps).ResourceVersion)
 		assert.Equal(t, svcRV, getService(t, deps).ResourceVersion)
+		assert.Equal(t, secretRV, getTLSSecret(t, deps).ResourceVersion)
 	}
 
 	assert.Zero(t, counting.updateCalls)
@@ -192,8 +203,35 @@ func runUpdatePhase(t *testing.T, deps *lifecycleDeps) {
 	})
 }
 
+func runTLSOffPhase(t *testing.T, deps *lifecycleDeps) {
+	t.Helper()
+
+	deps.dk.Spec.TLS.Mode = dynakube.TLSModeOff
+	require.NoError(t, deps.reconciler.Reconcile(t.Context(), deps.pm, deps.dk, deps.imageClient))
+
+	err := deps.clt.Get(t.Context(), tlsSecretKey(deps.pm), &corev1.Secret{})
+	assert.True(t, k8serrors.IsNotFound(err))
+
+	for _, volume := range getStatefulSet(t, deps).Spec.Template.Spec.Volumes {
+		assert.NotEqual(t, prometheusmonitoring.TLSVolumeName, volume.Name)
+	}
+}
+
 func gatewayKey(pm *prometheusmonitoring.PrometheusMonitoring) client.ObjectKey {
 	return client.ObjectKey{Name: pm.Gateway().GetStatefulSetName(), Namespace: pm.Namespace}
+}
+
+func tlsSecretKey(pm *prometheusmonitoring.PrometheusMonitoring) client.ObjectKey {
+	return client.ObjectKey{Name: pm.Gateway().GetTLSSecretName(), Namespace: pm.Namespace}
+}
+
+func getTLSSecret(t *testing.T, deps *lifecycleDeps) *corev1.Secret {
+	t.Helper()
+
+	secret := &corev1.Secret{}
+	require.NoError(t, deps.clt.Get(t.Context(), tlsSecretKey(deps.pm), secret))
+
+	return secret
 }
 
 func getConfigMap(t *testing.T, deps *lifecycleDeps) *corev1.ConfigMap {
