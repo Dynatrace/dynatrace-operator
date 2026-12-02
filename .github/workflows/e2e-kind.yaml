@@ -109,6 +109,12 @@ jobs:
         with:
           go-version: ${{ steps.go-version.outputs.go_version }}
 
+      - name: Install gotestsum
+        env:
+          # renovate datasource=go depName=gotest.tools/gotestsum
+          GOTESTSUM_VERSION: v1.13.0
+        run: go install "gotest.tools/gotestsum@${GOTESTSUM_VERSION}"
+
       - name: Set up helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
@@ -153,7 +159,7 @@ jobs:
 
       - name: Run ${{ matrix.suite }} tests
         id: run-e2e
-        run: make test/e2e/$SUITE
+        run: make test/e2e/$SUITE/publish
         env:
           SUITE: ${{ matrix.suite }}
           BRANCH: ${{ needs.check-comment.outputs.pr_branch || github.ref_name }}
@@ -162,7 +168,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.suite }}-results
+          name: e2e-results-${{ matrix.suite }}
           path: results/
           if-no-files-found: ignore
           retention-days: 7

@@ -91,6 +91,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: ${{ format('dto-{0}-{1}',  matrix.platform, matrix.version ) }}
+          platform: ${{ matrix.platform }}
+          platform-version: ${{ matrix.version }}
           target-branch: ${{ inputs.target || env.branch }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
           tenant1-apitoken: ${{ secrets.TENANT1_APITOKEN }}
