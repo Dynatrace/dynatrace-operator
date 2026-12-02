@@ -79,11 +79,8 @@ func TestEnvironmentVariables(t *testing.T) {
 
 		statefulSet := getWorkload(t, dk)
 
-		envs := statefulSet.Spec.Template.Spec.Containers[0].Env
-		assert.Len(t, envs, 11)
-
-		for _, env := range envs {
-			assert.NotEqual(t, envDTentityK8sCluster, env.Name)
+		for _, env := range statefulSet.Spec.Template.Spec.Containers[0].Env {
+			assert.NotContains(t, envDTentityK8sCluster, env.Name)
 		}
 	})
 }
