@@ -234,21 +234,7 @@ runs:
         FLC_ENVIRONMENT: ${{ inputs.flc-environment }}
         CLUSTER_STATUS: ${{ steps.create_cluster.outputs.cluster_status }}
       run: |
-        # label: <platform> <platform-version> [OLM|FIPS] [PT] [phase3], e.g. "ocp latest OLM PT"
-        # OLM and FIPS are selected from the flc-environment, as in .github/scripts/run-e2e-tests.sh
-        label="${PLATFORM} ${PLATFORM_VERSION}"
-        if [[ $FLC_ENVIRONMENT =~ "olm" ]]; then
-          # skip if the version already says it, e.g. "4-20-olm"
-          [[ $PLATFORM_VERSION =~ "olm" ]] || label="${label} OLM"
-        elif [[ $FLC_ENVIRONMENT =~ "fips" ]]; then
-          [[ $PLATFORM_VERSION =~ "fips" ]] || label="${label} FIPS"
-        fi
-        if [[ "${USE_PLATFORM_TOKEN}" == "true" ]]; then
-          label="${label} PT"
-        fi
-        if [[ "${USE_TENANT_PHASE3}" == "true" ]]; then
-          label="${label} phase3"
-        fi
+        label=$(ref/.github/scripts/label-e2e-tests.sh)
         mkdir -p target/results
         cat > target/results/environment.json <<EOF
         {"label": "${label}", "cluster_status": "${CLUSTER_STATUS}"}

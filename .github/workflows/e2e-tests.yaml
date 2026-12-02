@@ -595,7 +595,7 @@ jobs:
           path: e2e-results
       - name: Write report
         # Environments without an artifact still get a column, without results.
-        # list need to be updated as run-in-* jobs are updated 
+        # Keep the list in sync with run-in-* jobs
         run: |
           python3 hack/e2e/report_grid.py \
             e2e-results/e2e-test-logs-dto-k8s-latest-flc \
