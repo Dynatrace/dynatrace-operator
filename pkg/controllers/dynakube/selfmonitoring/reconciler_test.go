@@ -5,8 +5,6 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -17,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
@@ -276,8 +275,9 @@ func TestReconcileConfigMap(t *testing.T) {
 		cm := getObject(t, c, &corev1.ConfigMap{})
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm)
 
-		sum := sha256.Sum256([]byte(cm.Data[configKey]))
-		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+		expectedHash, err := hasher.GenerateSecureHash(cm.Data[configKey])
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, s.ConfigMapHash)
 	})
 
 	t.Run("trusted CAs and resource attributes", func(t *testing.T) {
@@ -414,6 +414,35 @@ func TestBuildEnv(t *testing.T) {
 		require.Contains(t, byName, "HTTPS_PROXY")
 		assert.Equal(t, "proxy-secret", byName["HTTPS_PROXY"].ValueFrom.SecretKeyRef.Name)
 		assert.Contains(t, byName["NO_PROXY"].Value, "$(KUBERNETES_SERVICE_HOST)")
+	})
+}
+
+func TestProxyHashAnnotation(t *testing.T) {
+	t.Run("annotation follows the status hash", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
+		dk.Status.ProxyURLHash = "hash-a"
+
+		deploy := &appsv1.Deployment{}
+		mutateDeployment(deploy, newTestScope(dk))
+		assert.Equal(t, "hash-a", deploy.Spec.Template.Annotations[proxyHashAnnotation])
+
+		dk.Status.ProxyURLHash = "hash-b"
+		mutateDeployment(deploy, newTestScope(dk))
+		assert.Equal(t, "hash-b", deploy.Spec.Template.Annotations[proxyHashAnnotation])
+	})
+	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: "proxy-secret"}
+		dk.Status.ProxyURLHash = "hash-a"
+
+		deploy := &appsv1.Deployment{}
+		mutateDeployment(deploy, newTestScope(dk))
+		require.Contains(t, deploy.Spec.Template.Annotations, proxyHashAnnotation)
+
+		dk.Spec.Proxy = nil
+		mutateDeployment(deploy, newTestScope(dk))
+		assert.NotContains(t, deploy.Spec.Template.Annotations, proxyHashAnnotation)
 	})
 }
 
