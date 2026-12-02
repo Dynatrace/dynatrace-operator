@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	// kubectl apply stores the object in the last-applied-configuration annotation, which is limited to 256KiB
+	// kubectl apply stores the object in the last-applied-configuration annotation, which is limited to 256KiB.
 	annotationSizeLimit = 262144
-	// fail early, so the limit is not hit by the next added field
+	// fail early, so the limit is not hit by the next added field.
 	crdSizeLimit = annotationSizeLimit / 10 * 9
 
 	crdDirectory = "../../config/crd/bases"
