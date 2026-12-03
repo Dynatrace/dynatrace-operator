@@ -84,7 +84,7 @@ First lets understand each part we are creating.
 We publish to four catalog repos. Each one has a fork under `Dynatrace/`:
 
 | Repo | Catalog | Format |
-|---|---|---|
+| --- | --- | --- |
 | `k8s-operatorhub/community-operators` | operatorhub.io | bundles only, channels `alpha` and `stable` (default) |
 | `redhat-openshift-ecosystem/community-operators-prod` | OpenShift community | file-based catalog (FBC) |
 | `redhat-openshift-ecosystem/certified-operators` | OpenShift certified | FBC |
@@ -111,7 +111,7 @@ Nobody edits the templates or `catalogs/` by hand after a release, and `release-
 The generator reads the OCP label (`com.redhat.openshift.versions`) of the bundle and the `fbc.catalog_mapping` in `ci.yaml`. It writes one entry per template that serves that label, and classifies the release from the versions already in each template:
 
 | Release | Channels | `replaces` |
-|---|---|---|
+| --- | --- | --- |
 | main-line, e.g. 1.11.2 | `alpha`, `stable`, `stable-v1.11` | the highest version, 1.11.1 |
 | first release of a new minor, e.g. 1.12.0 | `alpha`, `stable`, `stable-v1.12` (the bot creates the channel) | the last bundle of the previous minor |
 | back-port, e.g. 1.10.3 while 1.11.x exists | `stable-v1.10` only | the highest version of that minor, 1.10.2 |
