@@ -36,6 +36,7 @@ const (
 	annotationTelemetryIngestSecretHash                 = api.InternalFlagPrefix + "telemetry-ingest-secret-hash"
 	annotationTelemetryIngestConfigurationConfigMapHash = api.InternalFlagPrefix + "telemetry-ingest-config-hash"
 	annotationDataIngestTokenSecretHash                 = api.InternalFlagPrefix + "data-ingest-token-hash"
+	annotationProxyHash                                 = api.InternalFlagPrefix + "proxy-hash"
 
 	runAs int64 = 10001
 
@@ -185,6 +186,10 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 	}
 
 	templateAnnotations[annotationDataIngestTokenSecretHash] = dataIngestTokenHash
+
+	if dk.HasProxy() && dk.Status.ProxyURLHash != "" {
+		templateAnnotations[annotationProxyHash] = dk.Status.ProxyURLHash
+	}
 
 	return templateAnnotations, nil
 }
