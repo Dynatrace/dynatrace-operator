@@ -5,6 +5,7 @@ package prometheusmonitoring
 
 import (
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -37,6 +38,11 @@ type TargetAllocator struct {
 // scraper pool.
 type TargetAllocatorSpec struct {
 	PodSpec `json:",inline"`
+
+	// Resource requests and limits for each component pod.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:default={"requests":{"cpu":"10m","memory":"150Mi"},"limits":{"memory":"200Mi"}}
+	Resources corev1.ResourceRequirements `json:"resources,omitzero"`
 
 	// Default interval used by the target allocator to look for Prometheus CRs
 	// (ServiceMonitor, PodMonitor, ScrapeConfig, Probe).

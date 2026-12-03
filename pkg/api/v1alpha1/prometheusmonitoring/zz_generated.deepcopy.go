@@ -18,6 +18,7 @@ import (
 func (in *GatewaySpec) DeepCopyInto(out *GatewaySpec) {
 	*out = *in
 	in.PodSpec.DeepCopyInto(&out.PodSpec)
+	in.Resources.DeepCopyInto(&out.Resources)
 	in.UpdateStrategy.DeepCopyInto(&out.UpdateStrategy)
 }
 
@@ -80,7 +81,6 @@ func (in *PodSpec) DeepCopyInto(out *PodSpec) {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
 	}
-	in.Resources.DeepCopyInto(&out.Resources)
 	if in.NodeSelector != nil {
 		in, out := &in.NodeSelector, &out.NodeSelector
 		*out = make(map[string]string, len(*in))
@@ -239,6 +239,7 @@ func (in *PrometheusMonitoringStatus) DeepCopy() *PrometheusMonitoringStatus {
 func (in *ScraperSpec) DeepCopyInto(out *ScraperSpec) {
 	*out = *in
 	in.PodSpec.DeepCopyInto(&out.PodSpec)
+	in.Resources.DeepCopyInto(&out.Resources)
 	if in.TargetsPollInterval != nil {
 		in, out := &in.TargetsPollInterval, &out.TargetsPollInterval
 		*out = new(metav1.Duration)
@@ -276,6 +277,7 @@ func (in *ScraperStatus) DeepCopy() *ScraperStatus {
 func (in *TargetAllocatorSpec) DeepCopyInto(out *TargetAllocatorSpec) {
 	*out = *in
 	in.PodSpec.DeepCopyInto(&out.PodSpec)
+	in.Resources.DeepCopyInto(&out.Resources)
 	if in.ScrapeInterval != nil {
 		in, out := &in.ScrapeInterval, &out.ScrapeInterval
 		*out = new(metav1.Duration)
