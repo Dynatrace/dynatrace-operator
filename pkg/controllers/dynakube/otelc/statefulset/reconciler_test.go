@@ -329,6 +329,36 @@ func TestProxyHashAnnotation(t *testing.T) {
 
 		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[annotationProxyHash])
 	})
+
+	t.Run("no annotation when proxy is set but hash is not yet in status", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.Proxy = &types.ValueSource{Value: "http://proxy:3128"}
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		require.NoError(t, NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationProxyHash)
+	})
+
+	t.Run("no annotation when proxy is removed but stale hash remains in status", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Status.ProxyURLHash = "stale-hash"
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		require.NoError(t, NewReconciler(clt, clt).Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationProxyHash)
+	})
 }
 
 func TestStatefulsetBase(t *testing.T) {
