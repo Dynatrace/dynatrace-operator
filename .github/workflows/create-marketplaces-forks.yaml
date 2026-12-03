@@ -177,7 +177,29 @@ jobs:
 
           csv_file="${operator_dir}/manifests/dynatrace-operator.clusterserviceversion.yaml"
 
-          if [ -n "${last_version}" ]; then
+          # The Red Hat catalogs are file-based (FBC) once the repo's ci.yaml has fbc.enabled: release-config.yaml
+          # tells Red Hat's bot the channels and what the bundle replaces (a back-port must not replace a newer
+          # minor). The Kubernetes community repo and repos that are not onboarded yet keep the old behaviour.
+          operator_root="$(dirname "${operator_dir}")"
+          fbc_enabled=false
+          if [ "${MARKETPLACE}" != "community" ] && [ -f "${operator_root}/ci.yaml" ] &&
+             [ "$(yq '.fbc.enabled // false' "${operator_root}/ci.yaml")" = "true" ]; then
+            fbc_enabled=true
+          fi
+          { echo "FBC_ENABLED=${fbc_enabled}"; echo "OPERATOR_ROOT=${operator_root}"; } >> "$GITHUB_ENV"
+
+          if [ "${fbc_enabled}" = "true" ]; then
+            bash "${GITHUB_WORKSPACE}/.github/scripts/release/fbc/generate_release_config.sh" "${operator_root}" "${VERSION}"
+            cat "${operator_dir}/release-config.yaml"
+            # The CSV mirrors the replaces of the release-config, not the highest directory (wrong for a back-port).
+            yq -i ".spec.replaces = \"$(yq '.catalog_templates[0].replaces' "${operator_dir}/release-config.yaml")\"" "${csv_file}"
+          elif [ -n "${last_version}" ] &&
+               [ "$(printf '%s\n%s\n' "${last_version}" "${VERSION}" | sort -V | tail -1)" != "${VERSION}" ]; then
+            # Without FBC there are no per-minor channels: a back-port would replace a newer minor (a downgrade
+            # path), so back-ports are not published to this catalog.
+            echo "::notice::${VERSION} is older than ${last_version}, back-ports are not published to ${MARKETPLACE} (no FBC)"
+            echo "SKIP_PUSH=true" >> "$GITHUB_ENV"
+          elif [ -n "${last_version}" ]; then
             if [ "${MARKETPLACE}" = "redhat" ]; then
               yq -i ".spec.replaces = \"dynatrace-operator-rhmp.v${last_version}\"" "${csv_file}"
             else
@@ -205,7 +227,14 @@ jobs:
           yq -i \
             ".metadata.name = \"dynatrace-operator-rhmp.v${VERSION}\"" \
             "operators/dynatrace-operator-rhmp/${VERSION}/manifests/dynatrace-operator-rhmp.clusterserviceversion.yaml"
+      # Last stop before the push: checks the final release-config.yaml and blocks the push on any finding.
+      - name: Verify release-config.yaml for ${{ env.MARKETPLACE }}
+        if: env.FBC_ENABLED == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: bash .github/scripts/release/fbc/check_release_config.sh "${FORK_REPO_DIR}/${OPERATOR_ROOT}" "${VERSION}"
       - name: Push changes to fork branch
+        if: env.SKIP_PUSH != 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |

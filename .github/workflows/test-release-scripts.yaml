@@ -1,0 +1,31 @@
+name: Test release scripts
+
+# Tests of the scripts that write and check the release-config.yaml for the FBC catalogs
+# (.github/scripts/release/fbc). They block wrong files before they are pushed, so they are tested.
+on:
+  push:
+    branches:
+      - main
+      - 'release-[0-9]+.[0-9]+'
+    paths:
+      - '.github/scripts/release/fbc/**'
+      - '.github/workflows/test-release-scripts.yaml'
+  pull_request:
+    paths:
+      - '.github/scripts/release/fbc/**'
+      - '.github/workflows/test-release-scripts.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-fbc-release-config:
+    name: Test release-config scripts
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run tests
+        run: bash .github/scripts/release/fbc/test_release_config.sh
