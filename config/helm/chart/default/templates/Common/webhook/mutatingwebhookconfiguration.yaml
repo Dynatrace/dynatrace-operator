@@ -62,3 +62,20 @@ webhooks:
         path: /mutate-dynatrace-com-v1beta6-dynakube
     admissionReviewVersions: [ "v1" ]
     sideEffects: None
+  - name: v1alpha1.prometheusmonitoring.defaulting.webhook.dynatrace.com
+    failurePolicy: Fail
+    timeoutSeconds: {{.Values.webhook.mutatingWebhook.timeoutSeconds}}
+    rules:
+      - apiGroups: [ "dynatrace.com" ]
+        apiVersions: [ "v1alpha1" ]
+        operations: [ "CREATE", "UPDATE" ]
+        resources: [ "prometheusmonitorings" ]
+        scope: Namespaced
+    matchPolicy: Equivalent
+    clientConfig:
+      service:
+        name: dynatrace-webhook
+        namespace: {{ .Release.Namespace }}
+        path: /mutate-dynatrace-com-v1alpha1-prometheusmonitoring
+    admissionReviewVersions: [ "v1" ]
+    sideEffects: None
