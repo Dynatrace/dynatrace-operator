@@ -352,6 +352,10 @@ func (r *Reconciler) buildDesiredDaemonSet(ctx context.Context, dk *dynakube.Dyn
 		ds.Spec.Template.Annotations[daemonset.AnnotationTrustedCAHash] = trustedCAsHash
 	}
 
+	if dk.NeedsOneAgentProxy() && dk.Status.ProxyURLHash != "" {
+		ds.Spec.Template.Annotations[daemonset.AnnotationProxyHash] = dk.Status.ProxyURLHash
+	}
+
 	dsHash, err := hasher.GenerateSecureHash(ds)
 	if err != nil {
 		return nil, err
