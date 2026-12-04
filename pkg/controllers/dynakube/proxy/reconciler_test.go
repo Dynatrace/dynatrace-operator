@@ -6,12 +6,10 @@ package proxy
 import (
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
-	dtfake "github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/connectioninfo"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -32,21 +30,6 @@ const (
 	proxyHTTPSScheme       = "https"
 	proxyDifferentUsername = "differentUsername"
 )
-
-func createK8sClientWithProxySecret(t *testing.T) client.Client {
-	t.Helper()
-	mockK8sClient := dtfake.NewClient()
-	err := mockK8sClient.Create(t.Context(),
-		&corev1.Secret{
-			Data:      map[string][]byte{connectioninfo.TenantTokenKey: []byte("test-token")},
-			Name:      BuildSecretName(testDynakubeName),
-			Namespace: testNamespace,
-		},
-	)
-	require.NoError(t, err)
-
-	return mockK8sClient
-}
 
 func createDynaKube() *dynakube.DynaKube {
 	return &dynakube.DynaKube{
@@ -97,36 +80,6 @@ func TestReconcileWithoutProxy(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Empty(t, proxySecret)
-		assert.True(t, k8serrors.IsNotFound(err))
-	})
-	t.Run("ensure no proxy is used when supplying a secret but disabling proxy via feature flag", func(t *testing.T) {
-		dk := &dynakube.DynaKube{
-			Name:      testDynakubeName,
-			Namespace: testNamespace,
-			Spec: dynakube.DynaKubeSpec{
-				APIURL: "https://testing.dev.dynatracelabs.com/api",
-				Proxy: &types.ValueSource{
-					Value:     "https://proxy:1234",
-					ValueFrom: "",
-				}}}
-		dk.Annotations = map[string]string{
-			exp.AGIgnoreProxyKey:  "true", //nolint:staticcheck
-			exp.OAProxyIgnoredKey: "true", //nolint:staticcheck
-		}
-
-		var testClient = createK8sClientWithProxySecret(t)
-
-		r := NewReconciler(testClient, testClient)
-		err := r.Reconcile(t.Context(), dk)
-
-		require.NoError(t, err)
-
-		var proxySecret corev1.Secret
-
-		name := BuildSecretName(testDynakubeName)
-		err = r.client.Get(t.Context(), client.ObjectKey{Name: name, Namespace: testNamespace}, &proxySecret)
-
-		require.Error(t, err)
 		assert.True(t, k8serrors.IsNotFound(err))
 	})
 }
@@ -300,6 +253,60 @@ func TestReconcileProxyValueFrom(t *testing.T) {
 		err := r.Reconcile(t.Context(), createDynaKubeWithProxy(&types.ValueSource{ValueFrom: "secret"}))
 
 		require.Error(t, err)
+	})
+}
+
+func TestReconcileProxyURLHash(t *testing.T) {
+	proxyURL := buildProxyURL(proxyHTTPScheme, proxyUsername, proxyPassword, proxyHost, proxyPort)
+	expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+	require.NoError(t, err)
+
+	t.Run("sets hash from proxy Value", func(t *testing.T) {
+		testClient := fake.NewFakeClient()
+		dk := createDynaKubeWithProxy(&types.ValueSource{Value: proxyURL})
+
+		r := NewReconciler(testClient, testClient)
+		err := r.Reconcile(t.Context(), dk)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, dk.Status.ProxyURLHash)
+	})
+	t.Run("sets hash from proxy ValueFrom", func(t *testing.T) {
+		testClient := fake.NewClientBuilder().WithObjects(createProxySecret(proxyURL)).Build()
+		dk := createDynaKubeWithProxy(&types.ValueSource{ValueFrom: customProxySecret})
+
+		r := NewReconciler(testClient, testClient)
+		err := r.Reconcile(t.Context(), dk)
+
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, dk.Status.ProxyURLHash)
+	})
+	t.Run("updates hash when proxy changes", func(t *testing.T) {
+		testClient := fake.NewFakeClient()
+		dk := createDynaKubeWithProxy(&types.ValueSource{Value: proxyURL})
+
+		r := NewReconciler(testClient, testClient)
+		require.NoError(t, r.Reconcile(t.Context(), dk))
+		require.Equal(t, expectedHash, dk.Status.ProxyURLHash)
+
+		dk.Spec.Proxy.Value = buildProxyURL(proxyHTTPScheme, proxyDifferentUsername, proxyPassword, proxyHost, proxyPort)
+		require.NoError(t, r.Reconcile(t.Context(), dk))
+
+		assert.NotEmpty(t, dk.Status.ProxyURLHash)
+		assert.NotEqual(t, expectedHash, dk.Status.ProxyURLHash)
+	})
+	t.Run("clears hash when proxy is removed", func(t *testing.T) {
+		testClient := fake.NewFakeClient()
+		dk := createDynaKubeWithProxy(&types.ValueSource{Value: proxyURL})
+
+		r := NewReconciler(testClient, testClient)
+		require.NoError(t, r.Reconcile(t.Context(), dk))
+		require.Equal(t, expectedHash, dk.Status.ProxyURLHash)
+
+		dk.Spec.Proxy = nil
+		require.NoError(t, r.Reconcile(t.Context(), dk))
+
+		assert.Empty(t, dk.Status.ProxyURLHash)
 	})
 }
 

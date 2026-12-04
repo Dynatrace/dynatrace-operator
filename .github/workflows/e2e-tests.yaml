@@ -88,6 +88,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-flc
+          platform: k8s
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -150,6 +152,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-pt-flc
+          platform: k8s
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -212,6 +216,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-p3-flc
+          platform: k8s
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -275,6 +281,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-latest-flc
+          platform: ocp
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -336,6 +344,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-ltst-pt-flc
+          platform: ocp
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -398,6 +408,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-flc
+          platform: ocp
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -459,6 +471,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-pt-flc
+          platform: ocp
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
@@ -521,6 +535,8 @@ jobs:
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-fips
+          platform: ocp
+          platform-version: latest
           helm-chart: ${{ github.event.inputs.helm-chart || 'oci://ghcr.io/dynatrace/dynatrace-operator:0.0.0-nightly-chart' }}
           target-branch: ${{ github.event.inputs.target }}
           tenant1-name: ${{ secrets.TENANT1_NAME }}
