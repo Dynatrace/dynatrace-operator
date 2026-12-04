@@ -44,8 +44,7 @@ const (
 	targetAllocatorImageEnvVar       = "E2E_TARGET_ALLOCATOR_IMAGE"
 	targetAllocatorImageDigestEnvVar = "E2E_TARGET_ALLOCATOR_IMAGE_DIGEST"
 
-	targetAllocatorContainerName = "targetallocator"
-	deniedFSAccessLogMessage     = "dropping scrape config that references arbitrary file path"
+	deniedFSAccessLogMessage = "dropping scrape config that references arbitrary file path"
 )
 
 var serviceMonitorFileRef = filepath.Join(project.TestDataDir(), "prometheusmonitoring/servicemonitor-file-ref.yaml")
@@ -202,7 +201,7 @@ func targetAllocatorLogsContain(pm *pmapi.PrometheusMonitoring, message string) 
 			found := false
 
 			err := e2edeployment.NewQuery(ctx, envConfig.Client().Resources(), key).ForEachPod(func(pod *corev1.Pod) {
-				if strings.Contains(logs.ReadLog(ctx, t, envConfig, pod.Namespace, pod.Name, targetAllocatorContainerName), message) {
+				if strings.Contains(logs.ReadLog(ctx, t, envConfig, pod.Namespace, pod.Name, pmapi.TargetAllocatorContainerName), message) {
 					found = true
 				}
 			})

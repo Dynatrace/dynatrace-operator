@@ -18,6 +18,9 @@ const (
 	// on Prometheus CRDs when no explicit customResourceSelector is configured.
 	DefaultCustomResourceSelectorLabel = "prometheus.dynatrace.com"
 
+	// TargetAllocatorContainerName is the name of the container running in the Target Allocator pod.
+	TargetAllocatorContainerName = "targetallocator"
+
 	// TargetAllocatorAvailable indicates whether the Target Allocator is available.
 	TargetAllocatorAvailable = "TargetAllocatorAvailable"
 )
