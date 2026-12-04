@@ -5,6 +5,7 @@ Each argument is the results directory of one environment (job), containing:
   - environment.json: {"label": "<column label>", "cluster_status": "<'skipped' or empty>"}
   - *.jsonfile-timing-events.log: JSON lines as written by `gotestsum --jsonfile-timing-events`, one file per make target
 A directory that is missing or incomplete (job skipped, artifact not uploaded, ...) still gets a column, without results.
+Without a valid environment.json, the column is labelled with the directory name.
 
 The report counts top-level tests only, so the numbers match the test functions in the code.
 It contains a headline with the totals and the environments without results,
@@ -28,6 +29,23 @@ ACTION_SYMBOL = {"pass": PASSED, "fail": FAILED, "skip": SKIPPED}
 PRECEDENCE = {"fail": 3, "pass": 2, "skip": 1}
 
 
+def read_metadata(path):
+    """Content of an environment.json, {} if it is missing or malformed: the environment is then named after its directory."""
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"warning: ignoring malformed {path}: {e}", file=sys.stderr)
+        return {}
+    if not isinstance(meta, dict):
+        print(f"warning: ignoring {path}: not a JSON object", file=sys.stderr)
+        return {}
+
+    return meta
+
+
 class Environment:
     def __init__(self, directory):
         self.name = os.path.basename(os.path.normpath(directory))
@@ -36,12 +54,11 @@ class Environment:
         self.packages = {}  # package -> action
         self.has_results = False
 
-        meta_path = os.path.join(directory, "environment.json")
-        if os.path.isfile(meta_path):
-            with open(meta_path, encoding="utf-8") as f:
-                meta = json.load(f)
-            self.name = meta.get("label") or self.name
-            self.cluster_status = meta.get("cluster_status") or ""
+        meta = read_metadata(os.path.join(directory, "environment.json"))
+        if isinstance(meta.get("label"), str) and meta["label"]:
+            self.name = meta["label"]
+        if isinstance(meta.get("cluster_status"), str):
+            self.cluster_status = meta["cluster_status"]
 
         for results_path in sorted(glob.glob(os.path.join(glob.escape(directory), "*.jsonfile-timing-events.log"))):
             with open(results_path, encoding="utf-8") as f:

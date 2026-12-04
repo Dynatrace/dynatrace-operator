@@ -3,7 +3,7 @@
 The script is run as a subprocess on simulated results directories, so nothing of its code is imported
 and the expected report is written out in full.
 
-Run with: python3 hack/e2e/test_report_grid.py
+Run with: python3 hack/tests/test_report_grid.py
 """
 
 import json
@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "report_grid.py")
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "e2e", "report_grid.py")
 
 PACKAGE = "github.com/Dynatrace/dynatrace-operator/test/e2e/scenarios/standard"
 
@@ -54,6 +54,13 @@ EXPECTED_REPORT = """\
 :white_check_mark: passed · :x: failed · :fast_forward: skipped · :warning: did not run
 """
 
+# environment.json of "k8s platform token" is missing or malformed: its column is labelled with its directory name
+EXPECTED_REPORT_WITH_DIRECTORY_AS_LABEL = EXPECTED_REPORT.replace(
+    "| Test | k8s | k8s platform token | ocp |",
+    "| Test | k8s | k8s-platform-token | ocp |",
+)
+assert EXPECTED_REPORT_WITH_DIRECTORY_AS_LABEL != EXPECTED_REPORT
+
 EXPECTED_REPORT_WITHOUT_FAILURE = """\
 ## E2E test results
 
@@ -87,20 +94,29 @@ def timing_events(scenario, environment):
     return events
 
 
-def write_environment(root, scenario, environment):
+def write_environment(root, scenario, environment, metadata):
+    """metadata: content of environment.json, None to leave the file out."""
     directory = os.path.join(root, environment.replace(" ", "-"))
     os.makedirs(directory)
-    with open(os.path.join(directory, "environment.json"), "w", encoding="utf-8") as f:
-        json.dump({"label": environment, "cluster_status": ""}, f)
+    if metadata:
+        with open(os.path.join(directory, "environment.json"), "w", encoding="utf-8") as f:
+            f.write(metadata)
     with open(os.path.join(directory, "standard.jsonfile-timing-events.log"), "w", encoding="utf-8") as f:
         f.writelines(json.dumps(e) + "\n" for e in timing_events(scenario, environment))
 
     return directory
 
 
-def run_report(scenario):
+
+def run_report(scenario, metadata=None):
+    """metadata: environment -> content of its environment.json (None: no file).
+    Environments not listed get a valid environment.json."""
+    metadata = metadata or {}
     with tempfile.TemporaryDirectory() as root:
-        directories = [write_environment(root, scenario, env) for env in ENVIRONMENTS]
+        directories = []
+        for env in ENVIRONMENTS:
+            env_metadata = metadata[env] if env in metadata else json.dumps({"label": env, "cluster_status": ""})
+            directories.append(write_environment(root, scenario, env, env_metadata))
 
         return subprocess.run([sys.executable, SCRIPT, *directories], capture_output=True, text=True, check=False)
 
@@ -119,6 +135,26 @@ class ReportGridTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, EXPECTED_REPORT_WITHOUT_FAILURE)
+
+    def test_report_with_missing_environment_json(self):
+        """ report grid still produced with missing environment.json """
+        result = run_report(SCENARIO, metadata={K8S_PLATFORM_TOKEN: None})
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, EXPECTED_REPORT_WITH_DIRECTORY_AS_LABEL)
+
+    def test_report_with_malformed_environment_json(self):
+        """ report grid still produced with malformed environment.json """
+        for name, metadata in {
+            "invalid JSON": '{"label": "k8s platform token", "cluster_',
+            "not an object": '["k8s platform token"]',
+            "label not a string": '{"label": 42, "cluster_status": ""}',
+        }.items():
+            with self.subTest(name):
+                result = run_report(SCENARIO, metadata={K8S_PLATFORM_TOKEN: metadata})
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, EXPECTED_REPORT_WITH_DIRECTORY_AS_LABEL)
 
 
 if __name__ == "__main__":
