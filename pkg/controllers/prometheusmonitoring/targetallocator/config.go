@@ -41,6 +41,7 @@ type ScrapeConfig struct {
 	ScrapeConfigNamespaceSelector   *metav1.LabelSelector `json:"scrape_config_namespace_selector,omitempty"`
 	ProbeSelector                   *metav1.LabelSelector `json:"probe_selector,omitempty"`
 	ProbeNamespaceSelector          *metav1.LabelSelector `json:"probe_namespace_selector,omitempty"`
+	DenyFSAccessThroughSMs          bool                  `json:"deny_fs_access_through_sms"`
 }
 
 // TelemetryConfig configures the target allocator's own telemetry (OpenTelemetry SDK declarative configuration).

@@ -2945,6 +2945,9 @@ spec:
                         type: object
                     type: object
                     x-kubernetes-map-type: atomic
+                  denyFSAccessThroughSMs:
+                    default: true
+                    type: boolean
                   env:
                     items:
                       properties:

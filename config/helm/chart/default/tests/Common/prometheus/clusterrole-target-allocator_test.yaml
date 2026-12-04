@@ -31,6 +31,7 @@ tests:
               - nodes
               - nodes/metrics
               - secrets
+              - configmaps
             verbs:
               - get
               - list

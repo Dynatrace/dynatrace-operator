@@ -33,6 +33,7 @@ data:
       tls_key_file_path: /tls/auto/tls.key
     listen_addr: :8080
     prometheus_cr:
+      deny_fs_access_through_sms: true
       enabled: true
       pod_monitor_namespace_selector:
         matchLabels:

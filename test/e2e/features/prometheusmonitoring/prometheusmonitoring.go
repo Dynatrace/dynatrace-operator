@@ -7,6 +7,7 @@ package prometheusmonitoring
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
@@ -14,14 +15,18 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sdeployment"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sstatefulset"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/consts"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/operator"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/manifests"
 	k8sobject "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/registry"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/tenant"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/project"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"sigs.k8s.io/e2e-framework/klient/decoder"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
@@ -30,6 +35,8 @@ const (
 	targetAllocatorImageEnvVar       = "E2E_TARGET_ALLOCATOR_IMAGE"
 	targetAllocatorImageDigestEnvVar = "E2E_TARGET_ALLOCATOR_IMAGE_DIGEST"
 )
+
+var serviceMonitorConfigMapRef = filepath.Join(project.TestDataDir(), "prometheusmonitoring/servicemonitor-configmap-ref.yaml")
 
 // e2eResources overrides the (large) CRD defaults so the components fit on small e2e clusters.
 func e2eResources() corev1.ResourceRequirements {
@@ -88,6 +95,13 @@ func Feature(t *testing.T) features.Feature {
 	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
 
 	assessMTLS(builder, pm)
+
+	builder.Assess("target allocator denies file system access by default", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
+		return pm.Spec.TargetAllocator.IsFSAccessDenied() && pm.Spec.TargetAllocator.DenyFSAccessThroughSMs != nil
+	}))
+	builder.Assess("created ServiceMonitor referencing a ConfigMap", helpers.ToFeatureFunc(manifests.InstallFromFile(serviceMonitorConfigMapRef, decoder.MutateNamespace(pm.Namespace)), true))
+	builder.Assess("target allocator is still ready with ConfigMap reference", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("deleted ServiceMonitor and ConfigMap", helpers.ToFeatureFunc(manifests.UninstallFromFile(serviceMonitorConfigMapRef, decoder.MutateNamespace(pm.Namespace)), true))
 
 	var previousTargetAllocatorImage, previousScraperImage, previousGatewayImage string
 
