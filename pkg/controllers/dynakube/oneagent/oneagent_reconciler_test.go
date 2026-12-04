@@ -929,6 +929,63 @@ func TestGetTrustedCAsHash(t *testing.T) {
 	})
 }
 
+func TestBuildDesiredDaemonSet_ProxyHash(t *testing.T) {
+	build := func(t *testing.T, proxy *types.ValueSource, statusHash string) *appsv1.DaemonSet {
+		t.Helper()
+
+		dk := newDynaKube()
+		dk.Spec.Proxy = proxy
+		dk.Status.ProxyURLHash = statusHash // set by the proxy reconciler
+
+		r := Reconciler{apiReader: fake.NewClient()}
+
+		ds, err := r.buildDesiredDaemonSet(t.Context(), dk)
+		require.NoError(t, err)
+
+		return ds
+	}
+
+	t.Run("annotation is not set without proxy", func(t *testing.T) {
+		ds := build(t, nil, "")
+
+		assert.NotContains(t, ds.Spec.Template.Annotations, daemonset.AnnotationProxyHash)
+	})
+
+	t.Run("annotation is not set without proxy, even if status hash is stale", func(t *testing.T) {
+		ds := build(t, nil, "stale-hash")
+
+		assert.NotContains(t, ds.Spec.Template.Annotations, daemonset.AnnotationProxyHash)
+	})
+
+	t.Run("annotation is not set with empty proxy value", func(t *testing.T) {
+		ds := build(t, &types.ValueSource{}, "some-hash")
+
+		assert.NotContains(t, ds.Spec.Template.Annotations, daemonset.AnnotationProxyHash)
+	})
+
+	t.Run("annotation holds the proxy hash from status", func(t *testing.T) {
+		ds := build(t, &types.ValueSource{Value: "http://proxy"}, "hash-1")
+
+		assert.Equal(t, "hash-1", ds.Spec.Template.Annotations[daemonset.AnnotationProxyHash])
+	})
+
+	t.Run("annotation holds the proxy hash from status when proxy comes from a secret", func(t *testing.T) {
+		ds := build(t, &types.ValueSource{ValueFrom: "proxy-secret"}, "hash-1")
+
+		assert.Equal(t, "hash-1", ds.Spec.Template.Annotations[daemonset.AnnotationProxyHash])
+	})
+
+	t.Run("daemonset hash changes only when proxy hash changes", func(t *testing.T) {
+		proxy := &types.ValueSource{Value: "http://proxy"}
+
+		base := build(t, proxy, "hash-1").Annotations[hasher.AnnotationHash]
+
+		assert.Equal(t, base, build(t, proxy, "hash-1").Annotations[hasher.AnnotationHash])
+		assert.NotEqual(t, base, build(t, proxy, "hash-2").Annotations[hasher.AnnotationHash])
+		assert.NotEqual(t, base, build(t, nil, "").Annotations[hasher.AnnotationHash])
+	})
+}
+
 func TestBuildDesiredDaemonSet_CertHashes(t *testing.T) {
 	const trustedCAsName = "test-trusted-ca"
 

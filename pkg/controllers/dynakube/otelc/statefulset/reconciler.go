@@ -187,7 +187,7 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 
 	templateAnnotations[annotationDataIngestTokenSecretHash] = dataIngestTokenHash
 
-	if dk.HasProxy() && dk.Status.ProxyURLHash != "" {
+	if dk.HasProxy() {
 		templateAnnotations[annotationProxyHash] = dk.Status.ProxyURLHash
 	}
 

@@ -35,6 +35,7 @@ const (
 	AnnotationPGCHash                 = api.InternalFlagPrefix + "pgc-hash"
 	AnnotationActiveGateTLSCertHash   = api.InternalFlagPrefix + "activegate-tls-cert-hash"
 	AnnotationTrustedCAHash           = api.InternalFlagPrefix + "trusted-ca-hash"
+	AnnotationProxyHash               = api.InternalFlagPrefix + "proxy-hash"
 
 	serviceAccountName = "dynatrace-dynakube-oneagent"
 
