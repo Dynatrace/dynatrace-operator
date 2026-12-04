@@ -10,10 +10,12 @@ on:
     paths:
       - '.github/scripts/release/fbc/**'
       - '.github/workflows/test-release-scripts.yaml'
+      - 'hack/requirements.txt'
   pull_request:
     paths:
       - '.github/scripts/release/fbc/**'
       - '.github/workflows/test-release-scripts.yaml'
+      - 'hack/requirements.txt'
 
 permissions:
   contents: read
@@ -27,5 +29,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Install Python dependencies
+        run: pip install --quiet -r hack/requirements.txt
       - name: Run tests
-        run: bash .github/scripts/release/fbc/test_release_config.sh
+        run: python -m unittest discover -s .github/scripts/release/fbc

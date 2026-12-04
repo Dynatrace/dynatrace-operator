@@ -98,7 +98,7 @@ On the OpenShift catalogs, every release goes into the channels `alpha` (depreca
 2. **Fork branches:** merging `csv-<minor>` runs `create-marketplaces-forks.yaml`. For each repo it:
    - branches `dynatrace-operator-<version>` off the repo's upstream `main`;
    - copies the bundle to `operators/dynatrace-operator/<version>/`;
-   - on an FBC repo, writes `<version>/release-config.yaml` with `.github/scripts/release/fbc/generate_release_config.sh`, then checks it with `check_release_config.sh`;
+   - on an FBC repo, writes `<version>/release-config.yaml` with `.github/scripts/release/fbc/release_config.py generate`, then checks it with `release_config.py check`;
    - pushes the branch to the fork.
 3. **Upstream PRs:** open one PR per repo by hand, from the fork branch to upstream `main`. It contains only the `<version>/` folder.
 4. **Red Hat's bot (FBC repos only):** after the PR is merged, the bot opens a second PR. It adds the bundle to `catalog-templates/` as `release-config.yaml` says, then re-renders `catalogs/`. It merges by itself, usually after 30 to 50 minutes. See [Red Hat's docs](https://github.com/redhat-openshift-ecosystem/operator-pipelines/blob/main/docs/users/fbc_autorelease.md).
@@ -118,7 +118,7 @@ The generator reads the OCP label (`com.redhat.openshift.versions`) of the bundl
 
 `skipRange` is always `<version>`, and `defaultChannel` is never set. Anything the generator cannot classify stops the workflow, and a person has to decide.
 
-The check blocks the push if the file breaks one of these rules, or Red Hat's `release-config-schema.json`. Its tests are in `test_release_config.sh`, which `test-release-scripts.yaml` runs on every change to the scripts.
+The check blocks the push if the file breaks Red Hat's `release-config-schema.json` (a copy is next to the script, update it when Red Hat changes the schema), breaks our own rules (no `merge`, no `defaultChannel` or other keys, every template once), or differs from what `generate` would write now. Both commands need `pip install -r hack/requirements.txt`. The tests are in `test_release_config.py` (`python -m unittest discover -s .github/scripts/release/fbc`), which `test-release-scripts.yaml` runs on every change to the scripts.
 
 ### Rules and things to know
 

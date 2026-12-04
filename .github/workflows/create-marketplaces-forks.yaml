@@ -124,6 +124,15 @@ jobs:
 
           echo "FORK_REPO_DIR=$(pwd)" >> "$GITHUB_ENV"
           echo "BRANCH_NAME=${branch_name}" >> "$GITHUB_ENV"
+      # The release-config.yaml scripts (FBC repos only, the Kubernetes community repo has no FBC)
+      - name: Setup Python
+        if: matrix.marketplace != 'community'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Install Python dependencies
+        if: matrix.marketplace != 'community'
+        run: pip install --quiet -r hack/requirements.txt
       - name: Prepare bundle files for ${{ env.MARKETPLACE }}
         env:
           VERSION: ${{ steps.meta.outputs.version }}
@@ -189,7 +198,7 @@ jobs:
           { echo "FBC_ENABLED=${fbc_enabled}"; echo "OPERATOR_ROOT=${operator_root}"; } >> "$GITHUB_ENV"
 
           if [ "${fbc_enabled}" = "true" ]; then
-            bash "${GITHUB_WORKSPACE}/.github/scripts/release/fbc/generate_release_config.sh" "${operator_root}" "${VERSION}"
+            python3 "${GITHUB_WORKSPACE}/.github/scripts/release/fbc/release_config.py" generate "${operator_root}" "${VERSION}"
             cat "${operator_dir}/release-config.yaml"
             # The CSV mirrors the replaces of the release-config, not the highest directory (wrong for a back-port).
             yq -i ".spec.replaces = \"$(yq '.catalog_templates[0].replaces' "${operator_dir}/release-config.yaml")\"" "${csv_file}"
@@ -232,7 +241,7 @@ jobs:
         if: env.FBC_ENABLED == 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
-        run: bash .github/scripts/release/fbc/check_release_config.sh "${FORK_REPO_DIR}/${OPERATOR_ROOT}" "${VERSION}"
+        run: python3 .github/scripts/release/fbc/release_config.py check "${FORK_REPO_DIR}/${OPERATOR_ROOT}" "${VERSION}"
       - name: Push changes to fork branch
         if: env.SKIP_PUSH != 'true'
         env:
