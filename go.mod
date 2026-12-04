@@ -3,7 +3,7 @@ module github.com/Dynatrace/dynatrace-operator
 go 1.27.0
 
 require (
-	github.com/Dynatrace/dynatrace-bootstrapper v1.4.4-0.20261202110114-ac0937e46099
+	github.com/Dynatrace/dynatrace-bootstrapper v1.4.4
 	github.com/container-storage-interface/spec v1.14.0
 	github.com/docker/cli v29.10.1+incompatible
 	github.com/evanphx/json-patch v5.9.11+incompatible
