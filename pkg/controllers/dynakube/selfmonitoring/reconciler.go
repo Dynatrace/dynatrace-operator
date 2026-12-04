@@ -5,14 +5,13 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
 	"strings"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
@@ -22,6 +21,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -44,7 +44,8 @@ const (
 	// mounted as self-monitoring.yaml (see --config=/conf/self-monitoring.yaml on the container).
 	configKey            = "self-monitoring"
 	configFile           = "self-monitoring.yaml"
-	configHashAnnotation = "internal.operator.dynatrace.com/self-monitoring-config-hash"
+	configHashAnnotation = api.InternalFlagPrefix + "self-monitoring-config-hash"
+	proxyHashAnnotation  = api.InternalFlagPrefix + "self-monitoring-proxy-hash"
 
 	containerName = "self-monitoring"
 	componentName = "self-monitoring"
@@ -186,8 +187,10 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	checksum := sha256.Sum256([]byte(rendered))
-	s.ConfigMapHash = hex.EncodeToString(checksum[:])
+	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
+	if err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -254,6 +257,12 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	if s.DynaKube.HasProxy() {
+		deploy.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
+	} else {
+		delete(deploy.Spec.Template.Annotations, proxyHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		deploy.Spec.Replicas = s.Spec.Replicas
