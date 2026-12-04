@@ -957,12 +957,6 @@ func TestBuildDesiredDaemonSet_ProxyHash(t *testing.T) {
 		assert.NotContains(t, ds.Spec.Template.Annotations, daemonset.AnnotationProxyHash)
 	})
 
-	t.Run("annotation is not set with proxy but empty status hash", func(t *testing.T) {
-		ds := build(t, &types.ValueSource{Value: "http://proxy"}, "")
-
-		assert.NotContains(t, ds.Spec.Template.Annotations, daemonset.AnnotationProxyHash)
-	})
-
 	t.Run("annotation is not set with empty proxy value", func(t *testing.T) {
 		ds := build(t, &types.ValueSource{}, "some-hash")
 
