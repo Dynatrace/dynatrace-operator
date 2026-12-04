@@ -3,7 +3,7 @@ module github.com/Dynatrace/dynatrace-operator
 go 1.26.0
 
 require (
-	github.com/Dynatrace/dynatrace-bootstrapper v1.4.3
+	github.com/Dynatrace/dynatrace-bootstrapper v1.4.4
 	github.com/container-storage-interface/spec v1.12.0
 	github.com/docker/cli v29.6.2+incompatible
 	github.com/evanphx/json-patch v5.9.11+incompatible
@@ -16,7 +16,7 @@ require (
 	github.com/pkg/errors v0.9.1
 	github.com/prometheus/client_golang v1.24.1
 	github.com/spf13/cobra v1.10.2
-	github.com/stretchr/testify v1.11.1
+	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/collector/component v1.65.0
 	go.opentelemetry.io/collector/config/configtls v1.65.0
 	go.opentelemetry.io/collector/confmap v1.65.0
@@ -26,7 +26,7 @@ require (
 	golang.org/x/mod v0.41.0
 	golang.org/x/net v0.62.0
 	golang.org/x/oauth2 v0.36.0
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.50.0
 	google.golang.org/grpc v1.83.2
 	gopkg.in/yaml.v3 v3.0.1
 	istio.io/api v1.30.3
