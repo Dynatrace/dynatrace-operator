@@ -64,6 +64,14 @@ type TargetAllocatorSpec struct {
 	// +kubebuilder:validation:Optional
 	CustomResourceNamespaceSelector *metav1.LabelSelector `json:"customResourceNamespaceSelector,omitempty"`
 
+	// Denies Prometheus monitors (ServiceMonitor, PodMonitor, ScrapeConfig, Probe) from
+	// referencing files in the scraper pod's file system (e.g. bearerTokenFile, caFile).
+	// Defaults to true. Prefer Secret and ConfigMap references instead; set to false only
+	// if the scraper needs to read mounted files.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:default=true
+	DenyFSAccessThroughSMs *bool `json:"denyFSAccessThroughSMs,omitempty"`
+
 	// Deployment update strategy for the Target Allocator.
 	// +kubebuilder:validation:Optional
 	Strategy appsv1.DeploymentStrategy `json:"strategy,omitzero"`
@@ -80,4 +88,10 @@ func NewTargetAllocator(spec *TargetAllocatorSpec, name string) *TargetAllocator
 // GetDeploymentName returns the base name for the Target Allocator's Deployment.
 func (ta *TargetAllocator) GetDeploymentName() string {
 	return ta.namePrefix + TargetAllocatorNameSuffix
+}
+
+// IsFSAccessDenied returns whether Prometheus monitors are denied access to the scraper's
+// file system. Defaults to true when unset.
+func (spec *TargetAllocatorSpec) IsFSAccessDenied() bool {
+	return spec.DenyFSAccessThroughSMs == nil || *spec.DenyFSAccessThroughSMs
 }

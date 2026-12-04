@@ -1,0 +1,29 @@
+# ServiceMonitor picked up by the default customResourceSelector, referencing a ConfigMap
+# (tlsConfig.ca.configMap) instead of a file (caFile).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitor-ca
+  namespace: dynatrace
+data:
+  ca.crt: placeholder
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: monitor-configmap-ref
+  namespace: dynatrace
+  labels:
+    prometheus.dynatrace.com: "true"
+spec:
+  selector:
+    matchLabels:
+      app: does-not-matter
+  endpoints:
+    - port: metrics
+      scheme: https
+      tlsConfig:
+        ca:
+          configMap:
+            name: monitor-ca
+            key: ca.crt
