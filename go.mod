@@ -3,7 +3,7 @@ module github.com/Dynatrace/dynatrace-operator
 go 1.26.0
 
 require (
-	github.com/Dynatrace/dynatrace-bootstrapper v1.4.3
+	github.com/Dynatrace/dynatrace-bootstrapper v1.4.4
 	github.com/container-storage-interface/spec v1.13.0
 	github.com/docker/cli v29.8.2+incompatible
 	github.com/evanphx/json-patch v5.9.11+incompatible
@@ -26,7 +26,7 @@ require (
 	golang.org/x/mod v0.41.0
 	golang.org/x/net v0.62.0
 	golang.org/x/oauth2 v0.37.0
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.50.0
 	google.golang.org/grpc v1.84.0
 	gopkg.in/yaml.v3 v3.0.1
 	istio.io/api v1.31.4
