@@ -267,7 +267,7 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 	env := k8senv.AppendGoMemoryLimit([]corev1.EnvVar{{Name: "OTELCOL_NAMESPACE", Value: namespace}}, spec.Resources)
 
 	return corev1.Container{
-		Name:            "targetallocator",
+		Name:            prometheusmonitoring.TargetAllocatorContainerName,
 		Image:           imageURI,
 		ImagePullPolicy: imagePullPolicy,
 		Args:            spec.SanitizedArgs(),
