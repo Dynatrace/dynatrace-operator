@@ -6,6 +6,7 @@ package configuration
 import (
 	"testing"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/telemetryingest"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
@@ -63,6 +64,22 @@ func TestReconcile(t *testing.T) {
 		require.NoError(t, err)
 
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm, removeHash)
+	})
+
+	t.Run("with deprecated dt.kubernetes attributes", func(t *testing.T) {
+		k8sClient := fake.NewFakeClient()
+		dk := getTestDynakube(&telemetryingest.Spec{})
+		dk.Annotations = map[string]string{exp.EnrichmentEnableAttributesDTKubernetes: "true"}
+		err := NewReconciler(k8sClient, k8sClient).Reconcile(t.Context(), dk)
+		require.NoError(t, err)
+
+		assertCondition(t, dk)
+
+		cm := &corev1.ConfigMap{}
+		err = k8sClient.Get(t.Context(), client.ObjectKey{Name: GetConfigMapName(dk.Name), Namespace: dk.Namespace}, cm)
+		require.NoError(t, err)
+
+		helpers.AssertGolden(t, "testdata/configmap_with_deprecated_attributes.yaml", cm, removeHash)
 	})
 
 	t.Run("with resource attributes", func(t *testing.T) {
