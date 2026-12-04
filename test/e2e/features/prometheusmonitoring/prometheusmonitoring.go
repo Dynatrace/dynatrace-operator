@@ -6,9 +6,12 @@
 package prometheusmonitoring
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	pmapi "github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
@@ -20,11 +23,18 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/operator"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/manifests"
 	k8sobject "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects"
+	e2edeployment "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8sdeployment"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/logs"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/registry"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/tenant"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/project"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/e2e-framework/klient/decoder"
+	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
@@ -32,9 +42,12 @@ const (
 	defaultTargetAllocatorRepo       = "public.ecr.aws/dynatrace/otel-target-allocator"
 	targetAllocatorImageEnvVar       = "E2E_TARGET_ALLOCATOR_IMAGE"
 	targetAllocatorImageDigestEnvVar = "E2E_TARGET_ALLOCATOR_IMAGE_DIGEST"
+
+	targetAllocatorContainerName = "targetallocator"
+	deniedFSAccessLogMessage     = "dropping scrape config that references arbitrary file path"
 )
 
-var serviceMonitorConfigMapRef = filepath.Join(project.TestDataDir(), "prometheusmonitoring/servicemonitor-configmap-ref.yaml")
+var serviceMonitorFileRef = filepath.Join(project.TestDataDir(), "prometheusmonitoring/servicemonitor-file-ref.yaml")
 
 func Feature(t *testing.T) features.Feature {
 	builder := features.New("lifecycle")
@@ -82,9 +95,9 @@ func Feature(t *testing.T) features.Feature {
 	builder.Assess("target allocator denies file system access by default", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
 		return pm.Spec.TargetAllocator.IsFSAccessDenied() && pm.Spec.TargetAllocator.DenyFSAccessThroughSMs != nil
 	}))
-	builder.Assess("created ServiceMonitor referencing a ConfigMap", helpers.ToFeatureFunc(manifests.InstallFromFile(serviceMonitorConfigMapRef, decoder.MutateNamespace(pm.Namespace)), true))
-	builder.Assess("target allocator is still ready with ConfigMap reference", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("deleted ServiceMonitor and ConfigMap", helpers.ToFeatureFunc(manifests.UninstallFromFile(serviceMonitorConfigMapRef, decoder.MutateNamespace(pm.Namespace)), true))
+	builder.Assess("created ServiceMonitor referencing a file", helpers.ToFeatureFunc(manifests.InstallFromFile(serviceMonitorFileRef, decoder.MutateNamespace(pm.Namespace)), true))
+	builder.Assess("target allocator denies the file reference", targetAllocatorLogsContain(pm, deniedFSAccessLogMessage))
+	builder.Assess("deleted ServiceMonitor", helpers.ToFeatureFunc(manifests.UninstallFromFile(serviceMonitorFileRef, decoder.MutateNamespace(pm.Namespace)), true))
 
 	var previousTargetAllocatorImage, previousScraperImage, previousGatewayImage string
 
@@ -159,6 +172,27 @@ func PublicRegistry(t *testing.T) features.Feature {
 	builder.Teardown(k8sobject.Delete(pm))
 
 	return builder.Feature()
+}
+
+// targetAllocatorLogsContain waits until any target allocator pod has logged the expected message.
+func targetAllocatorLogsContain(pm *pmapi.PrometheusMonitoring, message string) features.Func {
+	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
+		key := client.ObjectKey{Name: pm.TargetAllocator().GetDeploymentName(), Namespace: pm.Namespace}
+
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			found := false
+
+			err := e2edeployment.NewQuery(ctx, envConfig.Client().Resources(), key).ForEachPod(func(pod *corev1.Pod) {
+				if strings.Contains(logs.ReadLog(ctx, t, envConfig, pod.Namespace, pod.Name, targetAllocatorContainerName), message) {
+					found = true
+				}
+			})
+			require.NoError(c, err)
+			assert.True(c, found, "target allocator did not log %q", message)
+		}, 2*time.Minute, 5*time.Second)
+
+		return ctx
+	}
 }
 
 func gatewayStatefulSet(pm *pmapi.PrometheusMonitoring) *appsv1.StatefulSet {
