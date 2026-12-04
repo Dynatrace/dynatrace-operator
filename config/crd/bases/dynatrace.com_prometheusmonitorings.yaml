@@ -599,6 +599,12 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    default:
+                      limits:
+                        memory: 8Gi
+                      requests:
+                        cpu: "2"
+                        memory: 8Gi
                     properties:
                       claims:
                         items:
@@ -1789,6 +1795,12 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    default:
+                      limits:
+                        memory: 6Gi
+                      requests:
+                        cpu: "1"
+                        memory: 6Gi
                     properties:
                       claims:
                         items:
@@ -3038,6 +3050,12 @@ spec:
                     format: int32
                     type: integer
                   resources:
+                    default:
+                      limits:
+                        memory: 200Mi
+                      requests:
+                        cpu: 10m
+                        memory: 150Mi
                     properties:
                       claims:
                         items:

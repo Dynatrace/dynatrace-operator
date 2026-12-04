@@ -3,7 +3,10 @@
 
 package prometheusmonitoring
 
-import appsv1 "k8s.io/api/apps/v1"
+import (
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+)
 
 // GatewayNameSuffix is appended to the owning PrometheusMonitoring name to derive the base
 // name of the gateway's Kubernetes resources.
@@ -25,6 +28,11 @@ type Gateway struct {
 // OTel Collectors that run stateful processors and export to Dynatrace via OTLP/HTTP.
 type GatewaySpec struct {
 	PodSpec `json:",inline"`
+
+	// Resource requests and limits for each component pod.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:default={"requests":{"cpu":"2","memory":"8Gi"},"limits":{"memory":"8Gi"}}
+	Resources corev1.ResourceRequirements `json:"resources,omitzero"`
 
 	// StatefulSet update strategy for the gateway pool. partition: N means only
 	// pods with ordinal >= N are updated; set a non-zero value for canary rollouts.

@@ -20,7 +20,7 @@
 |`nodeSelector`||-|object|
 |`priorityClassName`||-|string|
 |`replicas`||-|integer|
-|`resources`||-|object|
+|`resources`||{'limits': {'memory': '8Gi'}, 'requests': {'cpu': '2', 'memory': '8Gi'}}|object|
 |`tolerations`||-|array|
 |`topologySpreadConstraints`||-|array|
 |`volumeMounts`||-|array|
@@ -39,7 +39,7 @@
 |`nodeSelector`||-|object|
 |`priorityClassName`||-|string|
 |`replicas`||-|integer|
-|`resources`||-|object|
+|`resources`||{'limits': {'memory': '6Gi'}, 'requests': {'cpu': '1', 'memory': '6Gi'}}|object|
 |`targetsPollInterval`||60s|string|
 |`tolerations`||-|array|
 |`topologySpreadConstraints`||-|array|
@@ -61,7 +61,7 @@
 |`nodeSelector`||-|object|
 |`priorityClassName`||-|string|
 |`replicas`||-|integer|
-|`resources`||-|object|
+|`resources`||{'limits': {'memory': '200Mi'}, 'requests': {'cpu': '10m', 'memory': '150Mi'}}|object|
 |`scrapeInterval`||60s|string|
 |`tolerations`||-|array|
 |`topologySpreadConstraints`||-|array|
