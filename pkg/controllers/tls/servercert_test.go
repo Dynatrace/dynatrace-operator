@@ -4,6 +4,7 @@
 package tls
 
 import (
+	"crypto/x509"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -229,6 +230,45 @@ func TestEnsureServerCertSecret(t *testing.T) {
 		require.Error(t, err)
 
 		_, err = NewIssuer(fake.NewClient(), operatorNamespace, componentName, "").EnsureServerCertSecret(t.Context(), newOwner(), secretName)
+		require.Error(t, err)
+	})
+}
+
+func TestEnsureClientCertSecret(t *testing.T) {
+	t.Run("issues client cert, re-issues on service change", func(t *testing.T) {
+		issuer, clt := setupIssuer(t)
+		owner := newOwner()
+
+		hash, err := issuer.EnsureClientCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+
+		secret := getServerSecret(t, clt)
+		assert.Equal(t, corev1.SecretTypeTLS, secret.Type)
+		assert.True(t, metav1.IsControlledBy(secret, owner))
+		assert.Equal(t, hash, secret.Annotations[CertHashAnnotation])
+
+		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
+		require.NoError(t, err)
+		assert.Equal(t, serviceName+"."+ownerNamespace, leaf.Subject.CommonName)
+		assert.Contains(t, leaf.DNSNames, serviceName+"."+ownerNamespace+".svc")
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage)
+
+		hash2, err := issuer.EnsureClientCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+		assert.Equal(t, hash, hash2)
+
+		hash3, err := NewIssuer(clt, operatorNamespace, componentName, "other").EnsureClientCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+		assert.NotEqual(t, hash, hash3)
+	})
+
+	t.Run("invalid input", func(t *testing.T) {
+		issuer, _ := setupIssuer(t)
+
+		_, err := NewIssuer(fake.NewClient(), operatorNamespace, componentName, "").EnsureClientCertSecret(t.Context(), newOwner(), secretName)
+		require.Error(t, err)
+
+		_, err = issuer.EnsureClientCertSecret(t.Context(), nil, secretName)
 		require.Error(t, err)
 	})
 }
