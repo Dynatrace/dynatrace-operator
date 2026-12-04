@@ -506,8 +506,8 @@ func TestWebhook(t *testing.T) { //nolint:revive // Function too long
 				expect:             map[string]string{"global": "global", "shared": "oneagent"},
 			},
 			{
-				name:              "without deprecated fields",
-				withoutDeprecated: true,
+				name:           "with deprecated fields",
+				withDeprecated: true,
 			},
 		}
 
@@ -521,8 +521,8 @@ func TestWebhook(t *testing.T) { //nolint:revive // Function too long
 	t.Run("OTLP", func(t *testing.T) {
 		tests := []otlpTestCase{
 			{
-				name:                  "without deprecated keys",
-				withoutDeprecatedKeys: true,
+				name:           "with deprecated keys",
+				withDeprecated: true,
 			},
 			{
 				name:                 "user-provided annotations",
@@ -835,7 +835,7 @@ type bootstrapperArgsTestCase struct {
 	workloadAnnotations  map[string]string
 	podLabels            map[string]string
 	podAnnotations       map[string]string
-	withoutDeprecated    bool
+	withDeprecated       bool
 	expect               map[string]string
 }
 
@@ -878,7 +878,7 @@ func testBootstrapperArgs(t *testing.T, clt client.Client, tt bootstrapperArgsTe
 			},
 		},
 	}
-	if !tt.withoutDeprecated {
+	if tt.withDeprecated {
 		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "true"
 	}
 	integrationtests.CreateDynakube(t, clt, dk)
@@ -910,7 +910,7 @@ func testBootstrapperArgs(t *testing.T, clt client.Client, tt bootstrapperArgsTe
 		"k8s.cluster.name":             testClusterName,
 		"dt.entity.kubernetes_cluster": testMEID,
 	}
-	if !tt.withoutDeprecated {
+	if tt.withDeprecated {
 		commonDefaults[attributes.DeprecatedWorkloadKindKey] = commonDefaults["k8s.workload.kind"]
 		commonDefaults[attributes.DeprecatedWorkloadNameKey] = commonDefaults["k8s.workload.name"]
 		commonDefaults[attributes.DeprecatedClusterIDKey] = testClusterUUID
@@ -943,19 +943,19 @@ func attributeArgsToMap(t *testing.T, args []string) map[string]string {
 }
 
 type otlpTestCase struct {
-	name                  string
-	rules                 []metadataenrichment.Rule
-	resourceAttributes    map[string]string
-	otlpAttributes        map[string]string
-	namespaceLabels       map[string]string
-	namespaceAnnotations  map[string]string
-	workloadLabels        map[string]string
-	workloadAnnotations   map[string]string
-	podLabels             map[string]string
-	podAnnotations        map[string]string
-	podEnvs               []corev1.EnvVar
-	withoutDeprecatedKeys bool
-	expectAttributes      map[string]string
+	name                 string
+	rules                []metadataenrichment.Rule
+	resourceAttributes   map[string]string
+	otlpAttributes       map[string]string
+	namespaceLabels      map[string]string
+	namespaceAnnotations map[string]string
+	workloadLabels       map[string]string
+	workloadAnnotations  map[string]string
+	podLabels            map[string]string
+	podAnnotations       map[string]string
+	podEnvs              []corev1.EnvVar
+	withDeprecated       bool
+	expectAttributes     map[string]string
 }
 
 func testOTLP(t *testing.T, clt client.Client, tt otlpTestCase) {
@@ -970,7 +970,7 @@ func testOTLP(t *testing.T, clt client.Client, tt otlpTestCase) {
 	integrationtests.CreateKubernetesObject(t, clt, getOTLPExporterSecret(ns.Name))
 
 	dk := getReadyOTLPDynaKube()
-	if !tt.withoutDeprecatedKeys {
+	if tt.withDeprecated {
 		dk.Annotations[exp.EnrichmentEnableAttributesDTKubernetes] = "true"
 	}
 	dk.Spec.ResourceAttributes = tt.resourceAttributes
@@ -1059,7 +1059,7 @@ func testOTLP(t *testing.T, clt client.Client, tt otlpTestCase) {
 		"k8s.workload.kind":            "deployment",
 		"dt.entity.kubernetes_cluster": testMEID,
 	}
-	if !tt.withoutDeprecatedKeys {
+	if tt.withDeprecated {
 		expectAttributes[attributes.DeprecatedClusterIDKey] = expectAttributes["k8s.cluster.uid"]
 		expectAttributes[attributes.DeprecatedWorkloadNameKey] = expectAttributes["k8s.workload.name"]
 		expectAttributes[attributes.DeprecatedWorkloadKindKey] = expectAttributes["k8s.workload.kind"]
