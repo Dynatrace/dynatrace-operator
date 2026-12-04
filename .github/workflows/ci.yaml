@@ -63,6 +63,8 @@ jobs:
           files: |
             .github/workflows/**
             .github/actions/**
+            .github/scripts/**
+            hack/**
           base_sha: ${{ github.event.pull_request.base.sha || github.event.merge_group.head_sha || github.event.before }}
       - name: Detect Go file changes
         if: ${{ !github.event.created }}
@@ -261,6 +263,19 @@ jobs:
         run: |
           make add-license-headers
           git diff --exit-code
+
+  python-test:
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.ci_changed
+    name: Test python scripts
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run python tests
+        run: make test/python
 
   ci-security:
     needs: [detect-changes]
