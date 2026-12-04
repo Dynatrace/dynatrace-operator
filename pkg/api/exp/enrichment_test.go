@@ -18,12 +18,12 @@ func TestEnableAttributesDtKubernetes(t *testing.T) {
 	}
 
 	cases := []testCase{
-		// Classic token (apiToken) — opt-out: enabled by default, user must explicitly disable.
+		// Classic token (apiToken) — opt-in: disabled by default, user must explicitly enable.
 		{
-			title:            "classic token: default (no annotation) => true",
+			title:            "classic token: default (no annotation) => false",
 			hasPlatformToken: false,
 			in:               "",
-			out:              true,
+			out:              false,
 		},
 		{
 			title:            "classic token: overrule to true",

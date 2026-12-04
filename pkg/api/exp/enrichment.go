@@ -8,7 +8,5 @@ const (
 )
 
 func (ff *FeatureFlags) EnableAttributesDTKubernetes() bool {
-	defaultVal := !ff.hasPlatformToken
-
-	return ff.getBoolWithDefault(EnrichmentEnableAttributesDTKubernetes, defaultVal)
+	return ff.getBoolWithDefault(EnrichmentEnableAttributesDTKubernetes, false)
 }

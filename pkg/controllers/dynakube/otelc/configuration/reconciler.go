@@ -220,9 +220,14 @@ func buildResourceStatements(dk *dynakube.DynaKube) []string {
 	statements := []string{
 		otelcfg.SetAttrFromEnv("k8s.cluster.uid", "K8S_CLUSTER_UID"),
 		otelcfg.SetAttrFromEnv("k8s.cluster.name", "K8S_CLUSTER_NAME"),
-		// TODO: decide if these should be removed
-		`set(attributes["dt.kubernetes.workload.name"], attributes["k8s.workload.name"])`,
-		`set(attributes["dt.kubernetes.workload.kind"], attributes["k8s.workload.kind"])`,
+	}
+
+	// deprecated attributes, opt-in
+	if dk.FF().EnableAttributesDTKubernetes() {
+		statements = append(statements,
+			`set(attributes["dt.kubernetes.workload.name"], attributes["k8s.workload.name"])`,
+			`set(attributes["dt.kubernetes.workload.kind"], attributes["k8s.workload.kind"])`,
+		)
 	}
 
 	// dt.entity.kubernetes_cluster is not supported when a platform token is used
