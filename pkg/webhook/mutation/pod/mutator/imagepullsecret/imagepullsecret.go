@@ -4,20 +4,19 @@
 package imagepullsecret
 
 import (
-	"slices"
-
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8spullsecret"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	corev1 "k8s.io/api/core/v1"
 )
 
 func Add(request *dtwebhook.BaseRequest) {
-	if request.DynaKube.FF().IsInjectPullSecretReferenceEnabled() {
+	// "pull-secret-replication" FF has precedence over "inject-pull-secret-reference" FF
+	if request.DynaKube.FF().IsPullSecretReplicationEnabled() {
+		k8spullsecret.Add(&request.Pod.Spec, corev1.LocalObjectReference{Name: consts.BootstrapperPullSecretName})
+	} else if request.DynaKube.FF().IsInjectPullSecretReferenceEnabled() {
 		for _, secret := range request.DynaKube.CustomPullSecretReferences() {
-			if !slices.ContainsFunc(request.Pod.Spec.ImagePullSecrets, func(imagePullSecret corev1.LocalObjectReference) bool {
-				return imagePullSecret.Name == secret.Name
-			}) {
-				request.Pod.Spec.ImagePullSecrets = append(request.Pod.Spec.ImagePullSecrets, secret)
-			}
+			k8spullsecret.Add(&request.Pod.Spec, secret)
 		}
 	}
 }
