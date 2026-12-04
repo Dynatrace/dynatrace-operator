@@ -16,9 +16,9 @@
   ],
   baseBranchPatterns: [
     '$default',
-    'release-1.9',
     'release-1.10',
     'release-1.11',
+    'release-automation-fbc',
   ],
   enabledManagers: [
     'custom.regex',
@@ -95,9 +95,9 @@
     {
       matchBaseBranches: [
         '$default',
-        'release-1.9',
         'release-1.10',
         'release-1.11',
+        'release-automation-fbc',
       ],
       matchUpdateTypes: [
         'major',
@@ -289,8 +289,8 @@
       // kustomize > v5.8.2 requires Go 1.27, these branches build with Go 1.26
       // remove once the branches move to Go 1.27 or are retired
       matchBaseBranches: [
-        'release-1.9',
         'release-1.10',
+        'release-1.11',
       ],
       matchPackageNames: [
         'sigs.k8s.io/kustomize/kustomize/v5',
