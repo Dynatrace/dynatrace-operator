@@ -64,10 +64,15 @@ type TargetAllocatorSpec struct {
 	// +kubebuilder:validation:Optional
 	CustomResourceNamespaceSelector *metav1.LabelSelector `json:"customResourceNamespaceSelector,omitempty"`
 
-	// Denies Prometheus monitors (ServiceMonitor, PodMonitor, ScrapeConfig, Probe) from
-	// referencing files in the scraper pod's file system (e.g. bearerTokenFile, caFile).
-	// Defaults to true. Prefer Secret and ConfigMap references instead; set to false only
-	// if the scraper needs to read mounted files.
+	// DenyFSAccessThroughSMs causes the Target Allocator to drop ServiceMonitor and
+	// PodMonitor endpoints that reference arbitrary files on the file system. When
+	// enabled, endpoints with bearerTokenFile, tlsConfig.caFile, tlsConfig.certFile,
+	// or tlsConfig.keyFile are dropped from the produced scrape configuration while
+	// the remaining endpoints are kept. This prevents tenants from stealing the
+	// Collector's service account token via ServiceMonitor bearerTokenFile
+	// references. This is the equivalent of ArbitraryFSAccessThroughSMs.Deny from
+	// the Prometheus Operator.
+	// Defaults to true. Prefer Secret and ConfigMap references instead of files.
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:default=true
 	DenyFSAccessThroughSMs *bool `json:"denyFSAccessThroughSMs,omitempty"`
