@@ -405,6 +405,8 @@ func compareActiveGateSpec(t *testing.T, oldSpec activegate.Spec, newSpec active
 	assert.Equal(t, oldSpec.Tolerations, newSpec.Tolerations)
 	assert.Equal(t, oldSpec.Env, newSpec.Env)
 	assert.Equal(t, oldSpec.TopologySpreadConstraints, newSpec.TopologySpreadConstraints)
+	assert.Equal(t, oldSpec.TerminationGracePeriodSeconds, newSpec.TerminationGracePeriodSeconds)
+	assert.Equal(t, oldSpec.UseEphemeralVolume, newSpec.UseEphemeralVolume)
 
 	assert.Len(t, newSpec.Capabilities, len(oldSpec.Capabilities))
 
@@ -686,6 +688,8 @@ func getNewActiveGateSpec() activegatelatest.Spec {
 		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{
 			{MaxSkew: 1},
 		},
+		TerminationGracePeriodSeconds: new(int64(30)),
+		UseEphemeralVolume:            new(true),
 	}
 }
 

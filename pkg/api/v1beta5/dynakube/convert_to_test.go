@@ -599,6 +599,8 @@ func getOldActiveGateSpec() activegate.Spec {
 		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{
 			{MaxSkew: 1},
 		},
+		TerminationGracePeriodSeconds: new(int64(30)),
+		UseEphemeralVolume:            new(true),
 	}
 }
 
