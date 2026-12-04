@@ -58,6 +58,7 @@ spec:
           {{- end }}
           env:
             {{- include "dynatrace-operator.common.pod.envs" . | nindent 12 }}
+            {{- include "dynatrace-operator.pull-secret-env" . | nindent 12 }}
             - name: WEBHOOK_PORT
               value: "{{ .Values.webhook.ports.server | default "8443" }}"
             - name: HEALTH_PROBE_BIND_ADDRESS
