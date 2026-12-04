@@ -7,7 +7,6 @@ package upgrade
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
@@ -144,7 +143,7 @@ func assessActiveGateEphemeral(dk *dynakubelatest.DynaKube) features.Func {
 		require.NoError(t, resources.WithNamespace(dk.Namespace).List(ctx, &pvcs))
 
 		for _, pvc := range pvcs.Items {
-			assert.False(t, strings.Contains(pvc.Name, stsName), "unexpected activegate PVC %s", pvc.Name)
+			assert.NotContains(t, pvc.Name, stsName, "unexpected activegate PVC %s", pvc.Name)
 		}
 
 		return ctx
