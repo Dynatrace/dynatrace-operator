@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Writes and checks the release-config.yaml that tells Red Hat's release bot how to add a new bundle to the FBC
 catalog templates of an operator repo (community-operators-prod, certified-operators, redhat-marketplace-operators).
 
@@ -17,7 +16,7 @@ newest version, its minor exists (main-line)   alpha, stable, stable-v<minor>   
 newest version, a new minor (new-minor)        alpha, stable, stable-v<minor>   replaces the newest version, which is
                                                                                   the last bundle of the previous minor
 older than the newest version (back-port)      stable-v<minor> only             replaces the newest of its minor
-anything else is refused: hast o be decided by us.
+anything else is refused: a person has to decide.
 
 skipRange is always "<version", and defaultChannel is never set (the bot ignores it for existing templates).
 
@@ -41,7 +40,7 @@ OCP_LABEL = "com.redhat.openshift.versions"
 ENTRY_KEYS = {"template_name", "channels", "replaces", "skipRange"}
 
 
-class Refused(Exception):
+class ReleaseConfigError(Exception):
     """The input is wrong or the release cannot be classified: Manually look at it."""
 
 
@@ -56,17 +55,23 @@ def minor_of(version):
 def catalog_key(name):  # "v4.14" -> (4, 14)
     match = re.fullmatch(r"v(\d+)\.(\d+)", name)
     if not match:
-        raise Refused(f"unsupported catalog name '{name}', only vX.Y is supported")
+        raise ReleaseConfigError(f"unsupported catalog name '{name}', only vX.Y is supported")
     return int(match[1]), int(match[2])
 
 
 def load(path):
     if not path.is_file():
-        raise Refused(f"{path} not found")
+        raise ReleaseConfigError(f"{path} not found")
     try:
         return yaml.safe_load(path.read_text())
     except yaml.YAMLError:
-        raise Refused(f"{path} is not valid YAML") from None
+        raise ReleaseConfigError(f"{path} is not valid YAML") from None
+
+
+def version_arg(text):
+    if not re.fullmatch(r"\d+\.\d+\.\d+", text):
+        raise argparse.ArgumentTypeError(f"version '{text}' is not x.y.z")
+    return text
 
 
 def config_path(root, version):
@@ -92,9 +97,9 @@ def plan(template, version):
     channels = channel_versions(template)
     existing = sorted({v for versions in channels.values() for v in versions}, key=version_key)
     if not existing:
-        raise Refused("the template has no bundles")
+        raise ReleaseConfigError("the template has no bundles")
     if version in existing:
-        raise Refused(f"version {version} is already in the template")
+        raise ReleaseConfigError(f"version {version} is already in the template")
     newest = existing[-1]
     minor_channel = f"stable-v{minor_of(version)}"
 
@@ -104,9 +109,9 @@ def plan(template, version):
 
     in_minor = sorted(channels.get(minor_channel, []), key=version_key)
     if not in_minor:
-        raise Refused(f"cannot classify {version}: it is older than {newest} and there is no channel {minor_channel}, decide by hand")
+        raise ReleaseConfigError(f"cannot classify {version}: it is older than {newest} and there is no channel {minor_channel}, decide by hand")
     if version_key(version) < version_key(in_minor[-1]):
-        raise Refused(f"{version} is older than {in_minor[-1]}, which is already in {minor_channel}")
+        raise ReleaseConfigError(f"{version} is older than {in_minor[-1]}, which is already in {minor_channel}")
     return "back-port", [minor_channel], in_minor[-1]
 
 
@@ -115,29 +120,27 @@ def expected_entries(root, version):
     annotations_file = root / version / "metadata" / "annotations.yaml"
     label = ((load(annotations_file) or {}).get("annotations") or {}).get(OCP_LABEL)
     if not label:
-        raise Refused(f"{annotations_file} has no {OCP_LABEL}")
-    # Only "v4.14" ("4.14 and later"). Ranges ("v4.14-v4.16") and "=v4.14" are refused, so a change of the label
-    # format is noticed instead of silently mis-read.
-    if not re.fullmatch(r"v\d+\.\d+", label):
-        raise Refused(f"unsupported OCP label '{label}' (only vX.Y is supported)")
+        raise ReleaseConfigError(f"{annotations_file} has no {OCP_LABEL}")
+    # Only "v4.14" ("4.14 and later"). Ranges ("v4.14-v4.16") and "=v4.14" are refused by catalog_key, so a change of
+    # the label format is noticed instead of silently mis-read.
     lowest = catalog_key(label)
 
     mapping = ((load(root / "ci.yaml") or {}).get("fbc") or {}).get("catalog_mapping") or []
     # A template that maps several catalogs counts as soon as one of them is served (it cannot be split).
     serving = [m for m in mapping if any(catalog_key(c) >= lowest for c in m.get("catalog_names") or [])]
     if not serving:
-        raise Refused(f"no template in ci.yaml serves the OCP label {label}")
+        raise ReleaseConfigError(f"no template in ci.yaml serves the OCP label {label}")
 
     entries = []
     for item in serving:
         name = item["template_name"]
         if item.get("type") != "olm.template.basic":
-            raise Refused(f"{name}: only olm.template.basic templates are supported")
+            raise ReleaseConfigError(f"{name}: only olm.template.basic templates are supported")
         template = load(root / "catalog-templates" / name)
         try:
             kind, channels, replaces = plan(template, version)
-        except Refused as error:
-            raise Refused(f"{name}: {error}") from None
+        except ReleaseConfigError as error:
+            raise ReleaseConfigError(f"{name}: {error}") from None
         entries.append((kind, {
             "template_name": name,
             "channels": channels,
@@ -190,7 +193,7 @@ def own_findings(data):  # the schema allows merge, defaultChannel, skips and ot
 def compare_findings(root, version, data):
     try:
         _, expected = expected_entries(root, version)
-    except Refused as error:
+    except ReleaseConfigError as error:
         return [str(error)]
     actual = {entry["template_name"]: entry for entry in data["catalog_templates"]}
     findings = []
@@ -222,19 +225,17 @@ def main():
     chk = commands.add_parser("check", help="check a release-config.yaml, exit 1 on any finding")
     for sub in (gen, chk):
         sub.add_argument("root", type=Path, help="operators/dynatrace-operator (or dynatrace-operator-rhmp)")
-        sub.add_argument("version", help="x.y.z")
+        sub.add_argument("version", type=version_arg, help="x.y.z")
     gen.add_argument("--stdout", action="store_true", help="print the file instead of writing it")
     args = parser.parse_args()
 
     try:
-        if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
-            raise Refused(f"version '{args.version}' is not x.y.z")
         if args.command == "generate":
             generate(args.root, args.version, args.stdout)
             return 0
         path = config_path(args.root, args.version)
         findings = check(args.root, args.version, path)
-    except Refused as error:
+    except ReleaseConfigError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     for finding in findings:

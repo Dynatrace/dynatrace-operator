@@ -70,7 +70,7 @@ class ReleaseConfigTest(unittest.TestCase):
         return root
 
     def cli(self, *args):
-        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False)
 
     def generate(self, root, version):
         result = self.cli("generate", root, version)
@@ -112,8 +112,8 @@ class ReleaseConfigTest(unittest.TestCase):
             ("a version that is already in the template", "1.11.1", "v4.14", "already in"),
             ("a back-port to a minor without a channel", "1.9.5", "v4.14", "cannot classify"),
             ("a version older than the newest of its own minor", "1.10.1", "v4.14", "already in"),
-            ("an unsupported label", "1.11.2", "v4.x", "unsupported OCP label"),
-            ("a range label", "1.11.2", "v4.14-v4.15", "unsupported OCP label"),
+            ("an unsupported label", "1.11.2", "v4.x", "unsupported catalog name"),
+            ("a range label", "1.11.2", "v4.14-v4.15", "unsupported catalog name"),
             ("a label no template serves", "1.11.2", "v6.1", "no template"),
             ("a bundle without the OCP label", "1.11.2", None, "has no com.redhat.openshift.versions"),
         ]
@@ -126,7 +126,8 @@ class ReleaseConfigTest(unittest.TestCase):
 
     def test_a_version_that_is_not_x_y_z_is_refused(self):
         result = self.cli("generate", self.root(PACKAGES[0]), "1.11", "--stdout")
-        self.assertBlocked(result, "is not x.y.z")
+        self.assertEqual(result.returncode, 2)  # argparse rejects it
+        self.assertIn("is not x.y.z", result.stderr)
 
     # --- check ----------------------------------------------------------------------------------------------------
 
@@ -201,7 +202,7 @@ class ReleaseConfigTest(unittest.TestCase):
             root = self.root(package)
             self.generate(root, "1.11.2")
             put(root / "1.11.2" / "metadata" / "annotations.yaml", {"annotations": {"com.redhat.openshift.versions": "v4.14-v4.15"}})
-            self.assertBlocked(self.cli("check", root, "1.11.2"), "unsupported OCP label")
+            self.assertBlocked(self.cli("check", root, "1.11.2"), "unsupported catalog name")
 
     def test_check_blocks_files_that_cannot_be_read(self):
         for name, text, message in [("not valid YAML", "catalog_templates: [\n", "not valid YAML"),
