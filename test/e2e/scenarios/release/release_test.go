@@ -78,7 +78,7 @@ func TestRelease_operator_upgrade_17(t *testing.T) {
 	testEnv.Test(t, upgrade.Feature(t, releaseTag17))
 }
 
-// ICP-12322: v1beta5 activeGate.useEphemeralVolume/terminationGracePeriodSeconds must survive the storage migration.
+// ICP-12339: v1beta5 activeGate.useEphemeralVolume/terminationGracePeriodSeconds must survive the storage migration.
 func TestRelease_operator_upgrade_17_activegate_ephemeral_volume(t *testing.T) {
 	operator.SkipOnManifests(t)
 

@@ -12,6 +12,7 @@ import (
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	dynakubev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube"
 	activegatev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/activegate"
+	telemetryingestv1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/telemetryingest"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/activegate"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
@@ -32,9 +33,12 @@ const (
 	agTmpVolumeName        = "ag-tmp-gateway"
 )
 
-// ActiveGateEphemeralVolume reproduces ICP-12322: an ActiveGate configured via a v1beta5 DynaKube with
-// useEphemeralVolume and terminationGracePeriodSeconds must keep both settings (and therefore stay without PVCs)
-// after the operator is upgraded and the DynaKubes are migrated to the newer storage version.
+// ActiveGateEphemeralVolume reproduces ICP-12339 (customer case ICP-12322): an ActiveGate configured via a v1beta5
+// DynaKube with useEphemeralVolume and terminationGracePeriodSeconds must keep both settings (and therefore stay
+// without PVCs) after the operator is upgraded and the DynaKubes are migrated to the newer storage version.
+//
+// Telemetry ingest is enabled on purpose: the default ag-tmp-gateway PVC is only added when telemetry ingest is
+// enabled and useEphemeralVolume is false. Without it, the statefulset/PVC assertions would pass even with the bug.
 func ActiveGateEphemeralVolume(t *testing.T, releaseTag string) features.Feature {
 	builder := features.New("dk-upgrade-activegate-ephemeral-volume")
 
@@ -65,6 +69,7 @@ func ActiveGateEphemeralVolume(t *testing.T, releaseTag string) features.Feature
 				UseEphemeralVolume:            new(true),
 				TerminationGracePeriodSeconds: new(agEphemeralGracePeriod),
 			},
+			TelemetryIngest: &telemetryingestv1beta5.Spec{},
 		},
 	}
 	dynakube.InstallPreviousVersion(builder, helpers.LevelAssess, secretConfig, previousVersionDynakube)
