@@ -29,7 +29,6 @@ const (
 	use = "csi-provisioner"
 
 	metricsBindAddress   = ":8090"
-	defaultProbeAddress  = ":8091"
 	livenessEndpointName = "/livez"
 	livezEndpointName    = "livez"
 )
