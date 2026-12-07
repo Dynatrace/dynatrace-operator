@@ -72,7 +72,7 @@ func AddFlags(cmd *cobra.Command) {
 
 	cmd.PersistentFlags().BoolVar(&needsMetadataEnrichment, MetadataEnrichmentFlag, false, "(Optional) Should the enrichment with metadata be performed.")
 
-	cmd.PersistentFlags().BoolVar(&enableAttributesDTKubernetes, EnableAttributesDTKubernetesFlag, true, "(Optional) Should the deprecated attributes dt.kubernetes be added to the metadata enrichment.")
+	cmd.PersistentFlags().BoolVar(&enableAttributesDTKubernetes, EnableAttributesDTKubernetesFlag, false, "(Optional) Should the deprecated attributes dt.kubernetes be added to the metadata enrichment.")
 
 	cmd.PersistentFlags().StringVar(&url, BaseURL, "", "URL of the server used to download the code modules image from.")
 
