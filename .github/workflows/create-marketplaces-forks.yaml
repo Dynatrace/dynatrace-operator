@@ -204,8 +204,10 @@ jobs:
             yq -i ".spec.replaces = \"$(yq '.catalog_templates[0].replaces' "${operator_dir}/release-config.yaml")\"" "${csv_file}"
           elif [ -n "${last_version}" ] &&
                [ "$(printf '%s\n%s\n' "${last_version}" "${VERSION}" | sort -V | tail -1)" != "${VERSION}" ]; then
-            # Without FBC there are no per-minor channels: a back-port would replace a newer minor (a downgrade
-            # path), so back-ports are not published to this catalog.
+            # Without FBC there are no per-minor channels, and spec.replaces points at the newest version in the repo.
+            # A back-port (e.g. 1.10.3 after 1.11.x) would therefore replace a newer minor, which is a downgrade path.
+            # On FBC repos the release-config handles this: a back-port goes only into stable-v<minor> and replaces
+            # the newest version of its own minor. So back-ports are only skipped here, where that is not possible.
             echo "::notice::${VERSION} is older than ${last_version}, back-ports are not published to ${MARKETPLACE} (no FBC)"
             echo "SKIP_PUSH=true" >> "$GITHUB_ENV"
           elif [ -n "${last_version}" ]; then
