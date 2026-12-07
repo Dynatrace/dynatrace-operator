@@ -452,4 +452,4 @@ test/e2e/imagevolumes:
 
 ## Runs PrometheusMonitoring e2e test only
 test/e2e/prometheus-monitoring:
-	$(GOTESTCMD) -timeout 20m ./test/e2e/scenarios/nocsi -run "prometheus_monitoring" $(SKIPCLEANUP)
+	PROMETHEUS_CRDS=true $(GOTESTCMD) -timeout 20m ./test/e2e/scenarios/nocsi -run "prometheus_monitoring" $(SKIPCLEANUP)

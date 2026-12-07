@@ -178,3 +178,16 @@ func TestGetHelmOptions(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestGetHelmOptionsPrometheusCRDs(t *testing.T) {
+	t.Setenv("PROMETHEUS_CRDS", "true")
+
+	opts, err := getHelmOptions("1.2.3", "test", false)
+	require.NoError(t, err)
+
+	got := &helm.Opts{}
+	for _, opt := range opts {
+		opt(got)
+	}
+	assert.Contains(t, got.Args, "prometheus.installCRDs=true")
+}
