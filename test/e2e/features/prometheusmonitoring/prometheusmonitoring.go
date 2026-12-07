@@ -20,6 +20,8 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/registry"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/tenant"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
@@ -28,6 +30,16 @@ const (
 	targetAllocatorImageEnvVar       = "E2E_TARGET_ALLOCATOR_IMAGE"
 	targetAllocatorImageDigestEnvVar = "E2E_TARGET_ALLOCATOR_IMAGE_DIGEST"
 )
+
+// e2eResources overrides the (large) CRD defaults so the components fit on small e2e clusters.
+func e2eResources() corev1.ResourceRequirements {
+	return corev1.ResourceRequirements{
+		Requests: corev1.ResourceList{
+			corev1.ResourceCPU:    resource.MustParse("50m"),
+			corev1.ResourceMemory: resource.MustParse("100Mi"),
+		},
+	}
+}
 
 func Feature(t *testing.T) features.Feature {
 	builder := features.New("lifecycle")
@@ -51,13 +63,16 @@ func Feature(t *testing.T) features.Feature {
 		Spec: pmapi.PrometheusMonitoringSpec{
 			DynaKubeName: dk.Name,
 			TargetAllocator: pmapi.TargetAllocatorSpec{
-				Image: registry.GetLatestImageTagURI(t, defaultTargetAllocatorRepo, targetAllocatorImageEnvVar),
+				Image:     registry.GetLatestImageTagURI(t, defaultTargetAllocatorRepo, targetAllocatorImageEnvVar),
+				Resources: e2eResources(),
 			},
 			Scraper: pmapi.ScraperSpec{
-				Image: dynakube.GetLatestOTelCollectorImageTagURI(t),
+				Image:     dynakube.GetLatestOTelCollectorImageTagURI(t),
+				Resources: e2eResources(),
 			},
 			Gateway: pmapi.GatewaySpec{
-				Image: dynakube.GetLatestOTelCollectorImageTagURI(t),
+				Image:     dynakube.GetLatestOTelCollectorImageTagURI(t),
+				Resources: e2eResources(),
 			},
 		},
 	}
