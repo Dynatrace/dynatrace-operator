@@ -143,7 +143,10 @@ func PublicRegistry(t *testing.T) features.Feature {
 		Name:      "monitoring",
 		Namespace: operator.DefaultNamespace,
 		Spec: pmapi.PrometheusMonitoringSpec{
-			DynaKubeName: dk.Name,
+			DynaKubeName:    dk.Name,
+			TargetAllocator: pmapi.TargetAllocatorSpec{Resources: e2eResources()},
+			Scraper:         pmapi.ScraperSpec{Resources: e2eResources()},
+			Gateway:         pmapi.GatewaySpec{Resources: e2eResources()},
 		},
 	}
 
