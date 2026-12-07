@@ -177,7 +177,7 @@ def schema_findings(data):
 def own_findings(data):  # the schema allows merge, defaultChannel, skips and other keys, we do not
     findings = []
     if "merge" in data:
-        findings.append("merge must not be set: a release PR has to be reviewed before it is merged")
+        findings.append("merge must not be set: the bot PR auto-merges by default and this flow relies on that")
     names = [entry["template_name"] for entry in data["catalog_templates"]]
     if len(names) != len(set(names)):
         findings.append("a template is listed more than once")
