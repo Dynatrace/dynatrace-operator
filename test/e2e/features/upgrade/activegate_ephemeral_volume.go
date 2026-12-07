@@ -11,18 +11,11 @@ import (
 
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	dynakubev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube"
-	activegatev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/activegate"
-	telemetryingestv1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/telemetryingest"
-	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/activegate"
-	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
-	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/operator"
-	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/tenant"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
@@ -33,62 +26,18 @@ const (
 	agTmpVolumeName        = "ag-tmp-gateway"
 )
 
-// ActiveGateEphemeralVolume reproduces ICP-12339 (customer case ICP-12322): an ActiveGate configured via a v1beta5
-// DynaKube with useEphemeralVolume and terminationGracePeriodSeconds must keep both settings (and therefore stay
-// without PVCs) after the operator is upgraded and the DynaKubes are migrated to the newer storage version.
+// The checks below cover ICP-12339 (customer case ICP-12322): an ActiveGate configured via a v1beta5 DynaKube with
+// useEphemeralVolume and terminationGracePeriodSeconds must keep both settings (and therefore stay without PVCs)
+// after the operator is upgraded and the DynaKubes are migrated to the newer storage version.
 //
-// Telemetry ingest is enabled on purpose: the default ag-tmp-gateway PVC is only added when telemetry ingest is
-// enabled and useEphemeralVolume is false. Without it, the statefulset/PVC assertions would pass even with the bug.
-func ActiveGateEphemeralVolume(t *testing.T, releaseTag string) features.Feature {
-	builder := features.New("dk-upgrade-activegate-ephemeral-volume")
+// Telemetry ingest has to be enabled: the default ag-tmp-gateway PVC is only added when telemetry ingest is enabled
+// and useEphemeralVolume is false. Without it, the statefulset/PVC assertions would pass even with the bug.
 
-	builder.Assess("install operator "+releaseTag, helpers.ToFeatureFunc(operator.Install(releaseTag, false), true))
-
-	secretConfig := tenant.GetSingleTenantSecret(t)
-
-	// latest representation, only used for helpers (names, reconciliation trigger, cleanup)
-	testDynakube := dynakube.New(
-		dynakube.WithName("dynakube-ag-ephemeral-"+sanitizeReleaseTag(releaseTag)),
-		dynakube.WithAPIURL(secretConfig.APIURL),
-	)
-
-	// Created directly as v1beta5 (like the customer's kubectl-applied manifest), NOT via ConvertFrom,
-	// so the test does not depend on the conversion code under test.
-	previousVersionDynakube := &dynakubev1beta5.DynaKube{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        testDynakube.Name,
-			Namespace:   testDynakube.Namespace,
-			Annotations: map[string]string{},
-		},
-		Spec: dynakubev1beta5.DynaKubeSpec{
-			APIURL: secretConfig.APIURL,
-			ActiveGate: activegatev1beta5.Spec{
-				Capabilities: []activegatev1beta5.CapabilityDisplayName{
-					"kubernetes-monitoring",
-				},
-				UseEphemeralVolume:            new(true),
-				TerminationGracePeriodSeconds: new(agEphemeralGracePeriod),
-			},
-			TelemetryIngest: &telemetryingestv1beta5.Spec{},
-		},
-	}
-	dynakube.InstallPreviousVersion(builder, helpers.LevelAssess, secretConfig, previousVersionDynakube)
-
-	builder.Assess("activegate uses ephemeral volume before upgrade", assessActiveGateEphemeral(testDynakube))
-
-	builder.Assess("upgrade operator", helpers.ToFeatureFunc(operator.InstallLocal(false), true))
-
-	// Guarantees the operator reconciles after upgrade (and the storage migration ran in init)
-	dynakube.TriggerReconciliation(builder, testDynakube)
-
-	builder.Assess("dynakube keeps activegate settings in latest version", assessLatestDynakubeSettings(testDynakube))
-	builder.Assess("dynakube keeps activegate settings in v1beta5", assessPreviousDynakubeSettings(testDynakube))
-	builder.Assess("activegate uses ephemeral volume after upgrade", assessActiveGateEphemeral(testDynakube))
-
-	dynakube.Cleanup(builder, testDynakube)
-	builder.WithTeardown("uninstall operator", helpers.SkipOnFailFast(helpers.ToFeatureFunc(operator.Uninstall(false), false)))
-
-	return builder.Feature()
+// setActiveGateEphemeralVolume sets the fields directly on the v1beta5 object (like the customer's kubectl-applied
+// manifest), so the test does not depend on the conversion code under test.
+func setActiveGateEphemeralVolume(dk *dynakubev1beta5.DynaKube) {
+	dk.Spec.ActiveGate.UseEphemeralVolume = new(true)
+	dk.Spec.ActiveGate.TerminationGracePeriodSeconds = new(agEphemeralGracePeriod)
 }
 
 func assessLatestDynakubeSettings(dk *dynakubelatest.DynaKube) features.Func {

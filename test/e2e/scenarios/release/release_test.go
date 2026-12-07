@@ -75,14 +75,8 @@ func TestRelease_operator_upgrade_18(t *testing.T) {
 func TestRelease_operator_upgrade_17(t *testing.T) {
 	operator.SkipOnManifests(t)
 
-	testEnv.Test(t, upgrade.Feature(t, releaseTag17))
-}
-
-// ICP-12339: v1beta5 activeGate.useEphemeralVolume/terminationGracePeriodSeconds must survive the storage migration.
-func TestRelease_operator_upgrade_17_activegate_ephemeral_volume(t *testing.T) {
-	operator.SkipOnManifests(t)
-
-	testEnv.Test(t, upgrade.ActiveGateEphemeralVolume(t, releaseTag17))
+	// ICP-12339: v1beta5 activeGate.useEphemeralVolume/terminationGracePeriodSeconds must survive the storage migration.
+	testEnv.Test(t, upgrade.Feature(t, releaseTag17, upgrade.WithActiveGateEphemeralVolume()))
 }
 
 func TestRelease_operator_upgrade_16(t *testing.T) {

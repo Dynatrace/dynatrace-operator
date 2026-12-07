@@ -13,6 +13,7 @@ import (
 	"testing"
 	"uuid"
 
+	activegatelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	dynakubev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/cloudnative"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
@@ -62,32 +63,61 @@ func cleanupOrphanedManifestResources() features.Func {
 	}
 }
 
+type options struct {
+	viaManifests              bool
+	activeGateEphemeralVolume bool
+}
+
+type Option func(*options)
+
+// WithActiveGateEphemeralVolume adds an ActiveGate with useEphemeralVolume, terminationGracePeriodSeconds and
+// telemetry ingest to the DynaKube, and checks that both settings survive the upgrade (ICP-12339).
+// Only use it for releases that store DynaKubes as v1beta5 (< 1.8), later ones drop the fields on creation already.
+func WithActiveGateEphemeralVolume() Option {
+	return func(o *options) {
+		o.activeGateEphemeralVolume = true
+	}
+}
+
 // Feature builds an upgrade scenario that installs a released operator version and upgrades to the current build.
-func Feature(t *testing.T, releaseTag string) features.Feature {
-	viaManifests := os.Getenv("MANIFESTS") == "true"
+func Feature(t *testing.T, releaseTag string, opts ...Option) features.Feature {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+
+	o.viaManifests = os.Getenv("MANIFESTS") == "true"
 
 	featureName := "dk-upgrade-operator-via-helm"
 	installOld := operator.Install(releaseTag, withCSI)
 
-	if viaManifests {
+	if o.viaManifests {
 		featureName = "dk-upgrade-operator-via-manifest"
 		installOld = operator.InstallReleasedManifest(releaseTag, withCSI)
 	}
 
-	return buildUpgradeFeature(t, features.New(featureName), releaseTag, installOld, viaManifests)
+	return buildUpgradeFeature(t, features.New(featureName), releaseTag, installOld, o)
 }
 
-func buildUpgradeFeature(t *testing.T, builder *features.FeatureBuilder, releaseTag string, installOld env.Func, viaManifests bool) features.Feature {
+func buildUpgradeFeature(t *testing.T, builder *features.FeatureBuilder, releaseTag string, installOld env.Func, o options) features.Feature {
 	// if manifest upgrade test was run before - the remaining resources can fail helm install
 	builder.Assess("cleanup orphaned manifest resources", cleanupOrphanedManifestResources())
 	builder.Assess("install operator "+releaseTag, helpers.ToFeatureFunc(installOld, true))
 
 	secretConfig := tenant.GetSingleTenantSecret(t)
-	testDynakube := dynakube.New(
-		dynakube.WithName("dynakube-"+sanitizeReleaseTag(releaseTag)),
+	dkOptions := []dynakube.Option{
+		dynakube.WithName("dynakube-" + sanitizeReleaseTag(releaseTag)),
 		dynakube.WithAPIURL(secretConfig.APIURL),
 		dynakube.WithCloudNativeSpec(cloudnative.DefaultCloudNativeSpec()),
-	)
+	}
+	if o.activeGateEphemeralVolume {
+		dkOptions = append(dkOptions,
+			dynakube.WithActiveGateModules(activegatelatest.KubeMonCapability.DisplayName),
+			dynakube.WithTelemetryIngestEnabled(true),
+		)
+	}
+
+	testDynakube := dynakube.New(dkOptions...)
 
 	testECname := uuid.New().String()
 	testHostPattern := fmt.Sprintf("%s.e2eTestHostPattern.internal.org", testECname)
@@ -119,7 +149,16 @@ func buildUpgradeFeature(t *testing.T, builder *features.FeatureBuilder, release
 
 	previousVersionDynakube := &dynakubev1beta5.DynaKube{}
 	require.NoError(t, previousVersionDynakube.ConvertFrom(testDynakube))
+
+	if o.activeGateEphemeralVolume {
+		setActiveGateEphemeralVolume(previousVersionDynakube)
+	}
+
 	dynakube.InstallPreviousVersion(builder, helpers.LevelAssess, secretConfig, previousVersionDynakube)
+
+	if o.activeGateEphemeralVolume {
+		builder.Assess("activegate uses ephemeral volume before upgrade", assessActiveGateEphemeral(testDynakube))
+	}
 
 	builder.Assess("create sample namespace", sampleApp.InstallNamespace())
 	builder.Assess("install sample app", sampleApp.Install())
@@ -129,6 +168,12 @@ func buildUpgradeFeature(t *testing.T, builder *features.FeatureBuilder, release
 
 	// Guarantees the operator reconciles after upgrade and before restarting the app
 	dynakube.TriggerReconciliation(builder, testDynakube)
+
+	if o.activeGateEphemeralVolume {
+		builder.Assess("dynakube keeps activegate settings in latest version", assessLatestDynakubeSettings(testDynakube))
+		builder.Assess("dynakube keeps activegate settings in v1beta5", assessPreviousDynakubeSettings(testDynakube))
+		builder.Assess("activegate uses ephemeral volume after upgrade", assessActiveGateEphemeral(testDynakube))
+	}
 
 	builder.Assess("restart sample app", sampleApp.Restart())
 	cloudnative.AssessSampleInitContainers(builder, sampleApp)
@@ -142,7 +187,7 @@ func buildUpgradeFeature(t *testing.T, builder *features.FeatureBuilder, release
 
 	builder.WithTeardown("uninstall operator", helpers.SkipOnFailFast(helpers.ToFeatureFunc(operator.Uninstall(withCSI), false)))
 
-	if viaManifests {
+	if o.viaManifests {
 		builder.WithTeardown("cleanup old manifest resources", cleanupOrphanedManifestResources())
 	}
 
