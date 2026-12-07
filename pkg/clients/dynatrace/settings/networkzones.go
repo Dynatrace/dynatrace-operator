@@ -19,6 +19,13 @@ const (
 	networkZonesScope         = "environment"
 )
 
+// Allowed values of NetworkZoneObject.FallbackMode, see the FallbackMode enum of the `builtin:networkzones.zones` schema.
+const (
+	FallbackModeAnyActiveGate   = "ANY_ACTIVE_GATE"
+	FallbackModeOnlyDefaultZone = "ONLY_DEFAULT_ZONE"
+	FallbackModeNone            = "NONE"
+)
+
 var (
 	errMissingNetworkZoneID = errors.New("no network zone ID given")
 )
@@ -72,7 +79,8 @@ func (c *ClientImpl) GetNetworkZoneObject(ctx context.Context, networkZoneID str
 }
 
 // CreateNetworkZoneObject returns the object ID of the created network zone.
-// An existing zone with the same ID is replaced, so pass the object from GetNetworkZoneObject to keep its other fields.
+// All fields are sent as given, so the caller must provide the full desired object.
+// The Settings API upserts: an existing zone with the same ID is replaced.
 func (c *ClientImpl) CreateNetworkZoneObject(ctx context.Context, zone NetworkZoneObject) (string, error) {
 	if zone.ID == "" {
 		return "", errMissingNetworkZoneID

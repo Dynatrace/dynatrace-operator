@@ -65,7 +65,8 @@ type Client interface {
 	// Responses are cached, including "not found".
 	GetNetworkZoneObject(ctx context.Context, networkZoneID string) (NetworkZoneObject, error)
 	// CreateNetworkZoneObject returns the object ID of the created network zone.
-	// An existing zone with the same ID is replaced, so pass the object from GetNetworkZoneObject to keep its other fields.
+	// All fields are sent as given, so the caller must provide the full desired object.
+	// The Settings API upserts: an existing zone with the same ID is replaced.
 	CreateNetworkZoneObject(ctx context.Context, zone NetworkZoneObject) (string, error)
 }
 
