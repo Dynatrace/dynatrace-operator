@@ -62,7 +62,7 @@ type Client interface {
 	// CreateKSPMSetting returns the object ID of the created kspm settings.
 	CreateKSPMSetting(ctx context.Context, monitoredEntity string, datasetPipelineEnabled bool) (string, error)
 	// GetNetworkZoneObject returns the network zone with the given ID, or an empty object if it does not exist.
-	// Responses are cached, including "not found".
+	// Found zones are cached, "not found" is not.
 	GetNetworkZoneObject(ctx context.Context, networkZoneID string) (NetworkZoneObject, error)
 	// CreateNetworkZoneObject returns the object ID of the created network zone.
 	// All fields are sent as given, so the caller must provide the full desired object.

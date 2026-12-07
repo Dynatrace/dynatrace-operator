@@ -84,8 +84,8 @@ func TestGetNetworkZoneObject(t *testing.T) {
 		assert.Equal(t, NetworkZoneObject{}, zone)
 	})
 
-	t.Run("response is cacheable, also when empty", func(t *testing.T) {
-		assert.False(t, (&getNetworkZonesResponse{}).IsEmpty())
+	t.Run("response is cacheable only when the zone was found", func(t *testing.T) {
+		assert.True(t, (&getNetworkZonesResponse{}).IsEmpty())
 		assert.False(t, (&getNetworkZonesResponse{Items: []networkZoneItem{{}}}).IsEmpty())
 	})
 }
@@ -125,7 +125,7 @@ func TestGetNetworkZoneObjectCaching(t *testing.T) {
 	assert.Equal(t, "zone-1", zone.ID)
 	assert.Equal(t, int32(1), calls.Load(), "non-empty response must be served from cache")
 
-	// not found is cached too
+	// not found is not cached
 	zone, err = client.GetNetworkZoneObject(ctx, "zone-2")
 	require.NoError(t, err)
 	assert.Empty(t, zone.ID)
@@ -134,7 +134,7 @@ func TestGetNetworkZoneObjectCaching(t *testing.T) {
 	zone, err = client.GetNetworkZoneObject(ctx, "zone-2")
 	require.NoError(t, err)
 	assert.Empty(t, zone.ID)
-	assert.Equal(t, int32(2), calls.Load(), "empty response must be served from cache")
+	assert.Equal(t, int32(3), calls.Load(), "empty response must not be served from cache")
 }
 
 func TestCreateNetworkZoneObject(t *testing.T) {

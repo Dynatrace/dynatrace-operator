@@ -47,9 +47,10 @@ type networkZoneItem struct {
 	Value NetworkZoneObject `json:"value"`
 }
 
-// IsEmpty always returns false: all responses are cached, including an empty list (zone does not exist).
+// IsEmpty reports whether the zone was not found. Such responses are not cached, so a zone created
+// right after a "not found" lookup is seen on the next reconcile instead of after the cache TTL.
 func (r *getNetworkZonesResponse) IsEmpty() bool {
-	return false
+	return len(r.Items) == 0
 }
 
 // GetNetworkZoneObject returns the network zone with the given ID, or an empty object if it does not exist.
