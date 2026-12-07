@@ -23,6 +23,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8stopology"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8ssecret"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sstatefulset"
+	"github.com/pkg/errors"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
@@ -154,13 +155,24 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 	templateAnnotations := make(map[string]string)
 	maps.Copy(templateAnnotations, k8ssecuritycontext.RemoveAppArmorAnnotation(dk.Spec.Templates.ExtensionExecutionController.Annotations, containerName))
 
-	// only server.crt is mounted from the ActiveGate TLS secret
-	tlsHash, err := hasher.GenerateSecureHash([]any{tlsSecret.Data, agTLSData[consts.TLSServerCrtDataName]})
+	customConfig, err := r.getCustomConfigData(ctx, dk)
 	if err != nil {
 		return nil, err
 	}
 
-	templateAnnotations[api.AnnotationExtensionsConfigurationHash] = tlsHash
+	customCertificates, err := r.getCustomCertificatesData(ctx, dk)
+	if err != nil {
+		return nil, err
+	}
+
+	// only server.crt is mounted from the ActiveGate TLS secret
+	// the EEC copies the custom config and custom certificates once on startup, so it has to be restarted when they change
+	configurationHash, err := hasher.GenerateSecureHash([]any{tlsSecret.Data, agTLSData[consts.TLSServerCrtDataName], customConfig, customCertificates})
+	if err != nil {
+		return nil, err
+	}
+
+	templateAnnotations[api.AnnotationExtensionsConfigurationHash] = configurationHash
 
 	return templateAnnotations, nil
 }
@@ -509,4 +521,40 @@ func defaultPVCSpec(dk *dynakube.DynaKube) corev1.PersistentVolumeClaimSpec {
 			},
 		},
 	}
+}
+
+func (r *Reconciler) getCustomConfigData(ctx context.Context, dk *dynakube.DynaKube) (map[string]string, error) {
+	configMapName := dk.Spec.Templates.ExtensionExecutionController.CustomConfig
+	if configMapName == "" {
+		return map[string]string{}, nil
+	}
+
+	var configMap corev1.ConfigMap
+
+	err := r.apiReader.Get(ctx, types.NamespacedName{Name: configMapName, Namespace: dk.Namespace}, &configMap)
+	if k8serrors.IsNotFound(err) {
+		return map[string]string{}, nil
+	} else if err != nil {
+		return nil, errors.WithMessagef(err, "can't get eec custom config from %s configmap", configMapName)
+	}
+
+	return configMap.Data, nil
+}
+
+func (r *Reconciler) getCustomCertificatesData(ctx context.Context, dk *dynakube.DynaKube) (map[string][]byte, error) {
+	secretName := dk.Spec.Templates.ExtensionExecutionController.CustomExtensionCertificates
+	if secretName == "" {
+		return map[string][]byte{}, nil
+	}
+
+	var secret corev1.Secret
+
+	err := r.apiReader.Get(ctx, types.NamespacedName{Name: secretName, Namespace: dk.Namespace}, &secret)
+	if k8serrors.IsNotFound(err) {
+		return map[string][]byte{}, nil
+	} else if err != nil {
+		return nil, errors.WithMessagef(err, "can't get eec custom certificates from %s secret", secretName)
+	}
+
+	return secret.Data, nil
 }
