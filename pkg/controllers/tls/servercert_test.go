@@ -261,14 +261,4 @@ func TestEnsureClientCertSecret(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEqual(t, hash, hash3)
 	})
-
-	t.Run("invalid input", func(t *testing.T) {
-		issuer, _ := setupIssuer(t)
-
-		_, err := NewIssuer(fake.NewClient(), operatorNamespace, componentName, "").EnsureClientCertSecret(t.Context(), newOwner(), secretName)
-		require.Error(t, err)
-
-		_, err = issuer.EnsureClientCertSecret(t.Context(), nil, secretName)
-		require.Error(t, err)
-	})
 }

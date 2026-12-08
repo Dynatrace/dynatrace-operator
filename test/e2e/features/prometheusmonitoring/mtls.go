@@ -37,14 +37,16 @@ func assessMTLS(builder *features.FeatureBuilder, pm *pmapi.PrometheusMonitoring
 	clientCert := []string{"--cert", filepath.Join(curlTLSDir, corev1.TLSCertKey), "--key", filepath.Join(curlTLSDir, corev1.TLSPrivateKeyKey)}
 
 	for _, target := range targets {
-		assessCurl(builder, pm, "mtls-"+target.name+"-without-cert", corev1.PodFailed, target.url, target.args)
-		assessCurl(builder, pm, "mtls-"+target.name+"-with-cert", corev1.PodSucceeded, target.url, slices.Concat(target.args, clientCert))
+		args := slices.Concat([]string{target.url}, target.args)
+		assessCurl(builder, pm, "mtls-"+target.name+"-without-cert", corev1.PodFailed, args)
+		assessCurl(builder, pm, "mtls-"+target.name+"-with-cert", corev1.PodSucceeded, slices.Concat(args, clientCert))
 	}
 }
 
-func assessCurl(builder *features.FeatureBuilder, pm *pmapi.PrometheusMonitoring, name string, want corev1.PodPhase, url string, args []string) {
-	pod := curl.NewPod(name, pm.Namespace, url,
-		curl.WithArgs(slices.Concat([]string{url, "--verbose", "--max-time", "10", "--cacert", filepath.Join(curlTLSDir, "ca.crt")}, args)),
+// assessCurl runs curl with args, the first of which is the URL, and expects the pod to end in the phase want.
+func assessCurl(builder *features.FeatureBuilder, pm *pmapi.PrometheusMonitoring, name string, want corev1.PodPhase, args []string) {
+	pod := curl.NewPod(name, pm.Namespace, args[0],
+		curl.WithArgs(slices.Concat(args, []string{"--verbose", "--max-time", "10", "--cacert", filepath.Join(curlTLSDir, "ca.crt")})),
 		curl.WithRestartPolicy(corev1.RestartPolicyNever),
 		withScraperCertificate(pm),
 	)

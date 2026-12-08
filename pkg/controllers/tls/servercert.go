@@ -87,10 +87,7 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageServerAuth)
 }
 
-// EnsureClientCertSecret is the mTLS counterpart of EnsureServerCertSecret: the Secret contains a client certificate
-// for the same DNS names of the service of the Issuer, signed by the current operator root CA.
-// The certificate is re-issued if the service or the CA changed, or if it is about to expire.
-// It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
+// EnsureClientCertSecret is EnsureServerCertSecret for a client certificate, the mTLS counterpart.
 func (i *Issuer) EnsureClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
 	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageClientAuth)
 }

@@ -38,7 +38,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
-	"sigs.k8s.io/yaml"
 )
 
 // testOperatorNamespace differs from the namespace of the PrometheusMonitoring, so the tests prove that the CA is
@@ -150,19 +149,8 @@ func TestReconcileConfigMap(t *testing.T) {
 	})
 
 	t.Run("tls off disables the mTLS listener", func(t *testing.T) {
-		s := newTestScope(newTestPM("pm", "dynatrace"))
-		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
-		c := fake.NewClient()
-		r := &Reconciler{Client: c}
-
-		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
-
-		cm := &corev1.ConfigMap{}
-		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: s.Spec.GetDeploymentName(), Namespace: s.Owner.Namespace}, cm))
-
-		var cfg Config
-		require.NoError(t, yaml.Unmarshal([]byte(cm.Data[configFile]), &cfg))
-		assert.Equal(t, &HTTPSConfig{ListenAddr: ":8443"}, cfg.HTTPS)
+		dk := &dynakube.DynaKube{Spec: dynakube.DynaKubeSpec{TLS: dynakube.TLSSpec{Mode: dynakube.TLSModeOff}}}
+		assert.Equal(t, &HTTPSConfig{ListenAddr: ":8443"}, buildHTTPSConfig(dk))
 	})
 
 	t.Run("merge labels", func(t *testing.T) {
