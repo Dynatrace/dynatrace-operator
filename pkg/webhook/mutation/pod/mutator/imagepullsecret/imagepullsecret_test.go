@@ -9,8 +9,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
-	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/bootstrapperconfig"
-	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	"github.com/stretchr/testify/assert"
@@ -25,40 +23,28 @@ const (
 
 func TestAddWithPullSecretReplicationFF(t *testing.T) {
 	tests := []struct {
-		name             string
-		annotations      map[string]string
-		conditionPresent bool
-		existingSecrets  []corev1.LocalObjectReference
-		expectedSecrets  []corev1.LocalObjectReference
+		name            string
+		annotations     map[string]string
+		existingSecrets []corev1.LocalObjectReference
+		expectedSecrets []corev1.LocalObjectReference
 	}{
 		{
-			name:             "no feature flags set - nothing is added",
-			conditionPresent: true,
-			expectedSecrets:  nil,
+			name:            "no feature flags set - nothing is added",
+			expectedSecrets: nil,
 		},
 		{
-			name: "replication ff enabled, condition present - bootstrapper pull secret is added",
+			name: "replication ff enabled - bootstrapper pull secret is added",
 			annotations: map[string]string{
 				exp.InjectionPullSecretReplicationKey: "true",
 			},
-			conditionPresent: true,
-			expectedSecrets:  []corev1.LocalObjectReference{{Name: consts.BootstrapperPullSecretName}},
-		},
-		{
-			name: "replication ff enabled, condition missing - nothing is added",
-			annotations: map[string]string{
-				exp.InjectionPullSecretReplicationKey: "true",
-			},
-			conditionPresent: false,
-			expectedSecrets:  nil,
+			expectedSecrets: []corev1.LocalObjectReference{{Name: consts.BootstrapperPullSecretName}},
 		},
 		{
 			name: "replication ff enabled, existing secrets on pod are preserved",
 			annotations: map[string]string{
 				exp.InjectionPullSecretReplicationKey: "true",
 			},
-			conditionPresent: true,
-			existingSecrets:  []corev1.LocalObjectReference{{Name: testExistingSecret}},
+			existingSecrets: []corev1.LocalObjectReference{{Name: testExistingSecret}},
 			expectedSecrets: []corev1.LocalObjectReference{
 				{Name: testExistingSecret},
 				{Name: consts.BootstrapperPullSecretName},
@@ -73,10 +59,6 @@ func TestAddWithPullSecretReplicationFF(t *testing.T) {
 				Namespace:   "dynatrace",
 				Annotations: tc.annotations,
 				Spec:        dynakube.DynaKubeSpec{},
-			}
-
-			if tc.conditionPresent {
-				k8sconditions.SetSecretCreated(dk.Conditions(), bootstrapperconfig.PullSecretConditionType, consts.BootstrapperPullSecretName)
 			}
 
 			request := &dtwebhook.BaseRequest{
@@ -99,7 +81,6 @@ func TestAddWithPullSecretReferenceFF(t *testing.T) {
 	tests := []struct {
 		name             string
 		annotations      map[string]string
-		conditionPresent bool
 		customPullSecret string
 		helmPullSecret   string
 		existingSecrets  []corev1.LocalObjectReference
@@ -107,7 +88,6 @@ func TestAddWithPullSecretReferenceFF(t *testing.T) {
 	}{
 		{
 			name:             "no ff set - nothing is added",
-			conditionPresent: true,
 			customPullSecret: testCustomPullSecret,
 			expectedSecrets:  nil,
 		},
@@ -167,7 +147,6 @@ func TestAddWithPullSecretReferenceFF(t *testing.T) {
 				exp.InjectPullSecretReferenceKey:      "true",
 			},
 			customPullSecret: testCustomPullSecret,
-			conditionPresent: true,
 			expectedSecrets:  []corev1.LocalObjectReference{{Name: consts.BootstrapperPullSecretName}},
 		},
 	}
@@ -185,10 +164,6 @@ func TestAddWithPullSecretReferenceFF(t *testing.T) {
 				Spec: dynakube.DynaKubeSpec{
 					CustomPullSecret: tc.customPullSecret,
 				},
-			}
-
-			if tc.conditionPresent {
-				k8sconditions.SetSecretCreated(dk.Conditions(), bootstrapperconfig.PullSecretConditionType, consts.BootstrapperPullSecretName)
 			}
 
 			request := &dtwebhook.BaseRequest{
