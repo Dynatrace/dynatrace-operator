@@ -163,6 +163,8 @@ jobs:
     if: ${{ always() }}
     permissions:
       contents: read
+    outputs:
+      job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,7 +191,7 @@ jobs:
   notify-slack:
     name: Notify test results in Slack
     environment: E2E
-    needs: [run-matrix]
+    needs: [report, run-matrix]
     runs-on: ubuntu-26.04
     if: ${{ always() }}
     steps:
@@ -207,9 +209,17 @@ jobs:
         run: |
           echo "TARGET_BRANCH=$TARGET_BRANCH" >> $GITHUB_ENV
           echo "${MATRIX_OUTPUTS}" | jq -r "add|to_entries|map(\"\(.key)=\(.value)\")|.[]" >> $GITHUB_ENV
+
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -n "$REPORT_GRID_JOB_ID" ]; then
+            echo "TEST_REPORT_GRID_URL=${RUN_URL}#summary-${REPORT_GRID_JOB_ID}" >> $GITHUB_ENV
+          else
+            echo "TEST_REPORT_GRID_URL=${RUN_URL}" >> $GITHUB_ENV
+          fi
         env:
           TARGET_BRANCH: ${{ inputs.target || env.branch }}
           MATRIX_OUTPUTS: ${{ steps.get-matrix-outputs.outputs.result }}
+          REPORT_GRID_JOB_ID: ${{ needs.report.outputs.job_id }}
       - name: Notify in Slack
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
