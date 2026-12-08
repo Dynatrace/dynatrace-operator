@@ -147,10 +147,7 @@ def render(environments: list[Environment]):
 
     lines.append("### Tests that failed somewhere")
     lines.append("")
-    lines.append(
-        f"{len(failed_tests)} tests failed in at least one environment; "
-        f"the {len(all_tests) - len(failed_tests)} others are not listed."
-    )
+    lines.append(f"{len(failed_tests)} tests failed in at least one environment.")
     lines.append("")
     lines.append("| Test | " + " | ".join(env.name for env in environments) + " |")
     lines.append("|---|" + ":---:|" * len(environments))

@@ -157,7 +157,7 @@ jobs:
           value: ${{ steps.prepare_outputs.outputs.matrix }}
           artifact-name: run-matrix-artifact
   report:
-    name: Write test report
+    name: Test Grid Report
     needs: [run-matrix]
     runs-on: ubuntu-26.04
     if: ${{ always() }}
