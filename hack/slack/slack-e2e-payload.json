@@ -8,6 +8,21 @@
       }
     },
     {
+      "type": "rich_text",
+      "elements": [
+        {
+          "type": "rich_text_section",
+          "elements": [
+            {
+              "type": "link",
+              "text": "test report grid",
+              "url": "${{ env.TEST_REPORT_GRID_URL }}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "type": "table",
       "rows": [
         [

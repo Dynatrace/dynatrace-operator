@@ -83,6 +83,22 @@ title_section = {
     },
 }
 
+report_grid_section = {
+    "type": "rich_text",
+    "elements": [
+        {
+            "type": "rich_text_section",
+            "elements": [
+                {
+                    "type": "link",
+                    "text": "test report grid",
+                    "url": "${{ env.TEST_REPORT_GRID_URL }}",
+                }
+            ],
+        }
+    ],
+}
+
 footer_section = {
     "type": "rich_text",
     "elements": [
@@ -201,6 +217,6 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
 
 table_section["rows"] = rows
 
-base["blocks"].extend([title_section, table_section, footer_section])
+base["blocks"].extend([title_section, report_grid_section, table_section, footer_section])
 
 print(json.dumps(base, indent=2))
