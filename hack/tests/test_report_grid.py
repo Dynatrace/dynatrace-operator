@@ -44,7 +44,7 @@ EXPECTED_REPORT = """\
 
 ### Tests that failed somewhere
 
-2 tests failed in at least one environment; the 2 others are not listed.
+2 tests failed in at least one environment.
 
 | Test | k8s | k8s platform token | ocp |
 |---|:---:|:---:|:---:|
