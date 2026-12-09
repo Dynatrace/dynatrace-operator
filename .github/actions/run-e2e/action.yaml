@@ -111,6 +111,9 @@ outputs:
   cluster_status:
     description: Status of the cluster creation ['skipped'|'success']
     value: ${{ steps.create_cluster.outputs.cluster_status }}
+  label:
+    description: Label of the environment, e.g. "ocp latest OLM PT", used in the test report grid and the Slack message
+    value: ${{ steps.write_environment.outputs.label }}
 runs:
   using: composite
   steps:
@@ -224,6 +227,7 @@ runs:
         files: target/results/*.xml
     - name: Write environment for the report
       # read by hack/e2e/report_grid.py: column label, and whether the cluster was deployed
+      id: write_environment
       if: always()
       shell: bash
       env:
@@ -235,6 +239,7 @@ runs:
         CLUSTER_STATUS: ${{ steps.create_cluster.outputs.cluster_status }}
       run: |
         label=$(ref/.github/scripts/label-e2e-tests.sh)
+        echo "label=${label}" >> "$GITHUB_OUTPUT"
         mkdir -p target/results
         cat > target/results/environment.json <<EOF
         {"label": "${label}", "cluster_status": "${CLUSTER_STATUS}"}
