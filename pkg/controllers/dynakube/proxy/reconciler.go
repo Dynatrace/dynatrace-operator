@@ -26,9 +26,11 @@ type Reconciler struct {
 
 func (r *Reconciler) Reconcile(ctx context.Context, dk *dynakube.DynaKube) error {
 	ctx, _ = logd.NewFromContext(ctx, "proxy")
-	if dk.NeedsActiveGateProxy() || dk.NeedsOneAgentProxy() {
+	if dk.HasProxy() {
 		return r.generateForDynakube(ctx, dk)
 	}
+
+	dk.Status.ProxyURLHash = ""
 
 	return r.ensureDeleted(ctx, dk)
 }
@@ -78,19 +80,6 @@ func (r *Reconciler) ensureDeleted(ctx context.Context, dk *dynakube.DynaKube) e
 }
 
 func (r *Reconciler) createProxyMap(ctx context.Context, dk *dynakube.DynaKube) (map[string][]byte, error) {
-	if !dk.HasProxy() {
-		dk.Status.ProxyURLHash = ""
-
-		// the parsed-proxy secret is expected to exist and the entrypoint.sh script handles empty values properly
-		return map[string][]byte{
-			hostField:     []byte(""),
-			portField:     []byte(""),
-			usernameField: []byte(""),
-			passwordField: []byte(""),
-			schemeField:   []byte(""),
-		}, nil
-	}
-
 	proxyURL, err := dk.Proxy(ctx, r.apiReader)
 	if err != nil {
 		return nil, err

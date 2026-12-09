@@ -286,12 +286,12 @@ func TestMutate(t *testing.T) {
 		testCases := []testCase{
 			{
 				name:                      "without deprecated annotations",
-				annotations:               map[string]string{exp.EnrichmentEnableAttributesDTKubernetes: "false"},
+				annotations:               map[string]string{},
 				withDeprecatedAnnotations: false,
 			},
 			{
 				name:                      "with deprecated annotations",
-				annotations:               map[string]string{},
+				annotations:               map[string]string{exp.EnrichmentEnableAttributesDTKubernetes: "true"},
 				withDeprecatedAnnotations: true,
 			},
 		}

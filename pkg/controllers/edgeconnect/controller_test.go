@@ -762,6 +762,184 @@ func TestReconcileReplicas(t *testing.T) {
 	}
 }
 
+func TestReconcileTrustedCAHash(t *testing.T) {
+	t.Run("no trusted CA annotation without caCertsRef", func(t *testing.T) {
+		ec := createEdgeConnectRegularCR()
+
+		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+		)
+
+		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotContains(t, annotations, consts.EdgeConnectAnnotationTrustedCAHash)
+	})
+
+	t.Run("trusted CA annotation set with caCertsRef", func(t *testing.T) {
+		ec := createEdgeConnectRegularCR()
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotEmpty(t, annotations[consts.EdgeConnectAnnotationTrustedCAHash])
+	})
+
+	t.Run("trusted CA annotation changes when CA content changes", func(t *testing.T) {
+		ec := createEdgeConnectRegularCR()
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		before := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		updateCAConfigMap(t, controller, ec.Namespace, "ca-2")
+
+		after := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotEqual(t, before[consts.EdgeConnectAnnotationTrustedCAHash], after[consts.EdgeConnectAnnotationTrustedCAHash])
+	})
+
+	t.Run("annotations stay the same when CA content is unchanged", func(t *testing.T) {
+		ec := createEdgeConnectRegularCR()
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		before := reconcileAndGetPodAnnotations(t, controller, ec)
+		after := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.Equal(t, before, after)
+	})
+}
+
+func TestReconcileProvisionerTrustedCAHash(t *testing.T) {
+	t.Run("no trusted CA annotation without caCertsRef", func(t *testing.T) {
+		ec := createEdgeConnectProvisionerCR([]string{}, nil, testHostPatterns)
+
+		edgeConnectClient := edgeconnectmock.NewClient(t)
+		edgeConnectClient.EXPECT().ListEnvironmentSettings(anyCtx).Return([]edgeconnectClient.EnvironmentSetting{testEnvironmentSetting}, nil)
+		edgeConnectClient.EXPECT().UpdateEnvironmentSetting(anyCtx, mock.Anything).Return(nil)
+
+		controller := createFakeClientAndReconcilerForProvisioner(t, createImageClientMock(t), ec,
+			mockNewEdgeConnectClientCreate(edgeConnectClient, testHostPatterns),
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			createClientSecret(ec.ClientSecretName(), ec.Namespace),
+		)
+
+		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotEmpty(t, annotations[consts.EdgeConnectAnnotationSecretHash])
+		assert.NotContains(t, annotations, consts.EdgeConnectAnnotationTrustedCAHash)
+	})
+
+	t.Run("trusted CA annotation set with caCertsRef", func(t *testing.T) {
+		ec := createEdgeConnectProvisionerCR([]string{}, nil, testHostPatterns)
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		edgeConnectClient := edgeconnectmock.NewClient(t)
+		edgeConnectClient.EXPECT().ListEnvironmentSettings(anyCtx).Return([]edgeconnectClient.EnvironmentSetting{testEnvironmentSetting}, nil)
+		edgeConnectClient.EXPECT().UpdateEnvironmentSetting(anyCtx, mock.Anything).Return(nil)
+
+		controller := createFakeClientAndReconcilerForProvisioner(t, createImageClientMock(t), ec,
+			mockNewEdgeConnectClientCreate(edgeConnectClient, testHostPatterns),
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			createClientSecret(ec.ClientSecretName(), ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotEmpty(t, annotations[consts.EdgeConnectAnnotationSecretHash])
+		assert.NotEmpty(t, annotations[consts.EdgeConnectAnnotationTrustedCAHash])
+	})
+
+	t.Run("trusted CA annotation changes when CA content changes", func(t *testing.T) {
+		ec := createEdgeConnectProvisionerCR([]string{}, nil, testHostPatterns)
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		edgeConnectClient := edgeconnectmock.NewClient(t)
+		edgeConnectClient.EXPECT().ListEnvironmentSettings(anyCtx).Return([]edgeconnectClient.EnvironmentSetting{testEnvironmentSetting}, nil)
+		edgeConnectClient.EXPECT().UpdateEnvironmentSetting(anyCtx, mock.Anything).Return(nil)
+
+		controller := createFakeClientAndReconcilerForProvisioner(t, createImageClientMock(t), ec,
+			mockNewEdgeConnectClientCreate(edgeConnectClient, testHostPatterns),
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			createClientSecret(ec.ClientSecretName(), ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		before := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		updateCAConfigMap(t, controller, ec.Namespace, "ca-2")
+
+		after := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.NotEqual(t, before[consts.EdgeConnectAnnotationTrustedCAHash], after[consts.EdgeConnectAnnotationTrustedCAHash])
+		assert.Equal(t, before[consts.EdgeConnectAnnotationSecretHash], after[consts.EdgeConnectAnnotationSecretHash])
+	})
+
+	t.Run("annotations stay the same when CA content is unchanged", func(t *testing.T) {
+		ec := createEdgeConnectProvisionerCR([]string{}, nil, testHostPatterns)
+		ec.Spec.CaCertsRef = testCAConfigMapName
+
+		edgeConnectClient := edgeconnectmock.NewClient(t)
+		edgeConnectClient.EXPECT().ListEnvironmentSettings(anyCtx).Return([]edgeconnectClient.EnvironmentSetting{testEnvironmentSetting}, nil)
+		edgeConnectClient.EXPECT().UpdateEnvironmentSetting(anyCtx, mock.Anything).Return(nil)
+
+		controller := createFakeClientAndReconcilerForProvisioner(t, createImageClientMock(t), ec,
+			mockNewEdgeConnectClientCreate(edgeConnectClient, testHostPatterns),
+			createKubeSystemNamespace(),
+			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
+			createClientSecret(ec.ClientSecretName(), ec.Namespace),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+		)
+
+		before := reconcileAndGetPodAnnotations(t, controller, ec)
+		after := reconcileAndGetPodAnnotations(t, controller, ec)
+
+		assert.Equal(t, before, after)
+	})
+}
+
+func reconcileAndGetPodAnnotations(t *testing.T, controller *Controller, ec *edgeconnect.EdgeConnect) map[string]string {
+	t.Helper()
+
+	_, err := controller.Reconcile(t.Context(), reconcile.Request{Namespace: ec.Namespace, Name: ec.Name})
+	require.NoError(t, err)
+
+	d := &appsv1.Deployment{}
+	require.NoError(t, controller.apiReader.Get(t.Context(), client.ObjectKey{Name: ec.Name, Namespace: ec.Namespace}, d))
+
+	return d.Spec.Template.Annotations
+}
+
+func updateCAConfigMap(t *testing.T, controller *Controller, namespace, certs string) {
+	t.Helper()
+
+	cm := &corev1.ConfigMap{}
+	require.NoError(t, controller.apiReader.Get(t.Context(), client.ObjectKey{Name: testCAConfigMapName, Namespace: namespace}, cm))
+	cm.Data[consts.EdgeConnectCAConfigMapKey] = certs
+	require.NoError(t, controller.client.Update(t.Context(), cm))
+}
+
 func createEdgeConnectRegularCR() *edgeconnect.EdgeConnect {
 	return &edgeconnect.EdgeConnect{
 		Name:      testName,

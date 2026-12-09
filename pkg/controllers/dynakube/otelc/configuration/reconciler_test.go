@@ -6,6 +6,7 @@ package configuration
 import (
 	"testing"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/telemetryingest"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
@@ -65,6 +66,22 @@ func TestReconcile(t *testing.T) {
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm, removeHash)
 	})
 
+	t.Run("with deprecated dt.kubernetes attributes", func(t *testing.T) {
+		k8sClient := fake.NewFakeClient()
+		dk := getTestDynakube(&telemetryingest.Spec{})
+		dk.Annotations = map[string]string{exp.EnrichmentEnableAttributesDTKubernetes: "true"}
+		err := NewReconciler(k8sClient, k8sClient).Reconcile(t.Context(), dk)
+		require.NoError(t, err)
+
+		assertCondition(t, dk)
+
+		cm := &corev1.ConfigMap{}
+		err = k8sClient.Get(t.Context(), client.ObjectKey{Name: GetConfigMapName(dk.Name), Namespace: dk.Namespace}, cm)
+		require.NoError(t, err)
+
+		helpers.AssertGolden(t, "testdata/configmap_with_deprecated_attributes.yaml", cm, removeHash)
+	})
+
 	t.Run("with resource attributes", func(t *testing.T) {
 		k8sClient := fake.NewFakeClient()
 		dk := getTestDynakube(&telemetryingest.Spec{})
@@ -97,4 +114,24 @@ func TestReconcile(t *testing.T) {
 			helpers.AssertGolden(t, "testdata/configmap_protocol_"+string(protocol)+".yaml", cm, removeHash)
 		})
 	}
+}
+
+func TestBuildResourceStatements(t *testing.T) {
+	const entityStatement = `set(attributes["dt.entity.kubernetes_cluster"], "${env:DT_ENTITY_KUBERNETES_CLUSTER}")`
+
+	t.Run("dt.entity.kubernetes_cluster is set without platform token", func(t *testing.T) {
+		dk := getTestDynakube(&telemetryingest.Spec{})
+
+		assert.Contains(t, buildResourceStatements(dk), entityStatement)
+	})
+
+	t.Run("dt.entity.kubernetes_cluster is not set with platform token", func(t *testing.T) {
+		dk := getTestDynakube(&telemetryingest.Spec{})
+		dk.Status.APIToken.Platform = new(true)
+
+		statements := buildResourceStatements(dk)
+		assert.NotContains(t, statements, entityStatement)
+		assert.Contains(t, statements, otelcfg.SetAttrFromEnv("k8s.cluster.uid", "K8S_CLUSTER_UID"))
+		assert.Contains(t, statements, otelcfg.SetAttrFromEnv("k8s.cluster.name", "K8S_CLUSTER_NAME"))
+	})
 }

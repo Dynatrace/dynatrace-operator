@@ -6,6 +6,7 @@ package tls
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"slices"
@@ -83,12 +84,24 @@ func NewIssuer(clt client.Client, operatorNamespace, componentName, serviceName 
 // The certificate is re-issued if the service or the CA changed, or if it is about to expire.
 // It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
 func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
+	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageServerAuth)
+}
+
+// EnsureClientCertSecret is the mTLS counterpart of EnsureServerCertSecret: the Secret contains a client certificate
+// for the same DNS names of the service of the Issuer, signed by the current operator root CA.
+// The certificate is re-issued if the service or the CA changed, or if it is about to expire.
+// It returns the hash of tls.crt and ca.crt that is also stored in the CertHashAnnotation of the Secret.
+func (i *Issuer) EnsureClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
+	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageClientAuth)
+}
+
+func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, usage x509.ExtKeyUsage) (string, error) {
 	if owner == nil || owner.GetNamespace() == "" {
-		return "", errors.New("owner with a namespace is required to ensure a server certificate secret")
+		return "", errors.New("owner with a namespace is required to ensure a certificate secret")
 	}
 
 	if i.serviceName == "" {
-		return "", errors.New("service name is required to ensure a server certificate secret")
+		return "", errors.New("service name is required to ensure a certificate secret")
 	}
 
 	dnsNames := serviceDNSNames(i.serviceName, owner.GetNamespace())
@@ -117,7 +130,7 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 			return err
 		}
 
-		hash, reissued, err = i.mutate(secret, ca, dnsNames, now)
+		hash, reissued, err = i.mutate(secret, ca, dnsNames, usage, now)
 
 		return err
 	})
@@ -126,7 +139,7 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 	}
 
 	if reissued {
-		logd.FromContext(ctx).Info("issued server certificate", "secret", secret.Name, "namespace", secret.Namespace)
+		logd.FromContext(ctx).Info("issued certificate", "secret", secret.Name, "namespace", secret.Namespace)
 	}
 
 	return hash, nil
@@ -146,7 +159,7 @@ func (i *Issuer) loadCA(ctx context.Context, now time.Time) (*certificates.CA, e
 }
 
 // mutate brings the secret to the desired state, the certificate is only re-issued if needed, so a valid secret stays unchanged.
-func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, now time.Time) (hash string, reissued bool, err error) {
+func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) (hash string, reissued bool, err error) {
 	// the type is immutable
 	if secret.ResourceVersion != "" && secret.Type != corev1.SecretTypeTLS {
 		return "", false, k8sobject.ErrRecreate
@@ -154,9 +167,8 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 
 	secret.Type = corev1.SecretTypeTLS
 
-	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
-	if needsReissue(secret, ca, want, now) {
-		certPEM, keyPEM, err := ca.IssueServerCert(dnsNames, now, certificates.ServerCertDuration)
+	if needsReissue(secret, ca, dnsNames, usage, now) {
+		certPEM, keyPEM, err := ca.IssueCert(dnsNames, usage, now, certificates.ServerCertDuration)
 		if err != nil {
 			return "", false, err
 		}
@@ -186,7 +198,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 	return hash, reissued, nil
 }
 
-func needsReissue(existing *corev1.Secret, ca *certificates.CA, wantDNSNames []string, now time.Time) bool {
+func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) bool {
 	if !bytes.Equal(existing.Data[CACertKey], ca.CertPEM) {
 		return true
 	}
@@ -200,7 +212,11 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, wantDNSNames []s
 		return true
 	}
 
-	if !slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), wantDNSNames) {
+	// the first DNS name is the common name
+	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
+	if leaf.Subject.CommonName != dnsNames[0] ||
+		!slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want) ||
+		!slices.Contains(leaf.ExtKeyUsage, usage) {
 		return true
 	}
 
