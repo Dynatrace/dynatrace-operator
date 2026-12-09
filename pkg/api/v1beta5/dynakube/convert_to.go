@@ -214,6 +214,8 @@ func (src *DynaKube) toActiveGateSpec(dst *dynakubelatest.DynaKube) { //nolint:d
 	dst.Spec.ActiveGate.Tolerations = src.Spec.ActiveGate.Tolerations
 	dst.Spec.ActiveGate.Env = src.Spec.ActiveGate.Env
 	dst.Spec.ActiveGate.TopologySpreadConstraints = src.Spec.ActiveGate.TopologySpreadConstraints
+	dst.Spec.ActiveGate.TerminationGracePeriodSeconds = src.Spec.ActiveGate.TerminationGracePeriodSeconds
+	dst.Spec.ActiveGate.UseEphemeralVolume = src.Spec.ActiveGate.UseEphemeralVolume
 
 	dst.Spec.ActiveGate.Capabilities = make([]activegatelatest.CapabilityDisplayName, 0)
 	for _, capability := range src.Spec.ActiveGate.Capabilities {
