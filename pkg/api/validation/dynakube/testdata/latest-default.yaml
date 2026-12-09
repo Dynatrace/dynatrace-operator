@@ -47,6 +47,7 @@ spec:
         cpu: "3"
       requests:
         cpu: "3"
+    terminationGracePeriodSeconds: 30
     tlsSecretName: activegate-tls-secret-name
     tolerations:
     - key: activegate-toleration-key
@@ -56,6 +57,7 @@ spec:
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname
       whenUnsatisfiable: ScheduleAnyway
+    useEphemeralVolume: true
   apiUrl: https://url/api
   customPullSecret: pull-secret
   dynatraceApiRequestThreshold: 42
