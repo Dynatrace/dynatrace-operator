@@ -605,6 +605,8 @@ func getOldActiveGateSpec() activegate.Spec {
 				{MaxSkew: 1},
 			},
 		},
+		TerminationGracePeriodSeconds: new(int64(30)),
+		UseEphemeralVolume:            new(true),
 	}
 }
 
