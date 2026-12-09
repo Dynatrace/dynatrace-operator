@@ -287,7 +287,7 @@ func getHelmOptions(releaseTag, _platform string, withCSI bool) ([]helm.Option, 
 	}
 
 	// Installs the monitoring.coreos.com CRDs, must not be used on OCP as it has them builtin.
-	if os.Getenv("PROMETHEUS_CRDS") == "true" && _platform == platform.OpenshiftPlatformEnvValue {
+	if os.Getenv("PROMETHEUS_CRDS") == "true" && _platform != platform.OpenshiftPlatformEnvValue {
 		opts = append(opts, helm.WithArgs("--set", "prometheus.installCRDs=true"))
 	}
 
