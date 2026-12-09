@@ -37,6 +37,25 @@ const (
 	PullSecretConditionType = "BootstrapperPullSecret"
 )
 
+type secretInfo struct {
+	// name is how the replicated Secret will be present in the user NS.
+	// Does not need to depend on the name of the DynaKube, as only 1 DynaKube can monitor 1 NS
+	name string
+
+	// sourceName is the name of the Secret in the Operator's NS that will be replicated into user NSs.
+	// Should depend on the name of the Dynakube, as there can be multiple DynaKubes in the Operator's NS.
+	sourceName string
+
+	// conditionType is the condition meant to be used for showing the state of the Secret replication.
+	// As we can query many namespaces, this is to optimize how often we do that.
+	conditionType string
+
+	// secretType is needed as we replicate multiple types of secrets.
+	secretType corev1.SecretType
+
+	data map[string][]byte
+}
+
 // SecretGenerator manages the bootstrapper init secret generation for the user namespaces.
 type SecretGenerator struct {
 	client    client.Client
@@ -86,12 +105,20 @@ func (s *SecretGenerator) reconcileConfig(ctx context.Context, dk *dynakube.Dyna
 		return nil
 	}
 
-	err = s.createSourceForWebhook(ctx, dk, GetSourceConfigSecretName(dk.Name), ConfigConditionType, data, annotations, corev1.SecretTypeOpaque)
+	si := secretInfo{
+		name:          consts.BootstrapperInitSecretName,
+		sourceName:    GetSourceConfigSecretName(dk.Name),
+		conditionType: ConfigConditionType,
+		secretType:    corev1.SecretTypeOpaque,
+		data:          data,
+	}
+
+	err = s.createSourceForWebhook(ctx, dk, annotations, si)
 	if err != nil {
 		return err
 	}
 
-	return s.createSecretForNSlist(ctx, consts.BootstrapperInitSecretName, ConfigConditionType, GetSourceConfigSecretName(dk.Name), namespaces, dk, data, corev1.SecretTypeOpaque)
+	return s.createSecretForNSlist(ctx, dk, namespaces, si)
 }
 
 func (s *SecretGenerator) reconcileCerts(ctx context.Context, dk *dynakube.DynaKube, namespaces []corev1.Namespace) error {
@@ -101,13 +128,21 @@ func (s *SecretGenerator) reconcileCerts(ctx context.Context, dk *dynakube.DynaK
 	}
 
 	if len(certs) != 0 {
-		err = s.createSourceForWebhook(ctx, dk, GetSourceCertsSecretName(dk.Name), CertsConditionType, certs, nil, corev1.SecretTypeOpaque)
+		si := secretInfo{
+			name:          consts.BootstrapperInitCertsSecretName,
+			sourceName:    GetSourceCertsSecretName(dk.Name),
+			conditionType: CertsConditionType,
+			secretType:    corev1.SecretTypeOpaque,
+			data:          certs,
+		}
+
+		err = s.createSourceForWebhook(ctx, dk, nil, si)
 		if err != nil {
 			return err
 		}
 
 		// Create the certs secret for all namespaces
-		return s.createSecretForNSlist(ctx, consts.BootstrapperInitCertsSecretName, CertsConditionType, GetSourceCertsSecretName(dk.Name), namespaces, dk, certs, corev1.SecretTypeOpaque)
+		return s.createSecretForNSlist(ctx, dk, namespaces, si)
 	}
 
 	if meta.FindStatusCondition(*dk.Conditions(), CertsConditionType) != nil {
@@ -124,7 +159,15 @@ func (s *SecretGenerator) reconcilePullSecret(ctx context.Context, dk *dynakube.
 	}
 
 	if len(secret) != 0 {
-		err = s.createSourceForWebhook(ctx, dk, GetSourcePullSecretName(dk.Name), PullSecretConditionType, secret, nil, corev1.SecretTypeDockerConfigJson)
+		si := secretInfo{
+			name:          consts.BootstrapperPullSecretName,
+			sourceName:    GetSourcePullSecretName(dk.Name),
+			conditionType: PullSecretConditionType,
+			secretType:    corev1.SecretTypeDockerConfigJson,
+			data:          secret,
+		}
+
+		err = s.createSourceForWebhook(ctx, dk, nil, si)
 		if err != nil {
 			return err
 		}
@@ -135,7 +178,7 @@ func (s *SecretGenerator) reconcilePullSecret(ctx context.Context, dk *dynakube.
 		//   reader client is needed to read secrets from external namespaces
 		//   controllerutil.CreateOrUpdate arguments allow to provide one kind of client (it is solvable)
 		//   controllerutil.CreateOrUpdate performs GET secret per namespace what may have impact on the performance. See query.GetAllFromNamespaces
-		return s.createSecretForNSlist(ctx, consts.BootstrapperPullSecretName, PullSecretConditionType, consts.BootstrapperPullSecretName, namespaces, dk, secret, corev1.SecretTypeDockerConfigJson)
+		return s.createSecretForNSlist(ctx, dk, namespaces, si)
 	}
 
 	if meta.FindStatusCondition(*dk.Conditions(), PullSecretConditionType) != nil {
@@ -145,36 +188,27 @@ func (s *SecretGenerator) reconcilePullSecret(ctx context.Context, dk *dynakube.
 	return nil
 }
 
-func (s *SecretGenerator) createSecretForNSlist( //nolint:revive // argument-limit
-	ctx context.Context,
-	secretName string,
-	conditionType string,
-	conditionSecretName string,
-	nsList []corev1.Namespace,
-	dk *dynakube.DynaKube,
-	data map[string][]byte,
-	secretType corev1.SecretType,
-) error {
+func (s *SecretGenerator) createSecretForNSlist(ctx context.Context, dk *dynakube.DynaKube, nsList []corev1.Namespace, si secretInfo) error {
 	log := logd.FromContext(ctx)
 
 	coreLabels := k8slabel.NewCoreLabels(dk.Name, k8slabel.WebhookComponentLabel)
 
-	secret, err := k8ssecret.BuildForNamespace(secretName, "", data, k8ssecret.SetLabels(coreLabels.BuildLabels()), k8ssecret.SetType(secretType))
+	secret, err := k8ssecret.BuildForNamespace(si.name, "", si.data, k8ssecret.SetLabels(coreLabels.BuildLabels()), k8ssecret.SetType(si.secretType))
 	if err != nil {
-		k8sconditions.SetSecretGenFailed(dk.Conditions(), conditionType, err)
+		k8sconditions.SetSecretGenFailed(dk.Conditions(), si.conditionType, err)
 
 		return err
 	}
 
 	err = s.secrets.CreateOrUpdateForNamespaces(ctx, secret, nsList)
 	if err != nil {
-		k8sconditions.SetKubeAPIError(dk.Conditions(), conditionType, err)
+		k8sconditions.SetKubeAPIError(dk.Conditions(), si.conditionType, err)
 
 		return err
 	}
 
 	log.Info("done updating init secrets")
-	k8sconditions.SetSecretCreatedOrUpdated(dk.Conditions(), conditionType, conditionSecretName)
+	k8sconditions.SetSecretCreatedOrUpdated(dk.Conditions(), si.conditionType, si.name)
 
 	return nil
 }
