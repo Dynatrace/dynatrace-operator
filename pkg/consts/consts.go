@@ -16,6 +16,7 @@ const (
 
 	BootstrapperInitSecretName      = "dynatrace-bootstrapper-config"
 	BootstrapperInitCertsSecretName = "dynatrace-bootstrapper-certs"
+	BootstrapperPullSecretName      = "dynatrace-bootstrapper-pullsecret"
 
 	AgentInitBinDirMount = "/mnt/bin"
 )

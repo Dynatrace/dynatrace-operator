@@ -16,6 +16,7 @@ import (
 const (
 	sourceSecretTemplate      = "%s-bootstrapper-config"
 	sourceSecretCertsTemplate = "%s-bootstrapper-certs"
+	sourcePullSecretTemplate  = "%s-bootstrapper-pullsecret"
 )
 
 func GetSourceConfigSecretName(dkName string) string {
@@ -26,12 +27,16 @@ func GetSourceCertsSecretName(dkName string) string {
 	return fmt.Sprintf(sourceSecretCertsTemplate, dkName)
 }
 
-func (s *SecretGenerator) createSourceForWebhook(ctx context.Context, dk *dynakube.DynaKube, secretName, conditionType string, data map[string][]byte, annotations map[string]string) error { //nolint:revive
+func GetSourcePullSecretName(dkName string) string {
+	return fmt.Sprintf(sourcePullSecretTemplate, dkName)
+}
+
+func (s *SecretGenerator) createSourceForWebhook(ctx context.Context, dk *dynakube.DynaKube, annotations map[string]string, si secretInfo) error { //nolint:revive
 	coreLabels := k8slabel.NewCoreLabels(dk.Name, k8slabel.WebhookComponentLabel)
 
-	secret, err := k8ssecret.BuildForNamespace(secretName, dk.Namespace, data, k8ssecret.SetLabels(coreLabels.BuildLabels()))
+	secret, err := k8ssecret.BuildForNamespace(si.sourceName, dk.Namespace, si.data, k8ssecret.SetLabels(coreLabels.BuildLabels()), k8ssecret.SetType(si.secretType))
 	if err != nil {
-		k8sconditions.SetSecretGenFailed(dk.Conditions(), conditionType, err)
+		k8sconditions.SetSecretGenFailed(dk.Conditions(), si.conditionType, err)
 
 		return err
 	}
@@ -40,7 +45,7 @@ func (s *SecretGenerator) createSourceForWebhook(ctx context.Context, dk *dynaku
 
 	_, err = s.secrets.WithOwner(dk).CreateOrUpdate(ctx, secret)
 	if err != nil {
-		k8sconditions.SetKubeAPIError(dk.Conditions(), conditionType, err)
+		k8sconditions.SetKubeAPIError(dk.Conditions(), si.conditionType, err)
 
 		return err
 	}

@@ -102,6 +102,7 @@ func TestUnknownFeatureFlag(t *testing.T) {
 		}
 
 		dk := getDK()
+		dk.Spec.CustomPullSecret = "test" // required by pull-secret-replication FF
 		dk.Annotations = annotations
 		assertAllowedWithoutWarnings(t, dk)
 
