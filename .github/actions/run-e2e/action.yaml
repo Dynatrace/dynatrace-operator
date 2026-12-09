@@ -146,7 +146,7 @@ runs:
       uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       with:
         # renovate datasource=github-releases depName=helm/helm
-        version: v4.3.2
+        version: v4.3.3
         token: ${{ github.token }}
     - name: Install gotestsum
       shell: bash
@@ -222,6 +222,23 @@ runs:
       uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
       with:
         files: target/results/*.xml
+    - name: Write environment for the report
+      # read by hack/e2e/report_grid.py: column label, and whether the cluster was deployed
+      if: always()
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        PLATFORM_VERSION: ${{ inputs.platform-version }}
+        USE_PLATFORM_TOKEN: ${{ inputs.use-platform-token }}
+        USE_TENANT_PHASE3: ${{ inputs.use-tenant-phase3 }}
+        FLC_ENVIRONMENT: ${{ inputs.flc-environment }}
+        CLUSTER_STATUS: ${{ steps.create_cluster.outputs.cluster_status }}
+      run: |
+        label=$(ref/.github/scripts/label-e2e-tests.sh)
+        mkdir -p target/results
+        cat > target/results/environment.json <<EOF
+        {"label": "${label}", "cluster_status": "${CLUSTER_STATUS}"}
+        EOF
     - name: Upload logs
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -229,5 +246,6 @@ runs:
         name: e2e-test-logs-${{ inputs.flc-environment }}
         path: |
           target/results/*.log
+          target/results/environment.json
         if-no-files-found: ignore
         retention-days: 7

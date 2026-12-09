@@ -61,6 +61,13 @@ type Client interface {
 	GetKSPMSettings(ctx context.Context, monitoredEntity string) (KSPMSettingsResponse, error)
 	// CreateKSPMSetting returns the object ID of the created kspm settings.
 	CreateKSPMSetting(ctx context.Context, monitoredEntity string, datasetPipelineEnabled bool) (string, error)
+	// GetNetworkZoneObject returns the network zone with the given ID, or an empty object if it does not exist.
+	// Found zones are cached, "not found" is not.
+	GetNetworkZoneObject(ctx context.Context, networkZoneID string) (NetworkZoneObject, error)
+	// CreateNetworkZoneObject returns the object ID of the created network zone.
+	// All fields are sent as given, so the caller must provide the full desired object.
+	// The Settings API upserts: an existing zone with the same ID is replaced.
+	CreateNetworkZoneObject(ctx context.Context, zone NetworkZoneObject) (string, error)
 }
 
 // K8sClusterME is representing the relevant info for a Kubernetes Cluster Monitored Entity

@@ -469,11 +469,20 @@ func (controller *Controller) reconcileEdgeConnectRegular(ctx context.Context, e
 		return err
 	}
 
+	caHash, err := controller.getTrustedCAHash(ctx, ec)
+	if err != nil {
+		return err
+	}
+
 	if desiredDeployment.Spec.Template.Annotations == nil {
 		desiredDeployment.Spec.Template.Annotations = map[string]string{}
 	}
 
 	desiredDeployment.Spec.Template.Annotations[consts.EdgeConnectAnnotationSecretHash] = secretHash
+
+	if caHash != "" {
+		desiredDeployment.Spec.Template.Annotations[consts.EdgeConnectAnnotationTrustedCAHash] = caHash
+	}
 
 	if err = k8sdeployment.ResolveAndSetReplicas(ctx, controller.apiReader, desiredDeployment, ec.Spec.Replicas); err != nil {
 		return errors.Wrap(err, "failed to resolve and set replica count")
@@ -764,11 +773,21 @@ func (controller *Controller) createOrUpdateEdgeConnectDeploymentAndSettings(ctx
 
 	desiredDeployment := deployment.New(ctx, ec)
 
+	caHash, err := controller.getTrustedCAHash(ctx, ec)
+	if err != nil {
+		return err
+	}
+
 	if desiredDeployment.Spec.Template.Annotations == nil {
 		desiredDeployment.Spec.Template.Annotations = map[string]string{}
 	}
 
 	desiredDeployment.Spec.Template.Annotations[consts.EdgeConnectAnnotationSecretHash] = secretHash
+
+	if caHash != "" {
+		desiredDeployment.Spec.Template.Annotations[consts.EdgeConnectAnnotationTrustedCAHash] = caHash
+	}
+
 	log = log.WithValues("deploymentName", desiredDeployment.Name)
 
 	if err := controllerutil.SetControllerReference(ec, desiredDeployment, scheme.Scheme); err != nil {
@@ -911,12 +930,30 @@ func (controller *Controller) createOrUpdateEdgeConnectConfigSecret(ctx context.
 
 	k8sconditions.SetSecretCreated(ec.Conditions(), consts.SecretConfigConditionType, secretConfig.Name)
 
-	hash, err = hasher.GenerateHash(secretConfig.Data)
+	hash, err = hasher.GenerateSecureHash(secretConfig.Data)
 	if err != nil {
 		k8sconditions.SetSecretGenFailed(ec.Conditions(), consts.SecretConfigConditionType, err)
 	}
 
 	return token, hash, err
+}
+
+func (controller *Controller) getTrustedCAHash(ctx context.Context, ec *edgeconnect.EdgeConnect) (string, error) {
+	ca, err := ec.TrustedCAs(ctx, controller.apiReader)
+	if err != nil {
+		return "", err
+	}
+
+	if ca == nil {
+		return "", nil
+	}
+
+	caHash, err := hasher.GenerateSecureHash(ca)
+	if err != nil {
+		return "", err
+	}
+
+	return caHash, nil
 }
 
 func (controller *Controller) getToken(ctx context.Context, ec *edgeconnect.EdgeConnect) (string, error) {
