@@ -108,7 +108,7 @@ func TestReconcileCondition(t *testing.T) {
 		pm.Spec.Scraper.Image = testImage
 		pm.Spec.Scraper.Replicas = new(int32(2))
 
-		r := &Reconciler{Client: newClientWithCA(t), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: newClientWithCA(t), operatorNamespace: testOperatorNamespace}
 		require.NoError(t, r.Reconcile(t.Context(), pm, &dynakube.DynaKube{}, nil))
 
 		condition := meta.FindStatusCondition(pm.Status.Conditions, prometheusmonitoring.ScraperAvailable)
@@ -429,7 +429,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 	t.Run("tls automatic issues a client certificate", func(t *testing.T) {
 		pm := newTestPM("pm", "dynatrace")
 		c := newClientWithCA(t)
-		r := &Reconciler{Client: c, OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
 		s := newTestScope(pm)
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
@@ -451,7 +451,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
-		r := &Reconciler{Client: fake.NewClient(), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
 		assert.True(t, operatortls.IsCAUnavailable(err))
@@ -464,9 +464,12 @@ func TestReconcileTLSSecret(t *testing.T) {
 		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}), "kept until the Deployment no longer mounts it")
+
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s))
 		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
 
-		require.NoError(t, r.reconcileTLSSecret(t.Context(), s), "an absent secret is not an error")
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
 	})
 }
 

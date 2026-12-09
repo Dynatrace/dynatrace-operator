@@ -336,9 +336,9 @@ func testMultiplePrometheusMonitorings(t *testing.T, clt client.Client) {
 	createOperatorCA(t, clt, metav1.NamespaceDefault)
 
 	for _, pm := range pms {
-		require.NoError(t, (&gateway.Reconciler{Client: clt, OperatorNamespace: metav1.NamespaceDefault}).Reconcile(t.Context(), pm, dk, nil))
-		require.NoError(t, (&targetallocator.Reconciler{Client: clt, OperatorNamespace: metav1.NamespaceDefault}).Reconcile(t.Context(), pm, dk, nil))
-		require.NoError(t, (&scraper.Reconciler{Client: clt, OperatorNamespace: metav1.NamespaceDefault}).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, gateway.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, targetallocator.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, scraper.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
 	}
 
 	assertDistinctResourceNames(t, pms)

@@ -63,7 +63,11 @@ const (
 
 type Reconciler struct {
 	client.Client
-	OperatorNamespace string
+	operatorNamespace string
+}
+
+func NewReconciler(clt client.Client, operatorNamespace string) *Reconciler {
+	return &Reconciler{Client: clt, operatorNamespace: operatorNamespace}
 }
 
 type reconcileScope struct {
@@ -95,6 +99,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 		r.reconcileConfigMap,
 		r.reconcileStatefulset,
 		r.reconcileService,
+		r.cleanupTLSSecret,
 	} {
 		if err = f(ctx, scope); err != nil {
 			break
@@ -117,10 +122,10 @@ func (r imageResolver) PublicRegistryOverride() string { return r.Spec.PublicReg
 
 func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
 	if !s.DynaKube.IsTLSAutomatic() {
-		return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
+		return nil
 	}
 
-	issuer := operatortls.NewIssuer(r, r.OperatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
+	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
 
 	// The hash is not needed: the gateway reloads a re-issued certificate without a restart.
 	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
@@ -128,6 +133,15 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 	}
 
 	return nil
+}
+
+// cleanupTLSSecret runs after reconcileStatefulset, so the Secret is only deleted once the pod template no longer mounts it.
+func (r *Reconciler) cleanupTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
 }
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {

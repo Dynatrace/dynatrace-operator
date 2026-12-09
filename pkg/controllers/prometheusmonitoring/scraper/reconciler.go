@@ -56,7 +56,11 @@ const (
 
 type Reconciler struct {
 	client.Client
-	OperatorNamespace string
+	operatorNamespace string
+}
+
+func NewReconciler(clt client.Client, operatorNamespace string) *Reconciler {
+	return &Reconciler{Client: clt, operatorNamespace: operatorNamespace}
 }
 
 type reconcileScope struct {
@@ -94,6 +98,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 		r.reconcileTLSSecret,
 		r.reconcileConfigMap,
 		r.reconcileDeployment,
+		r.cleanupTLSSecret,
 	} {
 		if err = f(ctx, scope); err != nil {
 			break
@@ -118,10 +123,10 @@ func (r imageResolver) PublicRegistryOverride() string { return r.Spec.PublicReg
 // Both servers only check that it is signed by the operator root CA, so one certificate covers both connections.
 func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
 	if !s.DynaKube.IsTLSAutomatic() {
-		return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
+		return nil
 	}
 
-	issuer := operatortls.NewIssuer(r, r.OperatorNamespace, k8slabel.OTelScraperAppName, s.Spec.GetDeploymentName())
+	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelScraperAppName, s.Spec.GetDeploymentName())
 
 	hash, err := issuer.EnsureClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
 	if err != nil {
@@ -131,6 +136,15 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 	s.TLSCertHash = hash
 
 	return nil
+}
+
+// cleanupTLSSecret runs after reconcileDeployment, so the Secret is only deleted once the pod template no longer mounts it.
+func (r *Reconciler) cleanupTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
 }
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {

@@ -63,7 +63,7 @@ func TestReconcileLifecycle(t *testing.T) {
 
 	deps := &lifecycleDeps{
 		clt:        clt,
-		reconciler: &scraper.Reconciler{Client: clt, OperatorNamespace: integrationNamespace},
+		reconciler: scraper.NewReconciler(clt, integrationNamespace),
 		pm:         pm,
 		// A custom pull secret is set so imagePullSecrets is a non-empty value, letting the
 		// stabilize phase prove it reconciles without spurious Update calls.
@@ -132,7 +132,7 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 	deployRV := getDeployment(t, deps).ResourceVersion
 
 	counting := &updateCallCounter{Client: deps.clt}
-	reconciler := &scraper.Reconciler{Client: counting, OperatorNamespace: integrationNamespace}
+	reconciler := scraper.NewReconciler(counting, integrationNamespace)
 
 	imgClient := imagemock.NewClient(t)
 	imgClient.EXPECT().GetComponentLatestInfo(mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("no scraper image available")).Maybe()
