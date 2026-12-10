@@ -31,8 +31,19 @@ func (s *SelfMonitoringSpec) SanitizedArgs() []string {
 	return sanitize.CommandLineArgs(s.Args)
 }
 
+// SelfMonitoringTLSSecretName is the name of the Secret holding the server certificate of the self-monitoring collector.
+func (dk *DynaKube) SelfMonitoringTLSSecretName() string {
+	return dk.SelfMonitoringName() + "-tls"
+}
+
 // SelfMonitoringOTLPEndpoint is the base URL of the self-monitoring collector's OTLP/HTTP receiver,
 // to be used by other components to export their own telemetry.
+// It is HTTPS (mTLS) if the TLS mode is automatic.
 func (dk *DynaKube) SelfMonitoringOTLPEndpoint() string {
-	return "http://" + net.JoinHostPort(dk.SelfMonitoringName(), strconv.Itoa(SelfMonitoringOTLPHTTPPort))
+	scheme := "http://"
+	if dk.IsTLSAutomatic() {
+		scheme = "https://"
+	}
+
+	return scheme + net.JoinHostPort(dk.SelfMonitoringName(), strconv.Itoa(SelfMonitoringOTLPHTTPPort))
 }

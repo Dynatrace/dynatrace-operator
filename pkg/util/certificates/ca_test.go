@@ -38,7 +38,7 @@ func TestParseCAInvalid(t *testing.T) {
 	other, err := NewCA(testNow)
 	require.NoError(t, err)
 
-	leafCert, leafKey, err := ca.IssueCert([]string{"a.example.com"}, x509.ExtKeyUsageServerAuth, testNow, time.Hour)
+	leafCert, leafKey, err := ca.IssueCert([]string{"a.example.com"}, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, testNow, time.Hour)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -91,7 +91,7 @@ func TestIssueCert(t *testing.T) {
 
 	names := []string{"svc", "svc.ns", "svc.ns.svc", "svc.ns.svc.cluster.local"}
 
-	certPEM, keyPEM, err := ca.IssueCert(names, x509.ExtKeyUsageServerAuth, testNow, ServerCertDuration)
+	certPEM, keyPEM, err := ca.IssueCert(names, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, testNow, ServerCertDuration)
 	require.NoError(t, err)
 	assert.NotEmpty(t, keyPEM)
 
@@ -123,12 +123,12 @@ func TestIssueCert(t *testing.T) {
 	require.ErrorAs(t, err, &hostErr)
 
 	t.Run("no names", func(t *testing.T) {
-		_, _, err := ca.IssueCert(nil, x509.ExtKeyUsageServerAuth, testNow, ServerCertDuration)
+		_, _, err := ca.IssueCert(nil, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, testNow, ServerCertDuration)
 		require.Error(t, err)
 	})
 	t.Run("clamped to CA validity", func(t *testing.T) {
 		late := testNow.Add(CACertDuration - time.Hour)
-		certPEM, _, err := ca.IssueCert(names, x509.ExtKeyUsageServerAuth, late, ServerCertDuration)
+		certPEM, _, err := ca.IssueCert(names, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, late, ServerCertDuration)
 		require.NoError(t, err)
 
 		leaf, err := ParseCertificatePEM(certPEM)

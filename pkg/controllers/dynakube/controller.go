@@ -105,7 +105,7 @@ func NewDynaKubeController(kubeClient client.Client, apiReader client.Reader, ev
 		kubemonReconciler:            kubemon.NewReconciler(kubeClient),
 		k8sEntityReconciler:          k8sentity.NewReconciler(),
 		oTelColReconciler:            otelc.NewReconciler(kubeClient, apiReader),
-		selfMonitoringReconciler:     selfmonitoring.NewReconciler(kubeClient, apiReader),
+		selfMonitoringReconciler:     selfmonitoring.NewReconciler(kubeClient, apiReader, os.Getenv(k8senv.PodNamespace)),
 		proxyReconciler:              proxy.NewReconciler(kubeClient, apiReader),
 		deploymentMetadataReconciler: deploymentmetadata.NewReconciler(kubeClient, apiReader, clusterID),
 		istioReconciler:              istio.NewReconciler(kubeClient, apiReader),
