@@ -578,12 +578,14 @@ jobs:
 
   report:
     # to keep in sync with the run-in-* jobs : needs list, report_grid.py arguments
-    name: Write test report
+    name: Test Grid Report
     needs: [ "run-in-k8s", "run-in-k8s-platform-token", "run-in-k8s-phase3", "run-in-ocp", "run-in-ocp-platform-token", "run-in-ocp-fips", "run-in-ocp-olm", "run-in-ocp-olm-platform-token"]
     runs-on: ubuntu-26.04
     if: ${{ always() }}
     permissions:
       contents: read
+    outputs:
+      job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -617,7 +619,7 @@ jobs:
   notify-slack:
     name: Notify test results in Slack
     environment: E2E
-    needs: [ "run-in-k8s", "run-in-k8s-platform-token", "run-in-k8s-phase3", "run-in-ocp", "run-in-ocp-platform-token", "run-in-ocp-fips", "run-in-ocp-olm", "run-in-ocp-olm-platform-token"]
+    needs: [ "report", "run-in-k8s", "run-in-k8s-platform-token", "run-in-k8s-phase3", "run-in-ocp", "run-in-ocp-platform-token", "run-in-ocp-fips", "run-in-ocp-olm", "run-in-ocp-olm-platform-token"]
     runs-on: ubuntu-26.04
     if: ${{ always() }}
     steps:
@@ -654,6 +656,7 @@ jobs:
           OCP_OLM_PLATFORM_TOKEN_CLUSTER_STATUS: ${{ needs.run-in-ocp-olm-platform-token.outputs.cluster_status }}
           OCP_OLM_PLATFORM_TOKEN_JOB_ID: ${{ needs.run-in-ocp-olm-platform-token.outputs.job_id }}
           OCP_OLM_PLATFORM_TOKEN_RESULT: ${{ needs.run-in-ocp-olm-platform-token.result }}
+          REPORT_GRID_JOB_ID: ${{ needs.report.outputs.job_id }}
         run: |
           get_emoji() {
             if [ "$1" = "skipped" ] || [ "$2" = "skipped" ]; then
@@ -696,6 +699,13 @@ jobs:
 
           echo "OCP_OLM_PLATFORM_TOKEN_STATUS=$OCP_OLM_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
           echo "OCP_OLM_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_OLM_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
+
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -n "$REPORT_GRID_JOB_ID" ]; then
+            echo "TEST_REPORT_GRID_URL=${RUN_URL}#summary-${REPORT_GRID_JOB_ID}" >> $GITHUB_ENV
+          else
+            echo "TEST_REPORT_GRID_URL=${RUN_URL}" >> $GITHUB_ENV
+          fi
 
           echo "TARGET_BRANCH=$TARGET_BRANCH" >> $GITHUB_ENV
 

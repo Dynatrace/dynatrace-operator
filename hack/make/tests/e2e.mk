@@ -2,7 +2,7 @@ GOTESTFLAGS := -v -count 1 -tags e2e
 GOTESTCMD := go test $(GOTESTFLAGS)
 
 GOTESTSUMFLAGS = \
-	--format standard-verbose \
+	--format github-actions \
 	--junitfile results/$(notdir $(@D)).xml \
 	--jsonfile-timing-events results/$(notdir $(@D)).jsonfile-timing-events.log
 

@@ -108,25 +108,31 @@ def short_package(package):
     return package.rsplit("/", 1)[-1] or "unknown package"
 
 
+def _failed(environments: list[Environment]): 
+    failed_tests = sorted({key for env in environments for key, action in env.tests.items() if action == "fail"})
+    # include package level failures (eg TestMain failure)
+    return failed_tests + sorted({(package, None) for env in environments for package in env.failed_setup_packages()})
+
+
 def render(environments: list[Environment]):
     environments = sorted(environments, key= lambda j: j.name)
     lines = []
 
-    all_tests = set()
-    for env in environments:
-        all_tests.update(env.tests)
+    test_count = len({key for env in environments for key in env.tests})
 
-    failed_tests = sorted({key for env in environments for key, action in env.tests.items() if action == "fail"})
-    failed = failed_tests + sorted({(package, None) for env in environments for package in env.failed_setup_packages()})
+    failed = _failed(environments)
 
     passed_runs = sum(action == "pass" for env in environments for action in env.tests.values())
     failed_runs = sum(action == "fail" for env in environments for action in env.tests.values())
     skipped_runs = sum(action == "skip" for env in environments for action in env.tests.values())
+    # a package that failed outside of its tests (e.g. TestMain) counts as one failed run
+    failed_package_runs = sum(len(env.failed_setup_packages()) for env in environments)
+    failed_runs += failed_package_runs
 
     lines.append("## E2E test results")
     lines.append("")
     lines.append(
-        f"**{len(all_tests)} top-level tests on {len(environments)} environments**: "
+        f"**{test_count} top-level tests on {len(environments)} environments**. Total Runs : "
         f"{PASSED} {passed_runs} passed, {FAILED} {failed_runs} failed, {SKIPPED} {skipped_runs} skipped."
     )
 
@@ -147,16 +153,13 @@ def render(environments: list[Environment]):
 
     lines.append("### Tests that failed somewhere")
     lines.append("")
-    lines.append(
-        f"{len(failed_tests)} tests failed in at least one environment; "
-        f"the {len(all_tests) - len(failed_tests)} others are not listed."
-    )
+    lines.append(f"{len(failed)} tests failed in at least one environment.")
     lines.append("")
     lines.append("| Test | " + " | ".join(env.name for env in environments) + " |")
     lines.append("|---|" + ":---:|" * len(environments))
     for key in failed:
         package, test = key
-        label = f"`{test}`" if test is not None else f"`{short_package(package)}` (outside of tests, e.g. `TestMain`)"
+        label = f"`{test}`" if test is not None else f"`{short_package(package)}` (package level)"
         lines.append(f"| {label} | " + " | ".join(env.status(key) for env in environments) + " |")
 
     lines.append("")
