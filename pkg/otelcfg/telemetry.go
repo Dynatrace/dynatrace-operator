@@ -3,12 +3,39 @@
 
 package otelcfg
 
+import "path/filepath"
+
+// TelemetryTLS are the files used by the collector's own telemetry exporter for (m)TLS, all empty means plain.
+type TelemetryTLS struct {
+	CAFile   string
+	CertFile string
+	KeyFile  string
+}
+
 // SelfMonitoring sets the collector's own telemetry config (service::telemetry) exporting
 // metrics via OTLP/HTTP with delta temporality to the given base URL, e.g. "http://host:4318".
 // The OTLP metrics path is appended by the SDK.
-func (b *Builder) SelfMonitoring(endpoint string) *Builder {
+func (b *Builder) SelfMonitoring(endpoint string, tls TelemetryTLS) *Builder {
 	if endpoint == "" {
 		return b
+	}
+
+	exporter := map[string]any{
+		"endpoint":               endpoint,
+		"protocol":               "http/protobuf",
+		"temporality_preference": "delta",
+	}
+
+	if tls.CAFile != "" {
+		exporter["certificate"] = tls.CAFile
+	}
+
+	if tls.CertFile != "" {
+		exporter["client_certificate"] = tls.CertFile
+	}
+
+	if tls.KeyFile != "" {
+		exporter["client_key"] = tls.KeyFile
 	}
 
 	// https://github.com/open-telemetry/opentelemetry-collector/blob/v0.157.0/service/telemetry/otelconftelemetry/config.go#L14
@@ -19,11 +46,7 @@ func (b *Builder) SelfMonitoring(endpoint string) *Builder {
 				map[string]any{
 					"periodic": map[string]any{
 						"exporter": map[string]any{
-							"otlp": map[string]any{
-								"endpoint":               endpoint,
-								"protocol":               "http/protobuf",
-								"temporality_preference": "delta",
-							},
+							"otlp": exporter,
 						},
 					},
 				},
@@ -32,4 +55,14 @@ func (b *Builder) SelfMonitoring(endpoint string) *Builder {
 	}
 
 	return b
+}
+
+// TODO gakr => check if we should put it into consts
+// NewTelemetryTLS returns the telemetry TLS files of a mounted kubernetes.io/tls Secret that also has the ca.crt key.
+func NewTelemetryTLS(dir string) TelemetryTLS {
+	return TelemetryTLS{
+		CAFile:   filepath.Join(dir, "ca.crt"),
+		CertFile: filepath.Join(dir, "tls.crt"),
+		KeyFile:  filepath.Join(dir, "tls.key"),
+	}
 }

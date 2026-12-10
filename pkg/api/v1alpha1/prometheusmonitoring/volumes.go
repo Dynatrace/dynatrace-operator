@@ -25,8 +25,8 @@ var (
 	ScraperVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
 	ScraperVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}
 
-	SelfMonitoringVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName}
-	SelfMonitoringVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath}
+	SelfMonitoringVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName, TLSVolumeName}
+	SelfMonitoringVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath, TLSMountPath}
 
 	TargetAllocatorVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
 	TargetAllocatorVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}

@@ -135,7 +135,7 @@ func ParseCertificatePEM(data []byte) (*x509.Certificate, error) {
 // IssueCert issues a new leaf certificate (and key) for the given DNS names and extended key usage
 // (server or client auth for mTLS), signed by the CA. The first DNS name is used as common name.
 // The validity is clamped to the validity of the CA.
-func (ca *CA) IssueCert(dnsNames []string, usage x509.ExtKeyUsage, now time.Time, validity time.Duration) ([]byte, []byte, error) {
+func (ca *CA) IssueCert(dnsNames []string, usages []x509.ExtKeyUsage, now time.Time, validity time.Duration) ([]byte, []byte, error) {
 	if len(dnsNames) == 0 {
 		return nil, nil, errors.New("at least one DNS name is required")
 	}
@@ -167,7 +167,7 @@ func (ca *CA) IssueCert(dnsNames []string, usage x509.ExtKeyUsage, now time.Time
 		BasicConstraintsValid: true,
 		IsCA:                  false,
 		KeyUsage:              x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:           []x509.ExtKeyUsage{usage},
+		ExtKeyUsage:           usages,
 	}
 
 	der, err := x509.CreateCertificate(rand.Reader, template, ca.Cert, key.Public(), ca.Key)
