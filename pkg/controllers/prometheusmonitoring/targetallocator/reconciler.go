@@ -64,6 +64,7 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
+	TLSCertHash   string
 	Deployment    *appsv1.Deployment
 }
 
@@ -105,10 +106,13 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 
 	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelTargetAllocatorAppName, s.Spec.GetDeploymentName())
 
-	// The hash is not needed: the target allocator reloads a re-issued certificate and CA without a restart.
-	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+	// The certificate is also the client certificate for the self-monitoring collector.
+	hash, err := issuer.EnsureServerClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	if err != nil {
 		return fmt.Errorf("ensure tls secret: %w", err)
 	}
+
+	s.TLSCertHash = hash
 
 	return nil
 }
@@ -266,6 +270,13 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	// The listener reloads a re-issued certificate, but the telemetry exporter loads it only at startup.
+	if s.DynaKube.IsTLSAutomatic() && s.DynaKube.IsSelfMonitoringEnabled() {
+		deploy.Spec.Template.Annotations[operatortls.CertHashAnnotation] = s.TLSCertHash
+	} else {
+		delete(deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		deploy.Spec.Replicas = s.Spec.Replicas

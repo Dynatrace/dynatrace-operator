@@ -251,6 +251,8 @@ func TestReconcileDeployment(t *testing.T) {
 		}
 		s := newTestScope(pm)
 		s.ConfigMapHash = "deadbeef"
+		s.TLSCertHash = "cafe"
+		s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
 		c := fake.NewClient()
 		r := &Reconciler{Client: c}
 
@@ -403,7 +405,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.Contains(t, leaf.DNSNames, "pm-allocator.dynatrace", "the scraper connects to the Service")
-		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
+		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage, "also the client certificate for the self-monitoring collector")
 		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
 	})
 
@@ -568,4 +570,23 @@ func mountNames(mounts []corev1.VolumeMount) []string {
 	}
 
 	return names
+}
+
+func TestCertHashAnnotation(t *testing.T) {
+	s := newTestScope(newTestPM("pm", "dynatrace"))
+	s.TLSCertHash = "cert-hash"
+	deploy := &appsv1.Deployment{}
+
+	mutateDeployment(deploy, s)
+	assert.NotContains(t, deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation, "without self-monitoring a re-issued certificate is reloaded, no restart needed")
+
+	s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	mutateDeployment(deploy, s)
+	assert.Equal(t, "cert-hash", deploy.Spec.Template.Annotations[operatortls.CertHashAnnotation], "the telemetry exporter loads the client certificate only at startup")
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	mutateDeployment(deploy, s)
+	assert.NotContains(t, deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
 }

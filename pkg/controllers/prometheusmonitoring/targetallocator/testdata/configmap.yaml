@@ -67,5 +67,9 @@ data:
         - periodic:
             exporter:
               otlp_http:
-                endpoint: http://dk-self-monitoring:4318
+                endpoint: https://dk-self-monitoring:4318
                 temporality_preference: delta
+                tls:
+                  ca_file: /tls/auto/ca.crt
+                  cert_file: /tls/auto/tls.crt
+                  key_file: /tls/auto/tls.key

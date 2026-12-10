@@ -78,6 +78,7 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
+	TLSCertHash   string
 	StatefulSet   *appsv1.StatefulSet
 }
 
@@ -127,10 +128,13 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 
 	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
 
-	// The hash is not needed: the gateway reloads a re-issued certificate without a restart.
-	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+	// The certificate is also the client certificate for the self-monitoring collector.
+	hash, err := issuer.EnsureServerClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	if err != nil {
 		return fmt.Errorf("ensure tls secret: %w", err)
 	}
+
+	s.TLSCertHash = hash
 
 	return nil
 }
@@ -178,6 +182,7 @@ type gatewayConfigData struct {
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
+	SelfMonitoringTLS      otelcfg.TelemetryTLS
 }
 
 // buildGatewayConfigData resolves the DynaKube-derived inputs to the relay.yaml template.
@@ -189,6 +194,10 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 
 	if dk.IsSelfMonitoringEnabled() {
 		data.SelfMonitoringEndpoint = dk.SelfMonitoringOTLPEndpoint()
+
+		if dk.IsTLSAutomatic() {
+			data.SelfMonitoringTLS = otelcfg.NewTelemetryTLS(prometheusmonitoring.TLSMountPath)
+		}
 	}
 
 	if dk.Spec.TrustedCAs != "" {
@@ -257,6 +266,13 @@ func mutateStatefulSet(sts *appsv1.StatefulSet, s *reconcileScope) error {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(sts.Spec.Template.Annotations, s.Spec.Annotations)
 	sts.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	// The receiver reloads a re-issued certificate, but the collector's own telemetry exporter loads it only at startup.
+	if s.DynaKube.IsTLSAutomatic() && s.DynaKube.IsSelfMonitoringEnabled() {
+		sts.Spec.Template.Annotations[operatortls.CertHashAnnotation] = s.TLSCertHash
+	} else {
+		delete(sts.Spec.Template.Annotations, operatortls.CertHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		sts.Spec.Replicas = s.Spec.Replicas

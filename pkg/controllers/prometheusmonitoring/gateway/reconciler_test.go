@@ -264,7 +264,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{"pm-gateway", "pm-gateway.dynatrace", "pm-gateway.dynatrace.svc", "pm-gateway.dynatrace.svc.cluster.local"}, leaf.DNSNames)
-		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
+		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage, "also the client certificate for the self-monitoring collector")
 
 		caSecret := &corev1.Secret{}
 		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: operatortls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
@@ -537,4 +537,37 @@ func TestNoProxyEnvVar(t *testing.T) {
 		require.NotNil(t, noProxy)
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default,"+host1+","+host2, noProxy.Value)
 	})
+}
+
+func TestCertHashAnnotation(t *testing.T) {
+	s := newTestScope(newTestPM("pm", "dynatrace"))
+	s.TLSCertHash = "cert-hash"
+	sts := &appsv1.StatefulSet{}
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.NotContains(t, sts.Spec.Template.Annotations, operatortls.CertHashAnnotation, "without self-monitoring a re-issued certificate is reloaded, no restart needed")
+
+	s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.Equal(t, "cert-hash", sts.Spec.Template.Annotations[operatortls.CertHashAnnotation], "the telemetry exporter loads the client certificate only at startup")
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.NotContains(t, sts.Spec.Template.Annotations, operatortls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
+}
+
+func TestSelfMonitoringTLS(t *testing.T) {
+	dk := &dynakube.DynaKube{Name: "dk", Spec: dynakube.DynaKubeSpec{SelfMonitoring: &dynakube.SelfMonitoringSpec{}}}
+
+	data := buildGatewayConfigData(dk)
+	assert.Equal(t, "https://dk-self-monitoring:4318", data.SelfMonitoringEndpoint)
+	assert.Equal(t, "/tls/auto/tls.crt", data.SelfMonitoringTLS.CertFile)
+
+	dk.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	data = buildGatewayConfigData(dk)
+	assert.Equal(t, "http://dk-self-monitoring:4318", data.SelfMonitoringEndpoint)
+	assert.Empty(t, data.SelfMonitoringTLS)
 }

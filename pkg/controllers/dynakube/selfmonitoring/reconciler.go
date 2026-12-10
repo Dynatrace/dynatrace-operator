@@ -20,8 +20,10 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
+	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -52,6 +54,8 @@ const (
 
 	trustedCAFile = "rootca.pem"
 
+	tlsReloadInterval = "1m"
+
 	otlpHTTPPortName = "otlp-http"
 
 	healthCheckPortName = "health"
@@ -74,14 +78,16 @@ const (
 var errDataIngestTokenMissing = errors.New(dataIngestTokenMissingMessage)
 
 type Reconciler struct {
-	client    client.Client
-	apiReader client.Reader
+	client            client.Client
+	apiReader         client.Reader
+	operatorNamespace string
 }
 
-func NewReconciler(clt client.Client, apiReader client.Reader) *Reconciler {
+func NewReconciler(clt client.Client, apiReader client.Reader, operatorNamespace string) *Reconciler {
 	return &Reconciler{
-		client:    clt,
-		apiReader: apiReader,
+		client:            clt,
+		apiReader:         apiReader,
+		operatorNamespace: operatorNamespace,
 	}
 }
 
@@ -129,9 +135,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, imageClient image.Client, dk
 	}
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
+		r.reconcileTLSSecret,
 		r.reconcileConfigMap,
 		r.reconcileDeployment,
 		r.reconcileService,
+		r.cleanupTLSSecret,
 	} {
 		if err = f(ctx, scope); err != nil {
 			break
@@ -165,6 +173,31 @@ type imageResolver struct{ *dynakube.DynaKube }
 
 func (r imageResolver) GetImage() string         { return r.Spec.SelfMonitoring.Image }
 func (r imageResolver) SetImage(imageURI string) { r.Status.SelfMonitoring.Image = imageURI }
+
+// reconcileTLSSecret issues the server certificate of the collector. Clients are required to present a certificate
+// signed by the same operator root CA (mTLS), the receiver reloads a re-issued certificate and CA without a restart.
+func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if !s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	issuer := operatortls.NewIssuer(r.client, r.operatorNamespace, s.DynaKube.SelfMonitoringName(), s.DynaKube.SelfMonitoringName())
+
+	if _, err := issuer.EnsureServerCertSecret(ctx, s.DynaKube, s.DynaKube.SelfMonitoringTLSSecretName()); err != nil {
+		return fmt.Errorf("ensure tls secret: %w", err)
+	}
+
+	return nil
+}
+
+// cleanupTLSSecret runs after reconcileDeployment, so the Secret is only deleted once the pod template no longer mounts it.
+func (r *Reconciler) cleanupTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	return client.IgnoreNotFound(r.client.Delete(ctx, &corev1.Secret{Name: s.DynaKube.SelfMonitoringTLSSecretName(), Namespace: s.DynaKube.Namespace}))
+}
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {
 	log := logd.FromContext(ctx)
@@ -204,6 +237,16 @@ func buildConfigData(dk *dynakube.DynaKube) selfMonitoringConfigData {
 
 	if dk.Spec.TrustedCAs != "" {
 		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+	}
+
+	if dk.IsTLSAutomatic() {
+		data.TLS = otelcfg.ReceiverOpts{
+			CertFile:       filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
+			KeyFile:        filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
+			ReloadInterval: tlsReloadInterval,
+			// Only operator-managed components, with a client certificate signed by the operator root CA, may send data.
+			ClientCAFile: filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey),
+		}
 	}
 
 	return data
@@ -464,6 +507,17 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 		})
 	}
 
+	if dk.IsTLSAutomatic() {
+		volumes = append(volumes, corev1.Volume{
+			Name: prometheusmonitoring.TLSVolumeName,
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: dk.SelfMonitoringTLSSecretName(),
+				// Group-readable (see FSGroup), the file holds the private key.
+				DefaultMode: new(int32(0o440)),
+			},
+		})
+	}
+
 	return append(volumes, s.Spec.Volumes.AsCoreV1()...)
 }
 
@@ -475,6 +529,10 @@ func buildVolumeMounts(s *reconcileScope) []corev1.VolumeMount {
 
 	if s.DynaKube.Spec.TrustedCAs != "" {
 		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
+	}
+
+	if s.DynaKube.IsTLSAutomatic() {
+		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
 	}
 
 	return append(mounts, s.Spec.VolumeMounts...)
@@ -524,6 +582,7 @@ func (r *Reconciler) cleanup(ctx context.Context, dk *dynakube.DynaKube) error {
 		&appsv1.Deployment{Name: name, Namespace: dk.Namespace},
 		&corev1.Service{Name: name, Namespace: dk.Namespace},
 		&corev1.ConfigMap{Name: name, Namespace: dk.Namespace},
+		&corev1.Secret{Name: dk.SelfMonitoringTLSSecretName(), Namespace: dk.Namespace},
 	}
 
 	var errs []error

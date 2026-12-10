@@ -5,6 +5,7 @@ package selfmonitoring
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"testing"
 
@@ -15,6 +16,8 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
@@ -30,13 +33,15 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 const (
-	testName      = "dk"
-	testNamespace = "dynatrace"
-	testImage     = "registry.example.com/otel-collector:1.2.3"
-	testObjName   = testName + "-self-monitoring"
+	testName          = "dk"
+	testNamespace     = "dynatrace"
+	testImage         = "registry.example.com/otel-collector:1.2.3"
+	testObjName       = testName + "-self-monitoring"
+	testTLSSecretName = testObjName + "-tls"
 )
 
 func newTestDynaKube() *dynakube.DynaKube {
@@ -44,6 +49,7 @@ func newTestDynaKube() *dynakube.DynaKube {
 		Name: testName, Namespace: testNamespace, UID: "dk-uid",
 		Spec: dynakube.DynaKubeSpec{
 			APIURL: "https://tenant.live.dynatrace.com/api",
+			TLS:    dynakube.TLSSpec{Mode: dynakube.TLSModeOff},
 			SelfMonitoring: &dynakube.SelfMonitoringSpec{
 				Image: testImage,
 				Resources: corev1.ResourceRequirements{
@@ -67,10 +73,23 @@ func newTokenSecret(withDataIngest bool) *corev1.Secret {
 	return secret
 }
 
+func newTestTLSDynaKube() *dynakube.DynaKube {
+	dk := newTestDynaKube()
+	dk.Spec.TLS.Mode = dynakube.TLSModeAutomatic
+
+	return dk
+}
+
+// newTestReconciler returns a Reconciler with a fake client that holds the operator root CA,
+// created the way the Operator does at startup.
 func newTestReconciler(objs ...client.Object) (*Reconciler, client.Client) {
 	c := fake.NewClient(objs...)
+	_, err := operatortls.NewController(c, testNamespace).Reconcile(context.Background(), reconcile.Request{})
+	if err != nil {
+		panic(err)
+	}
 
-	return NewReconciler(c, c), c
+	return NewReconciler(c, c, testNamespace), c
 }
 
 func newTestScope(dk *dynakube.DynaKube) *reconcileScope {
@@ -184,7 +203,7 @@ func TestReconcile(t *testing.T) {
 			Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error { return boom },
 		}, newTokenSecret(true))
 
-		require.ErrorIs(t, NewReconciler(c, c).Reconcile(t.Context(), nil, dk), boom)
+		require.ErrorIs(t, NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk), boom)
 
 		condition := meta.FindStatusCondition(dk.Status.Conditions, dynakube.SelfMonitoringAvailable)
 		require.NotNil(t, condition)
@@ -214,7 +233,7 @@ func TestCleanup(t *testing.T) {
 			},
 		})
 
-		require.NoError(t, NewReconciler(c, c).Reconcile(t.Context(), nil, dk))
+		require.NoError(t, NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk))
 		assertOff(t, dk)
 	})
 
@@ -230,7 +249,7 @@ func TestCleanup(t *testing.T) {
 			},
 		})
 
-		require.NoError(t, NewReconciler(c, c).Reconcile(t.Context(), nil, dk))
+		require.NoError(t, NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk))
 		assertOff(t, dk)
 	})
 
@@ -260,7 +279,7 @@ func TestCleanup(t *testing.T) {
 			Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error { return boom },
 		})
 
-		require.ErrorIs(t, NewReconciler(c, c).Reconcile(t.Context(), nil, dk), boom)
+		require.ErrorIs(t, NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk), boom)
 		assert.True(t, meta.IsStatusConditionTrue(dk.Status.Conditions, dynakube.SelfMonitoringAvailable))
 	})
 }
@@ -484,5 +503,110 @@ func TestBuildVolumes(t *testing.T) {
 		assert.Equal(t, prometheusmonitoring.CACertsVolumeName, volumes[2].Name)
 		assert.Equal(t, userVolume, volumes[3])
 		assert.Contains(t, mounts, userMount)
+	})
+}
+
+func TestTLS(t *testing.T) {
+	secretKey := client.ObjectKey{Name: testTLSSecretName, Namespace: testNamespace}
+
+	t.Run("automatic issues a server certificate owned by the DynaKube", func(t *testing.T) {
+		dk := newTestTLSDynaKube()
+		r, c := newTestReconciler(newTokenSecret(true))
+
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		secret := &corev1.Secret{}
+		require.NoError(t, c.Get(t.Context(), secretKey, secret))
+		assert.Equal(t, corev1.SecretTypeTLS, secret.Type)
+		require.Len(t, secret.OwnerReferences, 1)
+		assert.Equal(t, dk.UID, secret.OwnerReferences[0].UID)
+
+		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
+		require.NoError(t, err)
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
+		assert.Contains(t, leaf.DNSNames, testObjName+"."+testNamespace+".svc")
+		assert.Contains(t, secret.Data, operatortls.CACertKey)
+	})
+
+	t.Run("config requires client certificates and the pod mounts the certificate", func(t *testing.T) {
+		dk := newTestTLSDynaKube()
+		r, c := newTestReconciler(newTokenSecret(true))
+
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		helpers.AssertGolden(t, "testdata/configmap_tls.yaml", getObject(t, c, &corev1.ConfigMap{}))
+
+		podSpec := getObject(t, c, &appsv1.Deployment{}).Spec.Template.Spec
+		require.Len(t, podSpec.Volumes, 3)
+		assert.Equal(t, prometheusmonitoring.TLSVolumeName, podSpec.Volumes[2].Name)
+		assert.Equal(t, testTLSSecretName, podSpec.Volumes[2].Secret.SecretName)
+		assert.Contains(t, podSpec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+	})
+
+	t.Run("trusted CAs keep the exporter CA next to TLS", func(t *testing.T) {
+		dk := newTestTLSDynaKube()
+		dk.Spec.TrustedCAs = "my-cas"
+		r, c := newTestReconciler(newTokenSecret(true))
+
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		cfg := getObject(t, c, &corev1.ConfigMap{}).Data[configKey]
+		assert.Contains(t, cfg, "ca_file: /tls/custom/cacerts/rootca.pem")
+		assert.Contains(t, cfg, "client_ca_file: /tls/auto/ca.crt")
+
+		podSpec := getObject(t, c, &appsv1.Deployment{}).Spec.Template.Spec
+		names := make([]string, 0, len(podSpec.Volumes))
+		for _, v := range podSpec.Volumes {
+			names = append(names, v.Name)
+		}
+
+		assert.Contains(t, names, prometheusmonitoring.CACertsVolumeName)
+		assert.Contains(t, names, prometheusmonitoring.TLSVolumeName)
+	})
+
+	t.Run("switching to off removes the certificate and the TLS config, switching back restores them", func(t *testing.T) {
+		dk := newTestTLSDynaKube()
+		r, c := newTestReconciler(newTokenSecret(true))
+
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}))
+
+		dk.Spec.TLS.Mode = dynakube.TLSModeOff
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
+		assert.NotContains(t, getObject(t, c, &corev1.ConfigMap{}).Data[configKey], "client_ca_file")
+
+		podSpec := getObject(t, c, &appsv1.Deployment{}).Spec.Template.Spec
+		assert.Len(t, podSpec.Volumes, 2)
+		assert.Len(t, podSpec.Containers[0].VolumeMounts, 2)
+
+		dk.Spec.TLS.Mode = dynakube.TLSModeAutomatic
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}))
+		assert.Contains(t, getObject(t, c, &corev1.ConfigMap{}).Data[configKey], "client_ca_file")
+		assert.Len(t, getObject(t, c, &appsv1.Deployment{}).Spec.Template.Spec.Volumes, 3)
+	})
+
+	t.Run("missing operator root CA", func(t *testing.T) {
+		c := fake.NewClient(newTokenSecret(true))
+		dk := newTestTLSDynaKube()
+
+		err := NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk)
+
+		require.Error(t, err)
+		assert.True(t, operatortls.IsCAUnavailable(err))
+	})
+
+	t.Run("disabling self-monitoring removes the certificate", func(t *testing.T) {
+		dk := newTestTLSDynaKube()
+		r, c := newTestReconciler(newTokenSecret(true))
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		dk.Spec.SelfMonitoring = nil
+		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
+
+		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
 	})
 }

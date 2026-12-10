@@ -3,7 +3,11 @@
 
 package otelcfg
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	corev1 "k8s.io/api/core/v1"
+)
 
 // TelemetryTLS are the files used by the collector's own telemetry exporter for (m)TLS, all empty means plain.
 type TelemetryTLS struct {
@@ -57,12 +61,11 @@ func (b *Builder) SelfMonitoring(endpoint string, tls TelemetryTLS) *Builder {
 	return b
 }
 
-// TODO gakr => check if we should put it into consts
 // NewTelemetryTLS returns the telemetry TLS files of a mounted kubernetes.io/tls Secret that also has the ca.crt key.
 func NewTelemetryTLS(dir string) TelemetryTLS {
 	return TelemetryTLS{
 		CAFile:   filepath.Join(dir, "ca.crt"),
-		CertFile: filepath.Join(dir, "tls.crt"),
-		KeyFile:  filepath.Join(dir, "tls.key"),
+		CertFile: filepath.Join(dir, corev1.TLSCertKey),
+		KeyFile:  filepath.Join(dir, corev1.TLSPrivateKeyKey),
 	}
 }
