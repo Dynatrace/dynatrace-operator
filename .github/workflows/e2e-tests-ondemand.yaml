@@ -151,7 +151,7 @@ jobs:
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1
           fi
-      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         if: always()
         with:
           value: ${{ steps.prepare_outputs.outputs.matrix }}
@@ -199,7 +199,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         id: get-matrix-outputs
         with:
           artifact-name: run-matrix-artifact
