@@ -334,7 +334,6 @@ func newDynaKubeChangedPredicate() predicate.Funcs {
 				oldDK.Status.KubernetesClusterName != newDK.Status.KubernetesClusterName ||
 				oldDK.Tokens() != newDK.Tokens() ||
 				oldDK.Status.CA.PublicHash != newDK.Status.CA.PublicHash ||
-				oldDK.TLSMode() != newDK.TLSMode() ||
 				oldDK.Spec.TrustedCAs != newDK.Spec.TrustedCAs ||
 				oldDK.Spec.CustomPullSecret != newDK.Spec.CustomPullSecret ||
 				oldDK.IsSelfMonitoringEnabled() != newDK.IsSelfMonitoringEnabled() ||

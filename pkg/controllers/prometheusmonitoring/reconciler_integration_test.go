@@ -88,7 +88,6 @@ var dynaKubeSpecChanges = []dynaKubeSpecChange{
 	{name: "trusted CAs", change: func(spec *dynakube.DynaKubeSpec) { spec.TrustedCAs = "test" }},
 	{name: "proxy", change: func(spec *dynakube.DynaKubeSpec) { spec.Proxy = &types.ValueSource{Value: "test"} }},
 	{name: "API request threshold", change: func(spec *dynakube.DynaKubeSpec) { spec.DynatraceAPIRequestThreshold = new(uint16(14)) }},
-	{name: "tls mode", change: func(spec *dynakube.DynaKubeSpec) { spec.TLS.Mode = dynakube.TLSModeOff }},
 }
 
 func TestSetupWithManager(t *testing.T) {

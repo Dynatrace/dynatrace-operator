@@ -366,8 +366,7 @@ func Test_newDynaKubeChangedPredicate(t *testing.T) {
 			dk.Status.Conditions = []metav1.Condition{{Type: "Other", Status: metav1.ConditionTrue, Reason: "r", Message: "m"}}
 		}, false},
 		{"resource attributes", func(dk *dynakube.DynaKube) { dk.Spec.ResourceAttributes = map[string]string{"a": "b"} }, true},
-		{"tls mode", func(dk *dynakube.DynaKube) { dk.Spec.TLS.Mode = dynakube.TLSModeOff }, true},
-		{"tls mode unset to its default", func(dk *dynakube.DynaKube) { dk.Spec.TLS.Mode = dynakube.TLSModeAutomatic }, false},
+		{"operator root CA hash", func(dk *dynakube.DynaKube) { dk.Status.CA.PublicHash = "hash" }, true},
 	}
 
 	p := newDynaKubeChangedPredicate()
