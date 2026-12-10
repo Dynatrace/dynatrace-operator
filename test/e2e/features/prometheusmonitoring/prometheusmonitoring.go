@@ -87,6 +87,8 @@ func Feature(t *testing.T) features.Feature {
 
 	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
 
+	assessMTLS(builder, pm)
+
 	var previousTargetAllocatorImage, previousScraperImage, previousGatewayImage string
 
 	builder.Assess("updated PrometheusMonitoring", k8sobject.Update(pm.Name, pm.Namespace, func(t *testing.T, pm *pmapi.PrometheusMonitoring) {

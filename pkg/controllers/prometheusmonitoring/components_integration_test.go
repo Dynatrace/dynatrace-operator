@@ -96,6 +96,7 @@ func targetAllocatorObjects(pm *prometheusmonitoring.PrometheusMonitoring) []cli
 		&corev1.ConfigMap{Name: name, Namespace: pm.Namespace},
 		&appsv1.Deployment{Name: name, Namespace: pm.Namespace},
 		&corev1.Service{Name: name, Namespace: pm.Namespace},
+		&corev1.Secret{Name: pm.TargetAllocator().GetTLSSecretName(), Namespace: pm.Namespace},
 	}
 }
 
@@ -106,6 +107,15 @@ func scraperObjects(pm *prometheusmonitoring.PrometheusMonitoring) []client.Obje
 	return []client.Object{
 		&corev1.ConfigMap{Name: name, Namespace: pm.Namespace},
 		&appsv1.Deployment{Name: name, Namespace: pm.Namespace},
+		&corev1.Secret{Name: pm.Scraper().GetTLSSecretName(), Namespace: pm.Namespace},
+	}
+}
+
+func tlsSecrets(pm *prometheusmonitoring.PrometheusMonitoring) []client.Object {
+	return []client.Object{
+		&corev1.Secret{Name: pm.Gateway().GetTLSSecretName(), Namespace: pm.Namespace},
+		&corev1.Secret{Name: pm.TargetAllocator().GetTLSSecretName(), Namespace: pm.Namespace},
+		&corev1.Secret{Name: pm.Scraper().GetTLSSecretName(), Namespace: pm.Namespace},
 	}
 }
 
@@ -253,11 +263,10 @@ func testStopsAtFirstError(t *testing.T, clt client.Client) {
 	assert.Equal(t, status.Error, f.getStoredPrometheusMonitoring(t).Status.Phase)
 }
 
-// testTLSModeSwitch asserts that the gateway's server certificate follows spec.tls.mode of the DynaKube.
-// What the components render for each mode is covered by their own tests.
+// testTLSModeSwitch asserts that the certificates of the gateway, target allocator and scraper follow spec.tls.mode
+// of the DynaKube. What the components render for each mode is covered by their own tests.
 func testTLSModeSwitch(t *testing.T, clt client.Client) {
 	f := newFixture(t, clt, "tls-mode-switch")
-	secret := &corev1.Secret{Name: f.pm.Gateway().GetTLSSecretName(), Namespace: f.ns}
 
 	setTLSMode := func(mode dynakube.TLSMode) {
 		f.dk.Spec.TLS.Mode = mode
@@ -265,15 +274,21 @@ func testTLSModeSwitch(t *testing.T, clt client.Client) {
 	}
 
 	require.NoError(t, f.reconcile(t))
-	f.assertIsManaged(t, secret)
+
+	for _, secret := range tlsSecrets(f.pm) {
+		f.assertIsManaged(t, secret)
+	}
 
 	setTLSMode(dynakube.TLSModeOff)
 	require.NoError(t, f.reconcile(t))
-	f.assertObjectsAbsent(t, []client.Object{secret}, "tls mode off removes the server certificate")
+	f.assertObjectsAbsent(t, tlsSecrets(f.pm), "tls mode off removes the certificates")
 
 	setTLSMode(dynakube.TLSModeAutomatic)
 	require.NoError(t, f.reconcile(t))
-	f.assertIsManaged(t, secret)
+
+	for _, secret := range tlsSecrets(f.pm) {
+		f.assertIsManaged(t, secret)
+	}
 }
 
 // testCAUnavailable asserts that nothing is deployed while the operator root CA is missing: the gateway is
@@ -321,9 +336,9 @@ func testMultiplePrometheusMonitorings(t *testing.T, clt client.Client) {
 	createOperatorCA(t, clt, metav1.NamespaceDefault)
 
 	for _, pm := range pms {
-		require.NoError(t, (&gateway.Reconciler{Client: clt, OperatorNamespace: metav1.NamespaceDefault}).Reconcile(t.Context(), pm, dk, nil))
-		require.NoError(t, (&targetallocator.Reconciler{Client: clt}).Reconcile(t.Context(), pm, dk, nil))
-		require.NoError(t, (&scraper.Reconciler{Client: clt}).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, gateway.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, targetallocator.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
+		require.NoError(t, scraper.NewReconciler(clt, metav1.NamespaceDefault).Reconcile(t.Context(), pm, dk, nil))
 	}
 
 	assertDistinctResourceNames(t, pms)
@@ -338,10 +353,12 @@ func assertDistinctResourceNames(t *testing.T, pms []*prometheusmonitoring.Prome
 
 	for _, pm := range pms {
 		for kind, name := range map[string]string{
-			"gateway":         pm.Gateway().GetStatefulSetName(),
-			"gateway-tls":     pm.Gateway().GetTLSSecretName(),
-			"scraper":         pm.Scraper().GetDeploymentName(),
-			"targetallocator": pm.TargetAllocator().GetDeploymentName(),
+			"gateway":             pm.Gateway().GetStatefulSetName(),
+			"gateway-tls":         pm.Gateway().GetTLSSecretName(),
+			"scraper":             pm.Scraper().GetDeploymentName(),
+			"scraper-tls":         pm.Scraper().GetTLSSecretName(),
+			"targetallocator":     pm.TargetAllocator().GetDeploymentName(),
+			"targetallocator-tls": pm.TargetAllocator().GetTLSSecretName(),
 		} {
 			key := kind + "/" + name
 			assert.NotContains(t, seen, key)

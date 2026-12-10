@@ -81,3 +81,8 @@ func NewTargetAllocator(spec *TargetAllocatorSpec, name string) *TargetAllocator
 func (ta *TargetAllocator) GetDeploymentName() string {
 	return ta.namePrefix + TargetAllocatorNameSuffix
 }
+
+// GetTLSSecretName returns the name of the Secret holding the Target Allocator's server certificate.
+func (ta *TargetAllocator) GetTLSSecretName() string {
+	return ta.GetDeploymentName() + "-tls"
+}

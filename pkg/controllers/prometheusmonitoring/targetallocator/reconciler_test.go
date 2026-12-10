@@ -6,6 +6,7 @@ package targetallocator
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"testing"
@@ -17,6 +18,8 @@ import (
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
@@ -34,7 +37,23 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
+
+// testOperatorNamespace differs from the namespace of the PrometheusMonitoring, so the tests prove that the CA is
+// read from the operator namespace, while the server certificate is written next to the target allocator.
+const testOperatorNamespace = "operator"
+
+// newClientWithCA returns a fake client holding the operator root CA, created the way the Operator does at startup.
+func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
+	t.Helper()
+
+	clt := fake.NewClient(objs...)
+	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	require.NoError(t, err)
+
+	return clt
+}
 
 func newTestPM(name, namespace string) *prometheusmonitoring.PrometheusMonitoring {
 	return &prometheusmonitoring.PrometheusMonitoring{
@@ -72,7 +91,7 @@ func TestReconcileCondition(t *testing.T) {
 		pm.Spec.TargetAllocator.Image = "registry.example.com/target-allocator:1.2.3"
 		pm.Spec.TargetAllocator.Replicas = new(int32(2))
 
-		r := &Reconciler{Client: fake.NewClient()}
+		r := &Reconciler{Client: newClientWithCA(t), operatorNamespace: testOperatorNamespace}
 		require.NoError(t, r.Reconcile(t.Context(), pm, &dynakube.DynaKube{}, nil))
 
 		condition := meta.FindStatusCondition(pm.Status.Conditions, prometheusmonitoring.TargetAllocatorAvailable)
@@ -93,8 +112,11 @@ func TestReconcileCondition(t *testing.T) {
 			},
 		})
 
+		// Off, so the first Create is the ConfigMap's: the server certificate's error path is covered by TestReconcileTLSSecret.
+		dk := &dynakube.DynaKube{Spec: dynakube.DynaKubeSpec{TLS: dynakube.TLSSpec{Mode: dynakube.TLSModeOff}}}
+
 		r := &Reconciler{Client: clt}
-		require.Error(t, r.Reconcile(t.Context(), pm, &dynakube.DynaKube{}, nil))
+		require.Error(t, r.Reconcile(t.Context(), pm, dk, nil))
 
 		condition := meta.FindStatusCondition(pm.Status.Conditions, prometheusmonitoring.TargetAllocatorAvailable)
 		require.NotNil(t, condition)
@@ -124,6 +146,11 @@ func TestReconcileConfigMap(t *testing.T) {
 
 		sum := sha256.Sum256([]byte(cm.Data[configFile]))
 		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+	})
+
+	t.Run("tls off disables the mTLS listener", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Spec: dynakube.DynaKubeSpec{TLS: dynakube.TLSSpec{Mode: dynakube.TLSModeOff}}}
+		assert.Equal(t, &HTTPSConfig{ListenAddr: ":8443"}, buildHTTPSConfig(dk))
 	})
 
 	t.Run("merge labels", func(t *testing.T) {
@@ -318,6 +345,21 @@ func TestReconcileService(t *testing.T) {
 		helpers.AssertGolden(t, "testdata/service.yaml", svc)
 	})
 
+	t.Run("tls off exposes only the plain HTTP port", func(t *testing.T) {
+		s := newTestScope(newTestPM("pm", "dynatrace"))
+		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+		c := fake.NewClient()
+		r := &Reconciler{Client: c}
+
+		require.NoError(t, r.reconcileService(t.Context(), s))
+
+		svc := &corev1.Service{}
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: s.Spec.GetDeploymentName(), Namespace: s.Owner.Namespace}, svc))
+		require.Len(t, svc.Spec.Ports, 1)
+		assert.Equal(t, int32(80), svc.Spec.Ports[0].Port)
+		assert.Equal(t, intstr.FromString(insecurePortName), svc.Spec.Ports[0].TargetPort)
+	})
+
 	t.Run("merge labels", func(t *testing.T) {
 		pm := newTestPM("pm", "dynatrace")
 		s := newTestScope(pm)
@@ -340,6 +382,56 @@ func TestReconcileService(t *testing.T) {
 		expectErr := errors.New("boom")
 		err := (&Reconciler{Client: createErrorClient(expectErr)}).reconcileService(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
 		require.ErrorIs(t, err, expectErr)
+	})
+}
+
+func TestReconcileTLSSecret(t *testing.T) {
+	secretKey := client.ObjectKey{Name: "pm-allocator-tls", Namespace: "dynatrace"}
+
+	t.Run("tls automatic issues a server certificate for the target allocator Service", func(t *testing.T) {
+		pm := newTestPM("pm", "dynatrace")
+		c := newClientWithCA(t)
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), newTestScope(pm)))
+
+		secret := &corev1.Secret{}
+		require.NoError(t, c.Get(t.Context(), secretKey, secret))
+		assert.Equal(t, corev1.SecretTypeTLS, secret.Type)
+		assert.True(t, metav1.IsControlledBy(secret, pm), "owned by the PrometheusMonitoring, so it is deleted with it")
+
+		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
+		require.NoError(t, err)
+		assert.Contains(t, leaf.DNSNames, "pm-allocator.dynatrace", "the scraper connects to the Service")
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
+		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+	})
+
+	t.Run("missing operator root CA", func(t *testing.T) {
+		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
+
+		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
+		assert.True(t, operatortls.IsCAUnavailable(err))
+	})
+
+	t.Run("tls off removes the server certificate and its volume", func(t *testing.T) {
+		c := fake.NewClient(&corev1.Secret{Name: secretKey.Name, Namespace: secretKey.Namespace})
+		r := &Reconciler{Client: c}
+		s := newTestScope(newTestPM("pm", "dynatrace"))
+		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}), "kept until the Deployment no longer mounts it")
+
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s))
+		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
+
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
+
+		deploy := &appsv1.Deployment{}
+		require.NoError(t, mutateDeployment(deploy, s))
+		assert.NotContains(t, mountNames(deploy.Spec.Template.Spec.Containers[0].VolumeMounts), prometheusmonitoring.TLSVolumeName)
+		assert.Len(t, deploy.Spec.Template.Spec.Volumes, 1)
 	})
 }
 

@@ -42,9 +42,9 @@ func Add(mgr manager.Manager, namespace string) error {
 func NewReconciler(c client.Client, operatorNamespace string) *Reconciler {
 	return &Reconciler{
 		Client:             c,
-		targetAllocator:    &targetallocator.Reconciler{Client: c},
-		gateway:            &gateway.Reconciler{Client: c, OperatorNamespace: operatorNamespace},
-		scraper:            &scraper.Reconciler{Client: c},
+		targetAllocator:    targetallocator.NewReconciler(c, operatorNamespace),
+		gateway:            gateway.NewReconciler(c, operatorNamespace),
+		scraper:            scraper.NewReconciler(c, operatorNamespace),
 		newDynatraceClient: dynatrace.NewClientFromDynakube,
 	}
 }

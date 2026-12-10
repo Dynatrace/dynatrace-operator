@@ -23,6 +23,7 @@ const (
 
 type ReceiverOpts struct {
 	CertFile       string
+	ClientCAFile   string
 	KeyFile        string
 	ReloadInterval string
 }
@@ -105,6 +106,11 @@ func buildReceiverConfig(port int, opts ReceiverOpts) map[string]any {
 
 		if opts.ReloadInterval != "" {
 			tls["reload_interval"] = opts.ReloadInterval
+		}
+
+		if opts.ClientCAFile != "" {
+			tls["client_ca_file"] = opts.ClientCAFile
+			tls["client_ca_file_reload"] = true
 		}
 
 		cfg["tls"] = tls

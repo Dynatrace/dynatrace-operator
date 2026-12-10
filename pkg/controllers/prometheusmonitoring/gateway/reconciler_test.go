@@ -80,7 +80,7 @@ func TestReconcileCondition(t *testing.T) {
 		dk := &dynakube.DynaKube{}
 		dk.Spec.APIURL = "https://abc12345.live.dynatrace.com/api"
 
-		r := &Reconciler{Client: newClientWithCA(t), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: newClientWithCA(t), operatorNamespace: testOperatorNamespace}
 		require.NoError(t, r.Reconcile(t.Context(), pm, dk, nil))
 
 		condition := meta.FindStatusCondition(pm.Status.Conditions, prometheusmonitoring.GatewayAvailable)
@@ -252,7 +252,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 	t.Run("tls automatic issues a server certificate for the gateway Service", func(t *testing.T) {
 		pm := newTestPM("pm", "dynatrace")
 		c := newClientWithCA(t)
-		r := &Reconciler{Client: c, OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), newTestScope(pm)))
 
@@ -273,7 +273,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
-		r := &Reconciler{Client: fake.NewClient(), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
 		assert.True(t, operatortls.IsCAUnavailable(err))
@@ -287,9 +287,12 @@ func TestReconcileTLSSecret(t *testing.T) {
 		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}), "kept until the StatefulSet no longer mounts it")
+
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s))
 		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
 
-		require.NoError(t, r.reconcileTLSSecret(t.Context(), s), "an absent secret is not an error")
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
 
 		assert.NotContains(t, mountNames(buildVolumeMounts(s)), prometheusmonitoring.TLSVolumeName)
 	})

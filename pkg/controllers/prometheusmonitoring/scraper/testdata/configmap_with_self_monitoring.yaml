@@ -23,6 +23,8 @@ data:
                 otlp:
                     tls:
                         ca_file: /tls/auto/ca.crt
+                        cert_file: /tls/auto/tls.crt
+                        key_file: /tls/auto/tls.key
                         server_name_override: pm-gateway.dynatrace
             resolver:
                 k8s:
@@ -56,8 +58,12 @@ data:
         prometheus:
             target_allocator:
                 collector_id: ${env:MY_POD_NAME}
-                endpoint: http://pm-allocator.dynatrace:80
+                endpoint: https://pm-allocator.dynatrace:443
                 interval: 1m0s
+                tls:
+                    ca_file: /tls/auto/ca.crt
+                    cert_file: /tls/auto/tls.crt
+                    key_file: /tls/auto/tls.key
     service:
         extensions:
             - health_check

@@ -9,12 +9,14 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"path/filepath"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -41,10 +43,17 @@ const (
 	serviceAccount = "dynatrace-target-allocator"
 
 	configHashAnnotation = "internal.operator.dynatrace.com/allocator-config-hash"
+
+	nonRootID = 65532
 )
 
 type Reconciler struct {
 	client.Client
+	operatorNamespace string
+}
+
+func NewReconciler(clt client.Client, operatorNamespace string) *Reconciler {
+	return &Reconciler{Client: clt, operatorNamespace: operatorNamespace}
 }
 
 type reconcileScope struct {
@@ -72,9 +81,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 	var err error
 
 	for _, f := range []func(context.Context, *reconcileScope) error{
+		r.reconcileTLSSecret,
 		r.reconcileConfigMap,
 		r.reconcileDeployment,
 		r.reconcileService,
+		r.cleanupTLSSecret,
 	} {
 		if err = f(ctx, scope); err != nil {
 			break
@@ -85,6 +96,30 @@ func (r *Reconciler) Reconcile(ctx context.Context, pm *prometheusmonitoring.Pro
 		func() bool { return k8sdeployment.IsRolloutComplete(scope.Deployment) }, err)
 
 	return err
+}
+
+func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if !s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelTargetAllocatorAppName, s.Spec.GetDeploymentName())
+
+	// The hash is not needed: the target allocator reloads a re-issued certificate and CA without a restart.
+	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+		return fmt.Errorf("ensure tls secret: %w", err)
+	}
+
+	return nil
+}
+
+// cleanupTLSSecret runs after reconcileDeployment, so the Secret is only deleted once the pod template no longer mounts it.
+func (r *Reconciler) cleanupTLSSecret(ctx context.Context, s *reconcileScope) error {
+	if s.DynaKube.IsTLSAutomatic() {
+		return nil
+	}
+
+	return client.IgnoreNotFound(r.Delete(ctx, &corev1.Secret{Name: s.Spec.GetTLSSecretName(), Namespace: s.Owner.Namespace}))
 }
 
 func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) error {
@@ -99,11 +134,7 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 			MatchLabels: k8slabel.New(k8slabel.OTelScraperAppName, s.Owner.Name, "").AsSelector(),
 		},
 		FilterStrategy: "relabel-config",
-		HTTPS: &HTTPSConfig{
-			Enabled:    false,
-			ListenAddr: ":8443",
-			// TODO: add cert mounts
-		},
+		HTTPS:          buildHTTPSConfig(s.DynaKube),
 		PrometheusCR: ScrapeConfig{
 			Enabled:                         true,
 			ScrapeInterval:                  s.Spec.ScrapeInterval,
@@ -141,6 +172,22 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 	s.ConfigMapHash = hex.EncodeToString(checksum[:])
 
 	return nil
+}
+
+// buildHTTPSConfig enables the mTLS listener if TLS is automatic. Only a client with a certificate signed by the
+// operator root CA (the scraper) is accepted there, and only there the resolved secrets are served.
+func buildHTTPSConfig(dk *dynakube.DynaKube) *HTTPSConfig {
+	if !dk.IsTLSAutomatic() {
+		return &HTTPSConfig{ListenAddr: ":8443"}
+	}
+
+	return &HTTPSConfig{
+		Enabled:         true,
+		ListenAddr:      ":8443",
+		TLSCertFilePath: filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
+		TLSKeyFilePath:  filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
+		CAFilePath:      filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey),
+	}
 }
 
 type imageResolver struct {
@@ -187,20 +234,14 @@ func (r *Reconciler) reconcileService(ctx context.Context, s *reconcileScope) er
 		s.AppLabels.MergeInto(svc)
 
 		svc.Spec.Selector = s.AppLabels.AsSelector()
-		svc.Spec.Ports = []corev1.ServicePort{
-			{
-				Name:       securePortName,
-				Protocol:   corev1.ProtocolTCP,
-				Port:       443,
-				TargetPort: intstr.FromString(securePortName),
-			},
-			{
-				Name:       insecurePortName,
-				Protocol:   corev1.ProtocolTCP,
-				Port:       80,
-				TargetPort: intstr.FromString(insecurePortName),
-			},
+
+		// With TLS only the mTLS port is exposed, the plain HTTP port stays for the probes.
+		port := corev1.ServicePort{Name: securePortName, Protocol: corev1.ProtocolTCP, Port: 443, TargetPort: intstr.FromString(securePortName)}
+		if !s.DynaKube.IsTLSAutomatic() {
+			port = corev1.ServicePort{Name: insecurePortName, Protocol: corev1.ProtocolTCP, Port: 80, TargetPort: intstr.FromString(insecurePortName)}
 		}
+
+		svc.Spec.Ports = []corev1.ServicePort{port}
 
 		return controllerutil.SetControllerReference(s.Owner, svc, r.Scheme())
 	})
@@ -245,16 +286,18 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	deploy.Spec.Template.Spec.Tolerations = s.Spec.Tolerations
 	deploy.Spec.Template.Spec.TopologySpreadConstraints = s.Spec.TopologySpreadConstraints
 	deploy.Spec.Template.Spec.ImagePullSecrets = s.DynaKube.CustomPullSecretReferences()
-	deploy.Spec.Template.Spec.Volumes = append(buildVolumes(s.Spec), s.Spec.Volumes.AsCoreV1()...)
+	// fsGroup lets the container (RunAsGroup nonRootID) read the group-readable private key of the TLS volume.
+	deploy.Spec.Template.Spec.SecurityContext = &corev1.PodSecurityContext{FSGroup: new(int64(nonRootID))}
+	deploy.Spec.Template.Spec.Volumes = append(buildVolumes(s), s.Spec.Volumes.AsCoreV1()...)
 	deploy.Spec.Template.Spec.Containers = []corev1.Container{
-		buildContainer(s.Spec, s.Owner.Status.TargetAllocator.ResolvedImage, s.Owner.Namespace, k8scontainer.GetFirstInPodSpec(&deploy.Spec.Template.Spec)),
+		buildContainer(s.Spec, s.Owner.Status.TargetAllocator.ResolvedImage, s.Owner.Namespace, buildVolumeMounts(s.DynaKube), k8scontainer.GetFirstInPodSpec(&deploy.Spec.Template.Spec)),
 	}
 
 	return nil
 }
 
 // Build the container for the target allocator. The created container should only cause an update if a mandated value changed.
-func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string, namespace string, current corev1.Container) corev1.Container {
+func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string, namespace string, mounts []corev1.VolumeMount, current corev1.Container) corev1.Container {
 	currentLivenessProbe := ptr.Deref(current.LivenessProbe, corev1.Probe{})
 	currentReadinessProbe := ptr.Deref(current.ReadinessProbe, corev1.Probe{})
 
@@ -274,18 +317,15 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 			{Name: insecurePortName, ContainerPort: 8080, Protocol: corev1.ProtocolTCP},
 			{Name: securePortName, ContainerPort: 8443, Protocol: corev1.ProtocolTCP},
 		},
-		VolumeMounts: append([]corev1.VolumeMount{
-			{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
-			// TODO: TLS volume
-		}, spec.VolumeMounts...),
-		Env:       append(env, spec.Env...),
-		Resources: spec.Resources,
+		VolumeMounts: append(mounts, spec.VolumeMounts...),
+		Env:          append(env, spec.Env...),
+		Resources:    spec.Resources,
 		SecurityContext: &corev1.SecurityContext{
 			Privileged:               new(false),
 			AllowPrivilegeEscalation: new(false),
 			RunAsNonRoot:             new(true),
-			RunAsUser:                new(int64(65532)),
-			RunAsGroup:               new(int64(65532)),
+			RunAsUser:                new(int64(nonRootID)),
+			RunAsGroup:               new(int64(nonRootID)),
 			ReadOnlyRootFilesystem:   new(true),
 			SeccompProfile: &corev1.SeccompProfile{
 				Type: corev1.SeccompProfileTypeRuntimeDefault,
@@ -327,12 +367,12 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 	}
 }
 
-func buildVolumes(spec *prometheusmonitoring.TargetAllocator) []corev1.Volume {
+func buildVolumes(s *reconcileScope) []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
 			Name: prometheusmonitoring.ConfigVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Name: spec.GetDeploymentName(),
+				Name: s.Spec.GetDeploymentName(),
 				Items: []corev1.KeyToPath{
 					{Key: configFile, Path: configFile},
 				},
@@ -341,7 +381,28 @@ func buildVolumes(spec *prometheusmonitoring.TargetAllocator) []corev1.Volume {
 		},
 	}
 
-	// TODO: TLS volume
+	if s.DynaKube.IsTLSAutomatic() {
+		volumes = append(volumes, corev1.Volume{
+			Name: prometheusmonitoring.TLSVolumeName,
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: s.Spec.GetTLSSecretName(),
+				// Group-readable, the file holds the private key.
+				DefaultMode: new(int32(0o440)),
+			},
+		})
+	}
 
 	return volumes
+}
+
+func buildVolumeMounts(dk *dynakube.DynaKube) []corev1.VolumeMount {
+	mounts := []corev1.VolumeMount{
+		{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
+	}
+
+	if dk.IsTLSAutomatic() {
+		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+	}
+
+	return mounts
 }

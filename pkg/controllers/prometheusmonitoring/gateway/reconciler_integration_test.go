@@ -69,7 +69,7 @@ func TestReconcileLifecycle(t *testing.T) {
 
 	deps := &lifecycleDeps{
 		clt:        clt,
-		reconciler: &gateway.Reconciler{Client: clt, OperatorNamespace: integrationNamespace},
+		reconciler: gateway.NewReconciler(clt, integrationNamespace),
 		pm:         pm,
 		// A custom pull secret is set so imagePullSecrets is a non-empty value, letting the
 		// stabilize phase prove it reconciles without spurious Update calls.
@@ -144,7 +144,7 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 	secretRV := getTLSSecret(t, deps).ResourceVersion
 
 	counting := &updateCallCounter{Client: deps.clt}
-	reconciler := &gateway.Reconciler{Client: counting, OperatorNamespace: deps.reconciler.OperatorNamespace}
+	reconciler := gateway.NewReconciler(counting, integrationNamespace)
 
 	for range 3 {
 		require.NoError(t, reconciler.Reconcile(t.Context(), deps.pm, deps.dk, deps.imageClient))

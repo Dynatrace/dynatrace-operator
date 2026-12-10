@@ -90,9 +90,14 @@ spec:
         - mountPath: /conf
           name: dynatrace-otel-config
           readOnly: true
+        - mountPath: /tls/auto
+          name: dynatrace-tls
+          readOnly: true
       nodeSelector:
         disk: ssd
       priorityClassName: high-priority
+      securityContext:
+        fsGroup: 65532
       serviceAccountName: dynatrace-target-allocator
       tolerations:
       - key: k
@@ -105,4 +110,8 @@ spec:
             path: targetallocator.yaml
           name: pm-allocator
         name: dynatrace-otel-config
+      - name: dynatrace-tls
+        secret:
+          defaultMode: 288
+          secretName: pm-allocator-tls
 status: {}
