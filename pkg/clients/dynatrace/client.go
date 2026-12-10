@@ -211,7 +211,7 @@ func WithSkipCertificateValidation(skip bool) Option {
 				c.TLSConfig = &tls.Config{}
 			}
 
-			c.TLSConfig.InsecureSkipVerify = true //nolint:gosec // explicit opt-in via WithSkipCertificateValidation
+			c.TLSConfig.InsecureSkipVerify = true //nolint:gosec // explicit opt-in via spec.skipCertCheck
 		}
 
 		return nil
