@@ -226,7 +226,7 @@ func addSkipCertCheck(transport *http.Transport, skipCertCheck bool) *http.Trans
 		transport.TLSClientConfig = &tls.Config{} //nolint:gosec
 	}
 
-	transport.TLSClientConfig.InsecureSkipVerify = skipCertCheck
+	transport.TLSClientConfig.InsecureSkipVerify = skipCertCheck //nolint:gosec // explicit opt-in via skipCertCheck
 
 	return transport
 }

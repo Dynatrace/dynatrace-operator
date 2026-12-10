@@ -26,8 +26,8 @@ const (
 	certificateRenewalInterval = certificates.CertificateWatcherPollInterval
 	// The folders will be readable and executed by others, but writable by the user only.
 	permDirUser = 0775
-	// Grants read and write permission to everyone.
-	permAll     = 0666
+	// Grants read and write permission to the user only.
+	permUser    = 0600
 	fiveMinutes = 5 * time.Minute
 )
 
@@ -104,7 +104,7 @@ func (watcher *CertificateWatcher) ensureCertificateFile(secret *corev1.Secret, 
 
 	data, err := os.ReadFile(f)
 	if os.IsNotExist(err) || !bytes.Equal(data, secret.Data[filename]) {
-		if err := os.WriteFile(f, secret.Data[filename], permAll); err != nil {
+		if err := os.WriteFile(f, secret.Data[filename], permUser); err != nil {
 			return false, err
 		}
 	} else {
