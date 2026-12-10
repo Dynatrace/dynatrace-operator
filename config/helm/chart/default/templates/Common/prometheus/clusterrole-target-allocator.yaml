@@ -9,7 +9,7 @@ metadata:
     {{- include "dynatrace-operator.targetAllocatorLabels" . | nindent 4 }}
 rules:
   - apiGroups: [""]
-    resources: ["namespaces", "pods", "services", "endpoints", "nodes", "nodes/metrics", "secrets"]
+    resources: ["namespaces", "pods", "services", "endpoints", "nodes", "nodes/metrics", "secrets", "configmaps"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["monitoring.coreos.com"]
     resources: ["servicemonitors", "podmonitors", "scrapeconfigs", "probes"]

@@ -18,6 +18,9 @@ const (
 	// on Prometheus CRDs when no explicit customResourceSelector is configured.
 	DefaultCustomResourceSelectorLabel = "prometheus.dynatrace.com"
 
+	// TargetAllocatorContainerName is the name of the container running in the Target Allocator pod.
+	TargetAllocatorContainerName = "targetallocator"
+
 	// TargetAllocatorAvailable indicates whether the Target Allocator is available.
 	TargetAllocatorAvailable = "TargetAllocatorAvailable"
 )
@@ -64,6 +67,19 @@ type TargetAllocatorSpec struct {
 	// +kubebuilder:validation:Optional
 	CustomResourceNamespaceSelector *metav1.LabelSelector `json:"customResourceNamespaceSelector,omitempty"`
 
+	// DenyFSAccessThroughSMs causes the Target Allocator to drop ServiceMonitor and
+	// PodMonitor endpoints that reference arbitrary files on the file system. When
+	// enabled, endpoints with bearerTokenFile, tlsConfig.caFile, tlsConfig.certFile,
+	// or tlsConfig.keyFile are dropped from the produced scrape configuration while
+	// the remaining endpoints are kept. This prevents tenants from stealing the
+	// Collector's service account token via ServiceMonitor bearerTokenFile
+	// references. This is the equivalent of ArbitraryFSAccessThroughSMs.Deny from
+	// the Prometheus Operator.
+	// Defaults to true. Prefer Secret and ConfigMap references instead of files.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:default=true
+	DenyFSAccessThroughSMs *bool `json:"denyFSAccessThroughSMs,omitempty"`
+
 	// Deployment update strategy for the Target Allocator.
 	// +kubebuilder:validation:Optional
 	Strategy appsv1.DeploymentStrategy `json:"strategy,omitzero"`
@@ -85,4 +101,10 @@ func (ta *TargetAllocator) GetDeploymentName() string {
 // GetTLSSecretName returns the name of the Secret holding the Target Allocator's server certificate.
 func (ta *TargetAllocator) GetTLSSecretName() string {
 	return ta.GetDeploymentName() + "-tls"
+}
+
+// IsFSAccessDenied returns whether Prometheus monitors are denied access to the scraper's
+// file system. Defaults to true when unset.
+func (spec *TargetAllocatorSpec) IsFSAccessDenied() bool {
+	return spec.DenyFSAccessThroughSMs == nil || *spec.DenyFSAccessThroughSMs
 }

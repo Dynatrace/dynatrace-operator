@@ -146,6 +146,7 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 			ScrapeConfigNamespaceSelector:   s.Spec.CustomResourceNamespaceSelector,
 			ProbeSelector:                   s.Spec.CustomResourceSelector,
 			ProbeNamespaceSelector:          s.Spec.CustomResourceNamespaceSelector,
+			DenyFSAccessThroughSMs:          s.Spec.IsFSAccessDenied(),
 		},
 		Telemetry: buildTelemetry(s.DynaKube),
 	}
@@ -309,7 +310,7 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 	env := k8senv.AppendGoMemoryLimit([]corev1.EnvVar{{Name: "OTELCOL_NAMESPACE", Value: namespace}}, spec.Resources)
 
 	return corev1.Container{
-		Name:            "targetallocator",
+		Name:            prometheusmonitoring.TargetAllocatorContainerName,
 		Image:           imageURI,
 		ImagePullPolicy: imagePullPolicy,
 		Args:            spec.SanitizedArgs(),

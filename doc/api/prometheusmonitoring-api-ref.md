@@ -54,6 +54,7 @@
 |`args`||-|array|
 |`customResourceNamespaceSelector`||-|object|
 |`customResourceSelector`||{'matchLabels': {'prometheus.dynatrace.com': 'true'}}|object|
+|`denyFSAccessThroughSMs`||True|boolean|
 |`env`||-|array|
 |`image`||-|string|
 |`imagePullPolicy`||-|string|

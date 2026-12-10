@@ -293,6 +293,11 @@ func (in *TargetAllocatorSpec) DeepCopyInto(out *TargetAllocatorSpec) {
 		*out = new(metav1.LabelSelector)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.DenyFSAccessThroughSMs != nil {
+		in, out := &in.DenyFSAccessThroughSMs, &out.DenyFSAccessThroughSMs
+		*out = new(bool)
+		**out = **in
+	}
 	in.Strategy.DeepCopyInto(&out.Strategy)
 }
 

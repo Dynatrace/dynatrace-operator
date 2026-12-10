@@ -272,18 +272,23 @@ func InstallReleasedManifest(releaseTag string, withCSI bool) env.Func {
 	}
 }
 
-func getHelmOptions(releaseTag, platform string, withCSI bool) ([]helm.Option, error) {
+func getHelmOptions(releaseTag, _platform string, withCSI bool) ([]helm.Option, error) {
 	opts := []helm.Option{
 		helm.WithReleaseName("dynatrace-operator"),
 		helm.WithNamespace("dynatrace"),
 		helm.WithArgs("--create-namespace"),
 		helm.WithArgs("--install"),
 		helm.WithArgs("--rollback-on-failure"),
-		helm.WithArgs("--set", fmt.Sprintf("platform=%s", platform)),
+		helm.WithArgs("--set", fmt.Sprintf("platform=%s", _platform)),
 		helm.WithArgs("--set", "installCRD=true"),
 		helm.WithArgs("--set", fmt.Sprintf("csidriver.enabled=%t", withCSI)),
 		helm.WithArgs("--set", "manifests=true"),
 		helm.WithArgs("--set", "debugLogs=true"),
+	}
+
+	// Installs the monitoring.coreos.com CRDs, must not be used on OCP as it has them builtin.
+	if os.Getenv("PROMETHEUS_CRDS") == "true" && _platform != platform.OpenshiftPlatformEnvValue {
+		opts = append(opts, helm.WithArgs("--set", "prometheus.installCRDs=true"))
 	}
 
 	isFIPS := os.Getenv("FIPS") == "true"

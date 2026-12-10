@@ -1,0 +1,16 @@
+# ServiceMonitor picked up by the default customResourceSelector, referencing a file
+# (bearerTokenFile) of the scraper pod. The Target Allocator has to drop it by default.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: monitor-file-ref
+  namespace: dynatrace
+  labels:
+    prometheus.dynatrace.com: "true"
+spec:
+  selector:
+    matchLabels:
+      app: does-not-matter
+  endpoints:
+    - port: metrics
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token

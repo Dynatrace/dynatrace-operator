@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	openshiftPlatformEnvValue  = "openshift"
+	OpenshiftPlatformEnvValue  = "openshift"
 	kubernetesPlatformEnvValue = "kubernetes"
 )
 
@@ -57,7 +57,7 @@ func (p *Resolver) GetPlatform() (string, error) {
 		return "", err
 	}
 	if isOpenshift {
-		return openshiftPlatformEnvValue, nil
+		return OpenshiftPlatformEnvValue, nil
 	}
 
 	return kubernetesPlatformEnvValue, nil
