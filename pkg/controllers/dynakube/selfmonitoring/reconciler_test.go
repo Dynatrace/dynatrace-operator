@@ -5,8 +5,6 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"testing"
 
@@ -17,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
@@ -276,8 +275,9 @@ func TestReconcileConfigMap(t *testing.T) {
 		cm := getObject(t, c, &corev1.ConfigMap{})
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm)
 
-		sum := sha256.Sum256([]byte(cm.Data[configKey]))
-		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], []byte(nil)})
+		require.NoError(t, err)
+		assert.Equal(t, expected, s.ConfigMapHash)
 	})
 
 	t.Run("trusted CAs and resource attributes", func(t *testing.T) {
@@ -290,6 +290,24 @@ func TestReconcileConfigMap(t *testing.T) {
 		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
 
 		helpers.AssertGolden(t, "testdata/configmap_with_trusted_cas_and_resource_attributes.yaml", getObject(t, c, &corev1.ConfigMap{}))
+	})
+
+	t.Run("hash changes with trusted CA content", func(t *testing.T) {
+		hashFor := func(certs string) string {
+			dk := newTestDynaKube()
+			dk.Spec.TrustedCAs = "my-cas"
+			s := newTestScope(dk)
+			r, _ := newTestReconciler(&corev1.ConfigMap{
+				Name: "my-cas", Namespace: testNamespace,
+				Data: map[string]string{dynakube.TrustedCAKey: certs},
+			})
+
+			require.NoError(t, r.reconcileConfigMap(t.Context(), s))
+
+			return s.ConfigMapHash
+		}
+
+		assert.NotEqual(t, hashFor("a"), hashFor("b"))
 	})
 }
 
@@ -453,7 +471,23 @@ func TestBuildVolumes(t *testing.T) {
 
 		require.Len(t, volumes, 4)
 		assert.Equal(t, prometheusmonitoring.CACertsVolumeName, volumes[2].Name)
+		require.NotNil(t, volumes[2].ConfigMap)
+		assert.Equal(t, "my-cas", volumes[2].ConfigMap.Name)
+		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: trustedCAFile}}, volumes[2].ConfigMap.Items)
 		assert.Equal(t, userVolume, volumes[3])
+		assert.Contains(t, mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
 		assert.Contains(t, mounts, userMount)
+	})
+
+	t.Run("no CA volume or mount without trusted CAs", func(t *testing.T) {
+		s := newTestScope(newTestDynaKube())
+
+		for _, v := range buildVolumes(s) {
+			assert.NotEqual(t, prometheusmonitoring.CACertsVolumeName, v.Name)
+		}
+
+		for _, m := range buildVolumeMounts(s) {
+			assert.NotEqual(t, prometheusmonitoring.CACertsVolumeName, m.Name)
+		}
 	})
 }
