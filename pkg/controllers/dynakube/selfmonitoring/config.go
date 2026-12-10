@@ -48,6 +48,9 @@ type selfMonitoringConfigData struct {
 
 	// ResourceAttributes are the DynaKube's .spec.resourceAttributes, added to all self-monitoring data.
 	ResourceAttributes map[string]string
+
+	// TLS are the receiver's server certificate and the CA of the clients that are allowed to send, zero value disables TLS.
+	TLS otelcfg.ReceiverOpts
 }
 
 // buildSelfMonitoringOTelConfig assembles the collector config as an otelcfg.Config.
@@ -60,9 +63,7 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 		Receivers: map[component.ID]component.Config{
 			otlpID: map[string]any{
 				"protocols": map[string]any{
-					"http": map[string]any{
-						"endpoint": "${env:MY_POD_IP}:" + strconv.Itoa(dynakube.SelfMonitoringOTLPHTTPPort),
-					},
+					"http": buildReceiverHTTP(data.TLS),
 				},
 			},
 		},
@@ -114,6 +115,31 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 		metrics := cfg.Service.Pipelines[metricsSignalID]
 		metrics.Processors = append(metrics.Processors, resourceAttrsID)
 	}
+
+	return cfg
+}
+
+func buildReceiverHTTP(opts otelcfg.ReceiverOpts) map[string]any {
+	cfg := map[string]any{
+		"endpoint": "${env:MY_POD_IP}:" + strconv.Itoa(dynakube.SelfMonitoringOTLPHTTPPort),
+	}
+
+	if opts.CertFile == "" && opts.KeyFile == "" {
+		return cfg
+	}
+
+	tls := map[string]any{
+		"cert_file":       opts.CertFile,
+		"key_file":        opts.KeyFile,
+		"reload_interval": opts.ReloadInterval,
+	}
+
+	if opts.ClientCAFile != "" {
+		tls["client_ca_file"] = opts.ClientCAFile
+		tls["client_ca_file_reload"] = true
+	}
+
+	cfg["tls"] = tls
 
 	return cfg
 }

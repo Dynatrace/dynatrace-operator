@@ -61,6 +61,15 @@ func TestRenderConfig(t *testing.T) {
 		assert.YAMLEq(t, goldenConfig(t, "configmap.yaml"), rendered)
 	})
 
+	t.Run("TLS matches golden configmap", func(t *testing.T) {
+		data := buildConfigData(newTestTLSDynaKube())
+		data.Endpoint = testEndpoint
+		data.Namespace = testNamespace
+		rendered, err := renderConfig(data)
+		require.NoError(t, err)
+		assert.YAMLEq(t, goldenConfig(t, "configmap_tls.yaml"), rendered)
+	})
+
 	t.Run("custom CA and sorted resource attributes match golden configmap", func(t *testing.T) {
 		data := selfMonitoringConfigData{
 			Endpoint:           testEndpoint,

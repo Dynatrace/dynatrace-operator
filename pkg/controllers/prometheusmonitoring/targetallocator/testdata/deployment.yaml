@@ -29,6 +29,7 @@ spec:
     metadata:
       annotations:
         internal.operator.dynatrace.com/allocator-config-hash: deadbeef
+        internal.operator.dynatrace.com/tls-cert-hash: cafe
         custom: annotation
       labels:
         app.kubernetes.io/instance: pm

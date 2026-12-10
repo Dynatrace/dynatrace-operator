@@ -61,7 +61,7 @@ func buildConfig(data gatewayConfigData) *otelcfg.Config {
 		}).
 		HealthCheck().
 		BearerTokenAuth(filepath.Join(prometheusmonitoring.TokenMountPath, tokenFileName)).
-		SelfMonitoring(data.SelfMonitoringEndpoint).
+		SelfMonitoring(data.SelfMonitoringEndpoint, data.SelfMonitoringTLS).
 		Build(pipeline.SignalMetrics)
 }
 

@@ -105,6 +105,8 @@ func TestReconcileStatefulSet(t *testing.T) {
 		}
 		s := newTestScopeWithDynaKube(pm, newTestDynaKube())
 		s.ConfigMapHash = "deadbeef"
+		s.TLSCertHash = "cafe"
+		s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
 		s.DynaKube.Status.KubernetesClusterName = "prometheus"
 		c := fake.NewClient()
 		r := &Reconciler{Client: c}
