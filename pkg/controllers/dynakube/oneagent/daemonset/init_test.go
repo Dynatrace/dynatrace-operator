@@ -259,6 +259,52 @@ func TestInitContainerArguments(t *testing.T) {
 		assert.Contains(t, attributes, "env=production")
 	})
 
+	t.Run("escapes '$' in value for the kubelet", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Spec: dynakube.DynaKubeSpec{
+				ResourceAttributes: map[string]string{"env": "a$(FOO)b"},
+				OneAgent:           oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
+			},
+			Status: baseStatus,
+		}
+		dsBuilder := builder{dk: dk}
+		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
+		assert.Contains(t, attributes, "env=a$$(FOO)b")
+		assert.Contains(t, attributes, "k8s.node.name=$(DT_K8S_NODE_NAME)")
+	})
+
+	t.Run("lowercases keys", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Spec: dynakube.DynaKubeSpec{
+				ResourceAttributes: map[string]string{"My.Key": "Value"},
+				OneAgent:           oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
+			},
+			Status: baseStatus,
+		}
+		dsBuilder := builder{dk: dk}
+		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
+		assert.Contains(t, attributes, "my.key=Value")
+	})
+
+	t.Run("customer example values are passed on unchanged", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Spec: dynakube.DynaKubeSpec{
+				ResourceAttributes: map[string]string{
+					"dt.security_context": `v2\test\custom\resource`,
+					"foobar":              "v2/confidential/team/team-1/environment-6",
+					"quoted":              `Hello my "foobar" friend`,
+				},
+				OneAgent: oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
+			},
+			Status: baseStatus,
+		}
+		dsBuilder := builder{dk: dk}
+		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
+		assert.Contains(t, attributes, `dt.security_context=v2\test\custom\resource`)
+		assert.Contains(t, attributes, "foobar=v2/confidential/team/team-1/environment-6")
+		assert.Contains(t, attributes, `quoted=Hello my "foobar" friend`)
+	})
+
 	t.Run("sanitizes newline in key", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Spec: dynakube.DynaKubeSpec{
