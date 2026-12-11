@@ -590,3 +590,21 @@ func TestCertHashAnnotation(t *testing.T) {
 	mutateDeployment(deploy, s)
 	assert.NotContains(t, deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
 }
+
+func TestBuildTelemetryTLSEnv(t *testing.T) {
+	dk := &dynakube.DynaKube{Name: "dk", Namespace: "dynatrace"}
+
+	assert.Empty(t, buildTelemetryTLSEnv(dk), "without self-monitoring there is no exporter")
+
+	dk.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	assert.Equal(t, []corev1.EnvVar{
+		{Name: "OTEL_EXPORTER_OTLP_CERTIFICATE", Value: "/tls/auto/ca.crt"},
+		{Name: "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE", Value: "/tls/auto/tls.crt"},
+		{Name: "OTEL_EXPORTER_OTLP_CLIENT_KEY", Value: "/tls/auto/tls.key"},
+	}, buildTelemetryTLSEnv(dk))
+
+	dk.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	assert.Empty(t, buildTelemetryTLSEnv(dk), "without tls the endpoint is plain http")
+}

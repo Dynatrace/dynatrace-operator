@@ -49,6 +49,12 @@ spec:
           value: dynatrace
         - name: GOMEMLIMIT
           value: "235929600"
+        - name: OTEL_EXPORTER_OTLP_CERTIFICATE
+          value: /tls/auto/ca.crt
+        - name: OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE
+          value: /tls/auto/tls.crt
+        - name: OTEL_EXPORTER_OTLP_CLIENT_KEY
+          value: /tls/auto/tls.key
         livenessProbe:
           httpGet:
             path: /livez
