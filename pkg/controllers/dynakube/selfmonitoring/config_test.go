@@ -52,6 +52,18 @@ func TestBuildSelfMonitoringOTelConfig(t *testing.T) {
 			assert.Contains(t, cfg.Extensions, id)
 		}
 	})
+
+	t.Run("resource attribute keys are lowercased and '$' in values is escaped", func(t *testing.T) {
+		cfg := buildSelfMonitoringOTelConfig(selfMonitoringConfigData{ResourceAttributes: map[string]string{
+			"My.Key":              "${env:FOO}",
+			"dt.security_context": `v2\test "x"`,
+		}})
+
+		assert.Equal(t, map[string]any{"attributes": []map[string]any{
+			{"key": "my.key", "value": "$${env:FOO}", "action": "insert"},
+			{"key": "dt.security_context", "value": `v2\test "x"`, "action": "insert"},
+		}}, cfg.Processors[resourceAttrsID])
+	})
 }
 
 func TestRenderConfig(t *testing.T) {
