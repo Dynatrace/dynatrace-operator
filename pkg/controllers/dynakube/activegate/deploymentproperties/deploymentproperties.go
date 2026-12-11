@@ -11,6 +11,7 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/activegate/consts"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/sanitize"
 )
 
 func BuildContent(dk *dynakube.DynaKube) string {
@@ -24,7 +25,8 @@ func BuildContent(dk *dynakube.DynaKube) string {
 		sb.WriteString("[resource_attributes]\n")
 
 		for _, k := range keys {
-			fmt.Fprintf(&sb, "%s = %s\n", k, attrs[k])
+			// TODO(ICP-11991): escaping of '\' and '"' depends on how the ActiveGate parses this file (open question).
+			fmt.Fprintf(&sb, "%s = %s\n", sanitize.ResourceAttributeKeyCase(k), attrs[k])
 		}
 	}
 
