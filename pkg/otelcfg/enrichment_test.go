@@ -66,6 +66,23 @@ func TestK8sEnrichment(t *testing.T) {
 		}, staticAttrs["attributes"])
 	})
 
+	t.Run("static resource attribute keys are lowercased and '$' in values is escaped", func(t *testing.T) {
+		cfg := NewBuilder().K8sEnrichment(K8sEnrichmentOpts{
+			ResourceAttributes: map[string]string{
+				"My.Key":              "${env:FOO}",
+				"dt.security_context": `v2\test "x"`,
+			},
+		}).Build()
+
+		staticAttrs, ok := cfg.Processors[StaticResourceAttrsID].(map[string]any)
+		require.True(t, ok)
+
+		assert.Equal(t, []map[string]any{
+			{"key": "my.key", "value": "$${env:FOO}", "action": "insert"},
+			{"key": "dt.security_context", "value": `v2\test "x"`, "action": "insert"},
+		}, staticAttrs["attributes"])
+	})
+
 	t.Run("annotations instance extracts no metadata, facts instance no annotations", func(t *testing.T) {
 		cfg := NewBuilder().K8sEnrichment(K8sEnrichmentOpts{}).Build()
 
