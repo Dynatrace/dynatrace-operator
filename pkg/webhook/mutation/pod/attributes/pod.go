@@ -119,6 +119,19 @@ func (attrs *Pod) Convert(c convertFunc, containerAttrs ...Container) []string {
 	return convert(combined, c)
 }
 
+// ConvertWithEscapedDynakubeValues works like Convert, but passes the values that originate from the DynaKube
+// through escape first. Values from other sources (annotations, rules, env var references, ...) are not changed.
+func (attrs *Pod) ConvertWithEscapedDynakubeValues(escape func(string) string, c convertFunc, containerAttrs ...Container) []string {
+	escaped := *attrs
+	escaped.dynakube = make(map[string]string, len(attrs.dynakube))
+
+	for key, value := range attrs.dynakube {
+		escaped.dynakube[key] = escape(value)
+	}
+
+	return escaped.Convert(c, containerAttrs...)
+}
+
 func ToArg(key, value string) string {
 	return fmt.Sprintf("--%s=%s=%s", pod.Flag, key, value)
 }

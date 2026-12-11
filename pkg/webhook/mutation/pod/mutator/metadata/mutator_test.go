@@ -541,6 +541,40 @@ func TestMutate_ResourceAttributes(t *testing.T) {
 			wantArgs:    []string{attributes.ToArg(globalKey, globalValue)},
 			notWantArgs: []string{attributes.ToArg("empty-val", "")},
 		},
+		{
+			name: "'$' in values is escaped for the kubelet",
+			dkSpec: dynakube.DynaKubeSpec{
+				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},
+				ResourceAttributes: map[string]string{globalKey: "a$(FOO)b"},
+			},
+			wantArgs:    []string{attributes.ToArg(globalKey, "a$$(FOO)b")},
+			notWantArgs: []string{attributes.ToArg(globalKey, "a$(FOO)b")},
+		},
+		{
+			name: "uppercase keys are lowercased",
+			dkSpec: dynakube.DynaKubeSpec{
+				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},
+				ResourceAttributes: map[string]string{"My.Key": globalValue},
+			},
+			wantArgs:    []string{attributes.ToArg("my.key", globalValue)},
+			notWantArgs: []string{attributes.ToArg("My.Key", globalValue)},
+		},
+		{
+			name: "customer example values are passed on unchanged",
+			dkSpec: dynakube.DynaKubeSpec{
+				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},
+				ResourceAttributes: map[string]string{
+					"dt.security_context": `v2\test\custom\resource`,
+					"foobar":              "v2/confidential/team/team-1/environment-6",
+					"quoted":              `Hello my "foobar" friend`,
+				},
+			},
+			wantArgs: []string{
+				attributes.ToArg("dt.security_context", `v2\test\custom\resource`),
+				attributes.ToArg("foobar", "v2/confidential/team/team-1/environment-6"),
+				attributes.ToArg("quoted", `Hello my "foobar" friend`),
+			},
+		},
 	}
 
 	for _, tc := range cases {

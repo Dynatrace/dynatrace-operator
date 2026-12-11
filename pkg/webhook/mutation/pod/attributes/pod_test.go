@@ -75,6 +75,51 @@ func TestConvert_Method(t *testing.T) {
 	})
 }
 
+func TestConvertWithEscapedDynakubeValues(t *testing.T) {
+	escape := func(v string) string { return "<" + v + ">" }
+
+	t.Run("escapes only values from the DynaKube", func(t *testing.T) {
+		attrs := newPodAttrs()
+		attrs.SetDynakubeAttributes(t.Context(), map[string]string{"dk.attr": "dk-val"})
+		attrs.podAnnotations["pod.attr"] = "pod-val"
+		attrs.podInfo[K8sPodNameAttr] = "$(K8S_PODNAME)"
+
+		result := attrs.ConvertWithEscapedDynakubeValues(escape, simpleConvertFunc, Container{ContainerName: "my-container"})
+
+		m := toResultMap(result)
+		assert.Equal(t, "<dk-val>", m["dk.attr"])
+		assert.Equal(t, "pod-val", m["pod.attr"])
+		assert.Equal(t, "$(K8S_PODNAME)", m[K8sPodNameAttr])
+		assert.Equal(t, "my-container", m[K8sContainerNameAttr])
+	})
+
+	t.Run("higher precedence sources still win over escaped DynaKube values", func(t *testing.T) {
+		attrs := newPodAttrs()
+		attrs.SetDynakubeAttributes(t.Context(), map[string]string{"shared": "dk-val"})
+		attrs.podAnnotations["shared"] = "pod-val"
+
+		m := toResultMap(attrs.ConvertWithEscapedDynakubeValues(escape, simpleConvertFunc))
+		assert.Equal(t, "pod-val", m["shared"])
+	})
+
+	t.Run("does not modify the stored DynaKube values", func(t *testing.T) {
+		attrs := newPodAttrs()
+		attrs.SetDynakubeAttributes(t.Context(), map[string]string{"dk.attr": "dk-val"})
+
+		_ = attrs.ConvertWithEscapedDynakubeValues(escape, simpleConvertFunc)
+
+		assert.Equal(t, map[string]string{"dk.attr": "dk-val"}, attrs.dynakube)
+		assert.Equal(t, "dk-val", toResultMap(attrs.Convert(simpleConvertFunc))["dk.attr"])
+	})
+}
+
+func TestSetDynakubeAttributes(t *testing.T) {
+	attrs := newPodAttrs()
+	attrs.SetDynakubeAttributes(t.Context(), map[string]string{"My.Key": "Value", "foo/bar": "v", "///": "dropped"})
+
+	assert.Equal(t, map[string]string{"my.key": "Value", "foo_bar": "v"}, attrs.dynakube)
+}
+
 func TestConvert(t *testing.T) {
 	t.Run("applies convertFunc to each entry and returns all results", func(t *testing.T) {
 		attrs := map[string]string{
