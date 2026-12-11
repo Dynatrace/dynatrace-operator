@@ -129,6 +129,32 @@ func Test_getInitArgs(t *testing.T) {
 				"-p foo=atest",
 			},
 		},
+		{
+			name:        "escapes '$' in values and lowercases keys",
+			expectedLen: expectedBaseInitArgsLenWithoutMEID + 2,
+			resourceAttrs: map[string]string{
+				"My.Key": "Value",
+				"ref":    "a$(FOO)b",
+			},
+			expectedAttrArgs: []string{
+				"-p my.key=Value",
+				"-p ref=a$$(FOO)b",
+			},
+		},
+		{
+			name:        "customer example values are passed on unchanged",
+			expectedLen: expectedBaseInitArgsLenWithoutMEID + 3,
+			resourceAttrs: map[string]string{
+				"dt.security_context": `v2\test\custom\resource`,
+				"foobar":              "v2/confidential/team/team-1/environment-6",
+				"quoted":              `Hello my "foobar" friend`,
+			},
+			expectedAttrArgs: []string{
+				`-p dt.security_context=v2\test\custom\resource`,
+				"-p foobar=v2/confidential/team/team-1/environment-6",
+				`-p quoted=Hello my "foobar" friend`,
+			},
+		},
 	}
 
 	t.Run("platform token does not pass dt.entity.kubernetes_cluster", func(t *testing.T) {
