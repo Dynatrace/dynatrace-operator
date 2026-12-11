@@ -5,7 +5,6 @@ package oneagent
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"reflect"
 	"strconv"
@@ -47,7 +46,6 @@ import (
 const (
 	defaultUpdateInterval = 5 * time.Minute
 	updateEnvVar          = "ONEAGENT_OPERATOR_UPDATE_INTERVAL"
-	oldDsName             = "classic"
 )
 
 type connectionInfoReconciler interface {
@@ -277,24 +275,11 @@ func (r *Reconciler) reconcileRollout(ctx context.Context, dk *dynakube.DynaKube
 
 	if updated {
 		log.Info("rolled out new OneAgent DaemonSet")
-		setDaemonSetCreatedCondition(dk.Conditions())
-
-		// remove old daemonset with feature in name
-		oldClassicDaemonset := &appsv1.DaemonSet{
-			Name:      fmt.Sprintf("%s-%s", dk.Name, oldDsName),
-			Namespace: dk.Namespace,
-		}
-
-		err = r.client.Delete(ctx, oldClassicDaemonset)
-		if err == nil {
-			log.Info("removed oneagent daemonset with feature in name")
-		} else if !k8serrors.IsNotFound(err) {
-			log.Info("failed to remove oneagent daemonset with feature in name")
-			k8sconditions.SetKubeAPIError(dk.Conditions(), oaConditionType, err)
-
-			return err
-		}
 	}
+
+	// The condition is set regardless of `updated`, otherwise a previous error condition would never be cleared
+	// when the DaemonSet is already in its desired state.
+	setDaemonSetCreatedCondition(dk.Conditions())
 
 	return nil
 }
