@@ -31,7 +31,6 @@ func TestBuildTelemetry(t *testing.T) {
 		otlp := tel.Metrics.Readers[0].Periodic.Exporter.OTLPHTTP
 		assert.Equal(t, "https://dk-self-monitoring:4318", otlp.Endpoint)
 		assert.Equal(t, "delta", otlp.TemporalityPreference)
-		assert.Equal(t, &ExporterTLSConfig{CAFile: "/tls/auto/ca.crt", CertFile: "/tls/auto/tls.crt", KeyFile: "/tls/auto/tls.key"}, otlp.TLS)
 	})
 
 	t.Run("self-monitoring enabled, tls off", func(t *testing.T) {
@@ -43,6 +42,5 @@ func TestBuildTelemetry(t *testing.T) {
 		otlp := buildTelemetry(dk).Metrics.Readers[0].Periodic.Exporter.OTLPHTTP
 
 		assert.Equal(t, "http://dk-self-monitoring:4318", otlp.Endpoint)
-		assert.Nil(t, otlp.TLS)
 	})
 }

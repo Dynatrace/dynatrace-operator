@@ -5,8 +5,6 @@ package targetallocator
 
 import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -69,16 +67,8 @@ type MetricsExporterConfig struct {
 }
 
 type OTLPHTTPExporterConfig struct {
-	Endpoint              string             `json:"endpoint"`
-	TemporalityPreference string             `json:"temporality_preference"`
-	TLS                   *ExporterTLSConfig `json:"tls,omitempty"`
-}
-
-// ExporterTLSConfig are the files of the client certificate and the CA of the telemetry exporter.
-type ExporterTLSConfig struct {
-	CAFile   string `json:"ca_file"`
-	CertFile string `json:"cert_file"`
-	KeyFile  string `json:"key_file"`
+	Endpoint              string `json:"endpoint"`
+	TemporalityPreference string `json:"temporality_preference"`
 }
 
 // buildTelemetry exports the target allocator's metrics to the self-monitoring collector of the DynaKube.
@@ -86,13 +76,6 @@ type ExporterTLSConfig struct {
 func buildTelemetry(dk *dynakube.DynaKube) *TelemetryConfig {
 	if !dk.IsSelfMonitoringEnabled() {
 		return nil
-	}
-
-	var tls *ExporterTLSConfig
-
-	if dk.IsTLSAutomatic() {
-		files := otelcfg.NewTelemetryTLS(prometheusmonitoring.TLSMountPath)
-		tls = &ExporterTLSConfig{CAFile: files.CAFile, CertFile: files.CertFile, KeyFile: files.KeyFile}
 	}
 
 	return &TelemetryConfig{
@@ -104,7 +87,6 @@ func buildTelemetry(dk *dynakube.DynaKube) *TelemetryConfig {
 						OTLPHTTP: OTLPHTTPExporterConfig{
 							Endpoint:              dk.SelfMonitoringOTLPEndpoint(),
 							TemporalityPreference: "delta",
-							TLS:                   tls,
 						},
 					},
 				},
