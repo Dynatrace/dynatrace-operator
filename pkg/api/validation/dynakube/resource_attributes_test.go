@@ -213,8 +213,54 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 			expectEmpty: false,
 		},
 		{
-			name:        "value with spaces is invalid (label value constraint)",
-			attrs:       map[string]string{"team": "my platform"},
+			name: "customer example values are valid",
+			attrs: map[string]string{
+				"dt.security_context": `v2\test\custom\resource`,
+				"foobar":              "v2/confidential/team/team-1/environment-6",
+				"foofoobarbar":        "aws-euwest2/team_1",
+				"quoted":              `Hello my "foobar" friend`,
+				"backslashes":         `Here\are\some\bits`,
+			},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with special printable ASCII characters is valid",
+			attrs:       map[string]string{"team": ` !"#$%&'()*+-./:;<>?@[\]^_{|}~`},
+			expectEmpty: true,
+		},
+		{
+			name:        "empty value is valid",
+			attrs:       map[string]string{"team": ""},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with exactly 63 chars is valid",
+			attrs:       map[string]string{"team": strings.Repeat("a", 63)},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with comma is invalid",
+			attrs:       map[string]string{"team": "a,b"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with equals sign is invalid",
+			attrs:       map[string]string{"team": "a=b"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with newline is invalid",
+			attrs:       map[string]string{"team": "a\nb"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with tab is invalid",
+			attrs:       map[string]string{"team": "a\tb"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with non-ASCII character is invalid",
+			attrs:       map[string]string{"team": "plattform-ä"},
 			expectEmpty: false,
 		},
 		{
@@ -241,7 +287,51 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 	}
 }
 
+func TestValidateResourceAttributeValue(t *testing.T) {
+	tests := []struct {
+		name     string
+		value    string
+		expected []string
+	}{
+		{name: "valid value", value: `v2\test "x"`, expected: nil},
+		{name: "too long", value: strings.Repeat("a", 64), expected: []string{"must be no more than 63 characters"}},
+		{name: "comma", value: "a,b", expected: []string{`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`}},
+		{name: "each invalid char reported once", value: "a=b=c\n", expected: []string{`must not contain '=' '\n' (allowed are printable ASCII characters except ',' and '=')`}},
+		{name: "non-ASCII", value: "ä", expected: []string{`must not contain 'ä' (allowed are printable ASCII characters except ',' and '=')`}},
+		{name: "null byte", value: "a\x00", expected: []string{`must not contain '\x00' (allowed are printable ASCII characters except ',' and '=')`}},
+		{
+			name:  "length and characters are both reported",
+			value: strings.Repeat("a", 63) + ",",
+			expected: []string{
+				"must be no more than 63 characters",
+				`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, validateResourceAttributeValue(tt.value))
+		})
+	}
+}
+
 func TestResourceAttributesSyntaxValidation(t *testing.T) {
+	t.Run("customer example values are accepted", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL: testAPIURL,
+				ResourceAttributes: map[string]string{
+					"dt.security_context": `v2\test\custom\resource`,
+					"foobar":              "v2/confidential/team/team-1/environment-6",
+					"foofoobarbar":        "aws-euwest2/team_1",
+				},
+			},
+		}
+		assertAllowedWithoutWarnings(t, dk)
+	})
+
 	t.Run("valid global attributes are accepted", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			ObjectMeta: defaultDynakubeObjectMeta,
@@ -269,7 +359,7 @@ func TestResourceAttributesSyntaxValidation(t *testing.T) {
 			ObjectMeta: defaultDynakubeObjectMeta,
 			Spec: dynakube.DynaKubeSpec{
 				APIURL:             testAPIURL,
-				ResourceAttributes: map[string]string{"team": "my platform"},
+				ResourceAttributes: map[string]string{"team": "a,b"},
 			},
 		}
 		assertDenied(t, []string{"spec.resourceAttributes contains invalid entries"}, dk)
@@ -296,7 +386,7 @@ func TestResourceAttributesSyntaxValidation(t *testing.T) {
 			Spec: dynakube.DynaKubeSpec{
 				APIURL: testAPIURL,
 				OTLPExporterConfiguration: &otlp.ExporterConfigurationSpec{
-					AdditionalResourceAttributes: map[string]string{"team": "my platform"},
+					AdditionalResourceAttributes: map[string]string{"team": "a,b"},
 				},
 			},
 		}
@@ -343,6 +433,46 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 		assert.Len(t, warnings, 1)
 		assert.Contains(t, warnings[0], `"foo/bar" will be renamed to "foo_bar"`)
 		assert.Contains(t, warnings[0], "spec.resourceAttributes")
+	})
+
+	t.Run("global key with uppercase letters produces lowercase warning", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"My.Key": "val"},
+			},
+		}
+		warnings, err := assertAllowed(t, dk)
+		require.NoError(t, err)
+		assert.Len(t, warnings, 1)
+		assert.Contains(t, warnings[0], `"My.Key" will be converted to lowercase "my.key"`)
+		assert.Contains(t, warnings[0], "spec.resourceAttributes")
+	})
+
+	t.Run("global key with uppercase letters and slash produces rename warning", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"foo/Bar": "val"},
+			},
+		}
+		warnings, err := assertAllowed(t, dk)
+		require.NoError(t, err)
+		assert.Len(t, warnings, 1)
+		assert.Contains(t, warnings[0], `"foo/Bar" will be renamed to "foo_bar"`)
+	})
+
+	t.Run("global keys that differ only in case is an error", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"Team": "v1", "team": "v2"},
+			},
+		}
+		assertDenied(t, []string{`"Team"`, `"team"`, "both sanitize to", "spec.resourceAttributes"}, dk)
 	})
 
 	t.Run("global key that sanitizes to empty string is an error", func(t *testing.T) {

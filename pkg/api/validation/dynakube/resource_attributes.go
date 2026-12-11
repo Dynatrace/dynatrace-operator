@@ -23,6 +23,14 @@ const (
 	// must fit within this limit.
 	annotationNameSegmentMaxLen = 63
 
+	// resourceAttributeValueMaxLen is the maximum length of a resource attribute value.
+	// The Dynatrace documentation defines no limit for dimension values, so the former label value limit is kept.
+	resourceAttributeValueMaxLen = 63
+
+	// minPrintableASCII and maxPrintableASCII delimit the characters allowed in resource attribute values (' ' to '~').
+	minPrintableASCII = 0x20
+	maxPrintableASCII = 0x7e
+
 	warningGlobalResourceAttributesExceedsLimit   = "This resource defines %d global resource attributes, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
 	warningOneAgentResourceAttributesExceedsLimit = "This resource defines %d resource attributes for the OneAgent, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
 	warningOTLPResourceAttributesExceedsLimit     = "This resource defines %d resource attributes for OTLP exporter auto-configuration, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
@@ -40,7 +48,7 @@ const (
 	errorResourceAttributesSanitizationOTLP     = "spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid keys:%s"
 )
 
-// validateResourceAttributeMap checks that every key is a qualified name and every value is a valid label value.
+// validateResourceAttributeMap checks that every key is a qualified name and every value is a valid resource attribute value.
 // Returns a comma-separated description of all violations, or an empty string when all entries are valid.
 func validateResourceAttributeMap(attrs map[string]string) string {
 	var errs []string
@@ -50,7 +58,7 @@ func validateResourceAttributeMap(attrs map[string]string) string {
 			errs = append(errs, fmt.Sprintf(", invalid key %q: %s", k, strings.Join(keyErrs, "; ")))
 		}
 
-		if valErrs := content.IsLabelValue(v); len(valErrs) > 0 {
+		if valErrs := validateResourceAttributeValue(v); len(valErrs) > 0 {
 			errs = append(errs, fmt.Sprintf(", invalid value %q for key %q: %s", v, k, strings.Join(valErrs, "; ")))
 		}
 	}
@@ -58,9 +66,39 @@ func validateResourceAttributeMap(attrs map[string]string) string {
 	return strings.Join(errs, "")
 }
 
+// validateResourceAttributeValue checks a resource attribute value against the rules for Dynatrace dimension values,
+// further restricted so that the value can be passed on safely to all consumers:
+//   - at most 63 characters,
+//   - printable ASCII characters only (no control characters, no non-ASCII characters),
+//   - no ',' and no '=', as these separate attributes and key/value pairs in the formats used by the consumers.
+func validateResourceAttributeValue(value string) []string {
+	var errs []string
+
+	if len(value) > resourceAttributeValueMaxLen {
+		errs = append(errs, fmt.Sprintf("must be no more than %d characters", resourceAttributeValueMaxLen))
+	}
+
+	var invalid []string
+
+	for _, r := range value {
+		if r == ',' || r == '=' || r < minPrintableASCII || r > maxPrintableASCII {
+			if c := fmt.Sprintf("%q", r); !slices.Contains(invalid, c) {
+				invalid = append(invalid, c)
+			}
+		}
+	}
+
+	if len(invalid) > 0 {
+		errs = append(errs, fmt.Sprintf("must not contain %s (allowed are printable ASCII characters except ',' and '=')", strings.Join(invalid, " ")))
+	}
+
+	return errs
+}
+
 // checkResourceAttributeSanitization returns warning and error descriptions for keys that would
-// be renamed or dropped when sanitized for use as Kubernetes annotation name segments.
-// Warning: a key contains characters that will be replaced (renamed but non-empty result).
+// be renamed or dropped when sanitized for use as Kubernetes annotation name segments and Dynatrace dimension keys.
+// Warning: a key contains characters that will be replaced or uppercase letters that will be lowercased
+// (renamed but non-empty result).
 // Error: a key sanitizes to an empty string (will be dropped), two keys produce the same
 // sanitized value (ambiguous collision), or the sanitized key exceeds 63 characters
 // (the annotation name-segment limit for metadata.dynatrace.com/<key>).
@@ -100,7 +138,11 @@ func checkResourceAttributeSanitization(attrs map[string]string) (warns, errs st
 			seen[e.sanitized] = e.original
 		}
 
-		if e.sanitized != e.original {
+		switch e.sanitized {
+		case e.original:
+		case strings.ToLower(e.original):
+			warnParts = append(warnParts, fmt.Sprintf(", key %q will be converted to lowercase %q", e.original, e.sanitized))
+		default:
 			warnParts = append(warnParts, fmt.Sprintf(", key %q will be renamed to %q", e.original, e.sanitized))
 		}
 	}
