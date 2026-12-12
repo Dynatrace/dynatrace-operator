@@ -35,47 +35,61 @@ jobs:
         include:
           - version: 1-31
             platform: k8s
+            flc-environment: dto-k8s-1-31
           - version: 1-32
             platform: k8s
+            flc-environment: dto-k8s-1-32
             token: platform
           - version: 1-33
             platform: k8s
+            flc-environment: dto-k8s-1-33
           - version: 1-34
             platform: k8s
+            flc-environment: dto-k8s-1-34
             token: platform
             tenantPhase: 3
           - version: 1-35
             platform: k8s
+            flc-environment: dto-k8s-1-35
           - version: 1-36
             platform: k8s
+            flc-environment: dto-k8s-1-36
             token: platform
           - version: 1-37
             platform: k8s
+            flc-environment: dto-k8s-1-37
           - version: 4-16
             platform: ocp
+            flc-environment: dto-ocp-4-16
           - version: 4-17
             platform: ocp
+            flc-environment: dto-ocp-4-17
             token: platform
           - version: 4-18
             platform: ocp
+            flc-environment: dto-ocp-4-18
           - version: 4-19
             platform: ocp
+            flc-environment: dto-ocp-4-19
             token: platform
             tenantPhase: 3
           - version: 4-20
             platform: ocp
+            flc-environment: dto-ocp-4-20
           - version: 4-20-olm
             platform: ocp
+            flc-environment: dto-ocp-4-20-olm
           - version: 4-21
             platform: ocp
+            flc-environment: dto-ocp-4-21
             token: platform
           - version: 4-22
             platform: ocp
+            flc-environment: dto-ocp-4-22
           - version: 5-0
             platform: ocp
+            flc-environment: dto-ocp-5-0
             token: platform
-          # when you update this matrix, please also update the slack payload in hack/slack/slack-e2e-ondemand-payload.json
-          # `python3 hack/slack/update_e2e_ondemand.py > hack/slack/slack-e2e-ondemand-payload.json`
     environment: E2E
     runs-on:
       - operator-e2e
@@ -90,7 +104,7 @@ jobs:
         uses: ./.github/actions/run-e2e
         with:
           flc-namespace: dto
-          flc-environment: ${{ format('dto-{0}-{1}',  matrix.platform, matrix.version ) }}
+          flc-environment: ${{ matrix.flc-environment }}
           platform: ${{ matrix.platform }}
           platform-version: ${{ matrix.version }}
           target-branch: ${{ inputs.target || env.branch }}
@@ -123,38 +137,29 @@ jobs:
           use-platform-token: ${{ matrix.token == 'platform' }}
           use-tenant-phase3: ${{ matrix.tenantPhase == '3' }}
       - name: Prepare outputs
+        # read by hack/slack/build_e2e_payload.py
         id: prepare_outputs
         if: always()
         env:
+          FLC_ENVIRONMENT: ${{ matrix.flc-environment }}
+          LABEL: ${{ steps.run_e2e_test.outputs.label }}
           CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
-          E2E_TEST_OUTCOME: ${{ steps.run_e2e_test.outcome }}
-          JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
+          OUTCOME: ${{ steps.run_e2e_test.outcome }}
+          JOB_ID: ${{ job.check_run_id }}
         run: |
-          PLATFORM_VERSION="${{ matrix.platform }}_${{ matrix.version }}"
-          PLATFORM_VERSION_CLEAN=${PLATFORM_VERSION//-/_}
-
-          get_emoji() {
-            if [ "$1" = "skipped" ] || [ "$2" = "skipped" ]; then
-              echo "large_yellow_circle"
-            elif [ "$2" = "success" ]; then
-              echo "white_check_mark"
-            else
-              echo "red_circle"
-            fi
-          }
-
-          run_id="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/$JOB_CHECK_RUN_ID"
-          emoji=$(get_emoji "$CLUSTER_STATUS" "$E2E_TEST_OUTCOME")
-
-          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\"}" >> $GITHUB_OUTPUT
-
+          echo "result={\"${FLC_ENVIRONMENT}\": {\"label\": \"${LABEL}\", \"cluster_status\": \"${CLUSTER_STATUS}\", \"outcome\": \"${OUTCOME}\", \"job_id\": \"${JOB_ID}\"}}" >> "$GITHUB_OUTPUT"
+      - name: Determine cluster status
+        if: always()
+        env:
+          CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
+        run: |
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1
           fi
       - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         if: always()
         with:
-          value: ${{ steps.prepare_outputs.outputs.matrix }}
+          value: ${{ steps.prepare_outputs.outputs.result }}
           artifact-name: run-matrix-artifact
   report:
     name: Test Grid Report
@@ -178,9 +183,9 @@ jobs:
       - name: Write report
         # One column per entry of the run-matrix matrix, read from this file.
         # Environments without an artifact still get a column, without results.
-        # The directories are named after the flc-environment of each matrix entry (dto-<platform>-<version>).
+        # The directories are named after the flc-environment of each matrix entry.
         run: |
-          python3 hack/e2e/report_grid.py $(yq '.jobs["run-matrix"].strategy.matrix.include[] | "e2e-results/e2e-test-logs-dto-" + .platform + "-" + .version' .github/workflows/e2e-tests-ondemand.yaml) > e2e-report.md
+          python3 hack/e2e/report_grid.py $(yq '.jobs["run-matrix"].strategy.matrix.include[] | "e2e-results/e2e-test-logs-" + .["flc-environment"]' .github/workflows/e2e-tests-ondemand.yaml) > e2e-report.md
           cat e2e-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -201,33 +206,29 @@ jobs:
           persist-credentials: false
       - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         id: get-matrix-outputs
+        # without any output (all jobs cancelled, ...), every environment is reported without result
+        continue-on-error: true
         with:
           artifact-name: run-matrix-artifact
           remove-artifact: false
-      - name: Set Slack message
-        id: set_slack_message
-        run: |
-          echo "TARGET_BRANCH=$TARGET_BRANCH" >> $GITHUB_ENV
-          echo "${MATRIX_OUTPUTS}" | jq -r "add|to_entries|map(\"\(.key)=\(.value)\")|.[]" >> $GITHUB_ENV
-
-          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ -n "$REPORT_GRID_JOB_ID" ]; then
-            echo "TEST_REPORT_GRID_URL=${RUN_URL}#summary-${REPORT_GRID_JOB_ID}" >> $GITHUB_ENV
-          else
-            echo "TEST_REPORT_GRID_URL=${RUN_URL}" >> $GITHUB_ENV
-          fi
+      - name: Build Slack message
         env:
           TARGET_BRANCH: ${{ inputs.target || env.branch }}
-          MATRIX_OUTPUTS: ${{ steps.get-matrix-outputs.outputs.result }}
+          RESULTS: ${{ steps.get-matrix-outputs.outputs.result }}
           REPORT_GRID_JOB_ID: ${{ needs.report.outputs.job_id }}
+        run: |
+          python3 hack/slack/build_e2e_payload.py \
+            --title "E2E ondemand test results for \`${TARGET_BRANCH}\` \`${GITHUB_SHA}\`" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --run-number "${{ github.run_number }}" \
+            --environments "$(yq -o=json -I=0 '.jobs["run-matrix"].strategy.matrix.include' .github/workflows/e2e-tests-ondemand.yaml)" \
+            --results "$RESULTS" \
+            --report-grid-job-id "$REPORT_GRID_JOB_ID" \
+            > slack-e2e-payload.json
       - name: Notify in Slack
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
           errors: true
-          payload-templated: true
-          # Note:
-          # to update the payload when we add new matrix entries run:
-          # python3 hack/slack/update_e2e_ondemand.py
-          payload-file-path: ./hack/slack/slack-e2e-ondemand-payload.json
+          payload-file-path: ./slack-e2e-payload.json

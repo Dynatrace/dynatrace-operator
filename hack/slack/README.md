@@ -1,36 +1,29 @@
-## How to use [./update_e2e_ondemand.py](update_e2e_ondemand.py)
+## Slack message of the e2e workflows
 
-### Pre-requisites
+The `notify-slack` job of [e2e-tests.yaml](../../.github/workflows/e2e-tests.yaml) and [e2e-tests-ondemand.yaml](../../.github/workflows/e2e-tests-ondemand.yaml)
+builds its message with [build_e2e_payload.py](build_e2e_payload.py), from:
 
-- python3
-- ruamel.yaml
+- the matrix entries of the run (`--environments`): one table row per entry, a pair of columns per platform
+- the outputs of the matrix jobs (`--results`), as collected by `get-matrix-outputs`:
+  `{"<flc-environment>": {"label": ..., "cluster_status": ..., "outcome": ..., "job_id": ...}}`
 
-Activate virtual environment:
-> [!NOTE]
-> We use the same virtual environment as other hack scripts
+An environment without an output (job cancelled, runner lost, ...) is shown with :warning:.
 
-```bash
-source bin/.venv/bin/activate
-```
+The script needs python3 only, its tests are in [hack/tests/test_build_e2e_payload.py](../tests/test_build_e2e_payload.py) (`make test/python`).
 
-or create a new one:
+### Build a payload locally
 
 ```bash
-# local dev repo - direct call
-# Create python virtual env
-python3 -m venv bin/.venv
-# activate virtual env
-source bin/.venv/bin/activate
-pip install ruamel.yaml
-```
-
-Run script to generate e2e on-demand Slack payload:
-
-```bash
-python3 hack/slack/update_e2e_ondemand.py > hack/slack/slack-e2e-ondemand-payload.json
+python3 hack/slack/build_e2e_payload.py \
+  --title "E2E daily test results for \`main\`" \
+  --run-url https://github.com/Dynatrace/dynatrace-operator/actions/runs/1 \
+  --run-number 1 \
+  --environments '[{"platform": "k8s", "flc-environment": "dto-k8s-latest-flc"}, {"platform": "ocp", "flc-environment": "dto-ocp-latest-flc"}]' \
+  --results '[{"dto-k8s-latest-flc": {"label": "k8s latest", "cluster_status": "success", "outcome": "success", "job_id": "1"}}]' \
+  > slack-e2e-payload.json
 ```
 
 ### How to validate payloads using Slack's Block Kit Builder
 
 Open [Block Kit Builder](https://app.slack.com/block-kit-builder/)
-and paste the content of `hack/slack/slack-e2e-ondemand-payload.json` into the left panel
+and paste the content of `slack-e2e-payload.json` into the left panel
