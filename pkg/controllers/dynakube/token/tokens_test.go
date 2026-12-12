@@ -102,7 +102,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenAllAPITokenPermissions), &dynakube.DynaKube{})
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Empty(t, tokens.DataIngestToken().Features)
 		assert.NoError(t, err)
 	})
@@ -118,7 +118,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenNoPermissions), dk)
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Empty(t, tokens.DataIngestToken().Features)
 		assert.Equal(t, []string{"DataExport", "InstallerDownload", "activeGateTokenManagement.create"}, GetMissingScopes(err))
 		assert.EqualError(t, err, "token 'apiToken' has scope errors: [feature 'Access problem and event feed, metrics, and topology' is missing scope 'DataExport' feature 'Automatic ActiveGate Token Creation' is missing scope 'activeGateTokenManagement.create' feature 'Download Installer' is missing scope 'InstallerDownload']")
@@ -134,7 +134,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenAllAPITokenPermissions, fakeTokenNoPermissions), dk)
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Len(t, tokens.DataIngestToken().Features, 8)
 		assert.Equal(t, []string{"metrics.ingest"}, GetMissingScopes(err))
 		assert.EqualError(t, err, "token 'dataIngestToken' has scope errors: [feature 'Data Ingest' is missing scope 'metrics.ingest']")
@@ -147,7 +147,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenAllAPITokenPermissions, fakeTokenAllDataIngestPermissions), &dynakube.DynaKube{})
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Len(t, tokens.DataIngestToken().Features, 8)
 		assert.NoError(t, err)
 	})
@@ -171,7 +171,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenAllAPITokenPermissions, fakeTokenNoPermissions), dk)
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Len(t, tokens.DataIngestToken().Features, 8)
 		assert.Equal(t, []string{"logs.ingest", "metrics.ingest", "openTelemetryTrace.ingest"}, GetMissingScopes(err))
 		assert.EqualError(t, err, "token 'dataIngestToken' has scope errors: [feature 'OTLP trace exporter configuration' is missing scope 'openTelemetryTrace.ingest' feature 'OTLP logs exporter configuration' is missing scope 'logs.ingest' feature 'OTLP metrics exporter configuration' is missing scope 'metrics.ingest']")
@@ -196,7 +196,7 @@ func TestTokens(t *testing.T) {
 		tokens = tokens.AddFeatureScopesToTokens()
 		_, err := tokens.VerifyScopes(t.Context(), createFakeClient(t, fakeTokenAllAPITokenPermissions, fakeTokenAllOTLPExporterPermissions), dk)
 
-		assert.Len(t, tokens.APIToken().Features, 9)
+		assert.Len(t, tokens.APIToken().Features, 10)
 		assert.Len(t, tokens.DataIngestToken().Features, 8)
 		assert.NoError(t, err)
 	})
@@ -438,6 +438,61 @@ func TestTokens_VerifyScopes(t *testing.T) {
 			expectedOptional: map[string]OptionalScope{
 				tokenclient.ScopeSettingsRead:  {Available: false, Requested: true},
 				tokenclient.ScopeSettingsWrite: {Available: false, Requested: true},
+			},
+			shouldError: false,
+		},
+		{
+			title: "networkZone with fallback mode - optional scopes present",
+			dk: &dynakube.DynaKube{
+				Spec: dynakube.DynaKubeSpec{
+					NetworkZone:             "test-nz",
+					NetworkZoneFallbackMode: dynakube.NZFallbackModeAny,
+				},
+			},
+			availableScopes: []string{
+				tokenclient.ScopeDataExport,
+				tokenclient.ScopeInstallerDownload,
+				tokenclient.ScopeSettingsRead,
+				tokenclient.ScopeSettingsWrite,
+			},
+			expectedOptional: map[string]OptionalScope{
+				tokenclient.ScopeSettingsRead:  {Available: true, Requested: true},
+				tokenclient.ScopeSettingsWrite: {Available: true, Requested: true},
+			},
+			shouldError: false,
+		},
+		{
+			title: "networkZone with fallback mode - optional scopes missing",
+			dk: &dynakube.DynaKube{
+				Spec: dynakube.DynaKubeSpec{
+					NetworkZone:             "test-nz",
+					NetworkZoneFallbackMode: dynakube.NZFallbackModeAny,
+				},
+			},
+			availableScopes: []string{
+				tokenclient.ScopeDataExport,
+				tokenclient.ScopeInstallerDownload,
+			},
+			expectedOptional: map[string]OptionalScope{
+				tokenclient.ScopeSettingsRead:  {Available: false, Requested: true},
+				tokenclient.ScopeSettingsWrite: {Available: false, Requested: true},
+			},
+			shouldError: false,
+		},
+		{
+			title: "networkZone without fallback mode - optional scopes not requested",
+			dk: &dynakube.DynaKube{
+				Spec: dynakube.DynaKubeSpec{
+					NetworkZone: "test-nz",
+				},
+			},
+			availableScopes: []string{
+				tokenclient.ScopeDataExport,
+				tokenclient.ScopeInstallerDownload,
+			},
+			expectedOptional: map[string]OptionalScope{
+				tokenclient.ScopeSettingsRead:  {Available: false, Requested: false},
+				tokenclient.ScopeSettingsWrite: {Available: false, Requested: false},
 			},
 			shouldError: false,
 		},

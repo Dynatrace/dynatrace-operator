@@ -104,6 +104,15 @@ func getFeaturesForAPIToken() []Feature {
 				return dk.OTLPExporterConfiguration().IsEnabled()
 			},
 		},
+		{
+			Name: "NetworkZone Creation",
+			OptionalScopes: []string{
+				tokenclient.ScopeSettingsRead,
+				tokenclient.ScopeSettingsWrite},
+			IsEnabled: func(dk *dynakube.DynaKube) bool {
+				return dk.Spec.NetworkZone != "" && dk.Spec.NetworkZoneFallbackMode != ""
+			},
+		},
 	}
 }
 
