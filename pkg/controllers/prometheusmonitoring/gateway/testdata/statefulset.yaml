@@ -29,6 +29,7 @@ spec:
       annotations:
         custom: annotation
         internal.operator.dynatrace.com/gateway-config-hash: deadbeef
+        internal.operator.dynatrace.com/tls-cert-hash: cafe
       labels:
         app.kubernetes.io/instance: pm
         app.kubernetes.io/managed-by: dynatrace-operator

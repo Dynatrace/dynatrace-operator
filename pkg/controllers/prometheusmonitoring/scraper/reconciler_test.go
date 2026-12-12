@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -613,4 +614,19 @@ func mountNames(mounts []corev1.VolumeMount) []string {
 	}
 
 	return names
+}
+
+func TestSelfMonitoringTLS(t *testing.T) {
+	s := newTestScope(newTestPM("pm", "dynatrace"))
+	s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	data := buildScraperConfigData(s)
+	assert.True(t, strings.HasPrefix(data.SelfMonitoringEndpoint, "https://"))
+	assert.Equal(t, "/tls/auto/tls.key", data.SelfMonitoringTLS.KeyFile)
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	data = buildScraperConfigData(s)
+	assert.True(t, strings.HasPrefix(data.SelfMonitoringEndpoint, "http://"))
+	assert.Empty(t, data.SelfMonitoringTLS)
 }

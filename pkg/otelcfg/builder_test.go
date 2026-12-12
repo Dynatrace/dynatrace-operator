@@ -77,12 +77,21 @@ func TestBuilder(t *testing.T) {
 		},
 		{
 			"receivers_otlp_grpc",
-			func(b *Builder) { b.OTLPReceiver("grpc", OTLPReceiverGRPCPort, ReceiverOpts{}).SelfMonitoring("") },
+			func(b *Builder) {
+				b.OTLPReceiver("grpc", OTLPReceiverGRPCPort, ReceiverOpts{}).SelfMonitoring("", TelemetryTLS{})
+			},
 			[]pipeline.Signal{pipeline.SignalMetrics},
 		},
 		{
 			"telemetry_metrics",
-			func(b *Builder) { b.SelfMonitoring("test") },
+			func(b *Builder) { b.SelfMonitoring("test", TelemetryTLS{}) },
+			[]pipeline.Signal{pipeline.SignalMetrics},
+		},
+		{
+			"telemetry_metrics_mtls",
+			func(b *Builder) {
+				b.SelfMonitoring("https://test", TelemetryTLS{CAFile: "/tls/ca.crt", CertFile: "/tls/tls.crt", KeyFile: "/tls/tls.key"})
+			},
 			[]pipeline.Signal{pipeline.SignalMetrics},
 		},
 	}

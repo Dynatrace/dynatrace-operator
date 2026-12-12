@@ -262,3 +262,25 @@ func TestEnsureClientCertSecret(t *testing.T) {
 		assert.NotEqual(t, hash, hash3)
 	})
 }
+
+func TestEnsureServerClientCertSecret(t *testing.T) {
+	t.Run("issues cert valid for server and client auth, re-issues a single-usage cert", func(t *testing.T) {
+		issuer, clt := setupIssuer(t)
+		owner := newOwner()
+
+		hash, err := issuer.EnsureServerCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+
+		hash2, err := issuer.EnsureServerClientCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+		assert.NotEqual(t, hash, hash2)
+
+		leaf, err := certificates.ParseCertificatePEM(getServerSecret(t, clt).Data[corev1.TLSCertKey])
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage)
+
+		hash3, err := issuer.EnsureServerClientCertSecret(t.Context(), owner, secretName)
+		require.NoError(t, err)
+		assert.Equal(t, hash2, hash3)
+	})
+}

@@ -82,6 +82,9 @@ data:
                     - periodic:
                         exporter:
                             otlp:
-                                endpoint: http://dk-self-monitoring:4318
+                                certificate: /tls/auto/ca.crt
+                                client_certificate: /tls/auto/tls.crt
+                                client_key: /tls/auto/tls.key
+                                endpoint: https://dk-self-monitoring:4318
                                 protocol: http/protobuf
                                 temporality_preference: delta

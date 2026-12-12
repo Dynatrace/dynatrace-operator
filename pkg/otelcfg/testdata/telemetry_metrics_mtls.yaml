@@ -1,0 +1,19 @@
+exporters: {}
+extensions: {}
+processors: {}
+receivers: {}
+service:
+  pipelines: {}
+  telemetry:
+    metrics:
+      level: Normal
+      readers:
+        - periodic:
+            exporter:
+              otlp:
+                endpoint: https://test
+                protocol: http/protobuf
+                temporality_preference: delta
+                certificate: /tls/ca.crt
+                client_certificate: /tls/tls.crt
+                client_key: /tls/tls.key

@@ -29,7 +29,18 @@ func TestBuildTelemetry(t *testing.T) {
 		require.Len(t, tel.Metrics.Readers, 1)
 
 		otlp := tel.Metrics.Readers[0].Periodic.Exporter.OTLPHTTP
-		assert.Equal(t, "http://dk-self-monitoring:4318", otlp.Endpoint)
+		assert.Equal(t, "https://dk-self-monitoring:4318", otlp.Endpoint)
 		assert.Equal(t, "delta", otlp.TemporalityPreference)
+	})
+
+	t.Run("self-monitoring enabled, tls off", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Name: "dk",
+			Spec: dynakube.DynaKubeSpec{SelfMonitoring: &dynakube.SelfMonitoringSpec{}, TLS: dynakube.TLSSpec{Mode: dynakube.TLSModeOff}},
+		}
+
+		otlp := buildTelemetry(dk).Metrics.Readers[0].Periodic.Exporter.OTLPHTTP
+
+		assert.Equal(t, "http://dk-self-monitoring:4318", otlp.Endpoint)
 	})
 }

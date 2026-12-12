@@ -37,6 +37,7 @@ type scraperConfigData struct {
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
+	SelfMonitoringTLS      otelcfg.TelemetryTLS
 
 	// TLSDir holds the client certificate and the CA for mTLS to the target allocator and the gateway. Empty disables TLS.
 	TLSDir string
@@ -56,7 +57,7 @@ func buildConfig(data scraperConfigData) *otelcfg.Config {
 		MemoryLimiter(otelcfg.PrometheusMonitoringMemoryLimiter).
 		Exporter(loadBalancingID, buildLoadBalancingExporter(data)).
 		HealthCheck().
-		SelfMonitoring(data.SelfMonitoringEndpoint).
+		SelfMonitoring(data.SelfMonitoringEndpoint, data.SelfMonitoringTLS).
 		Build(pipeline.SignalMetrics)
 }
 

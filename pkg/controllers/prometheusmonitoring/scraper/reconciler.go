@@ -188,6 +188,10 @@ func buildScraperConfigData(s *reconcileScope) scraperConfigData {
 
 	if s.DynaKube.IsSelfMonitoringEnabled() {
 		data.SelfMonitoringEndpoint = s.DynaKube.SelfMonitoringOTLPEndpoint()
+
+		if s.DynaKube.IsTLSAutomatic() {
+			data.SelfMonitoringTLS = otelcfg.NewTelemetryTLS(prometheusmonitoring.TLSMountPath)
+		}
 	}
 
 	if s.DynaKube.IsTLSAutomatic() {
