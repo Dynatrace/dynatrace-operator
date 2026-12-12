@@ -78,3 +78,52 @@ First lets understand each part we are creating.
   - A container image that contains a set of `catalogs`.
   - Created/managed by the `opm` CLI tool
   - Referenced in the `CatalogSource` resources, which is used by OLM to list what can be installed and do the upgrades when possible.
+
+## How a release reaches the OperatorHub catalogs
+
+We publish to four catalog repos. Each one has a fork under `Dynatrace/`:
+
+| Repo | Catalog | Format |
+| --- | --- | --- |
+| `k8s-operatorhub/community-operators` | operatorhub.io | bundles only, channels `alpha` and `stable` (default) |
+| `redhat-openshift-ecosystem/community-operators-prod` | OpenShift community | file-based catalog (FBC) |
+| `redhat-openshift-ecosystem/certified-operators` | OpenShift certified | FBC |
+| `redhat-openshift-ecosystem/redhat-marketplace-operators` | Red Hat Marketplace (`dynatrace-operator-rhmp`) | FBC |
+
+On the OpenShift catalogs, every release goes into the channels `alpha` (deprecated), `stable` (default) and `stable-v<major>.<minor>`. A back-port only goes into `stable-v<major>.<minor>` of its own minor.
+
+### The flow
+
+1. **Release:** publishing the GitHub release runs `update-csv-bundles.yaml`. It generates the bundles and opens the PR `csv-<minor>` against `release-<minor>`.
+2. **Fork branches:** merging `csv-<minor>` runs `create-marketplaces-forks.yaml`. For each repo it:
+   - branches `dynatrace-operator-<version>` off the repo's upstream `main`;
+   - copies the bundle to `operators/dynatrace-operator/<version>/`;
+   - on an FBC repo, writes `<version>/release-config.yaml` with `.github/scripts/release/fbc/release_config.py generate`, then checks it with `release_config.py check`;
+   - pushes the branch to the fork.
+3. **Upstream PRs:** open one PR per repo by hand, from the fork branch to upstream `main`. It contains only the `<version>/` folder.
+4. **Red Hat's bot (FBC repos only):** after the PR is merged, the bot opens a second PR. It adds the bundle to `catalog-templates/` as `release-config.yaml` says, then re-renders `catalogs/`. It merges by itself, usually after 30 to 50 minutes. See [Red Hat's docs](https://github.com/redhat-openshift-ecosystem/operator-pipelines/blob/main/docs/users/fbc_autorelease.md).
+5. **Publication:** the catalog index is rebuilt and the version shows up in OperatorHub.
+
+Nobody edits the templates or `catalogs/` by hand after a release, and `release-config.yaml` is never written by hand.
+
+### release-config.yaml
+
+The generator reads the OCP label (`com.redhat.openshift.versions`) of the bundle and the `fbc.catalog_mapping` in `ci.yaml`. It writes one entry per template that serves that label, and classifies the release from the versions already in each template:
+
+| Release | Channels | `replaces` |
+| --- | --- | --- |
+| main-line, e.g. 1.11.2 | `alpha`, `stable`, `stable-v1.11` | the highest version, 1.11.1 |
+| first release of a new minor, e.g. 1.12.0 | `alpha`, `stable`, `stable-v1.12` (the bot creates the channel) | the last bundle of the previous minor |
+| back-port, e.g. 1.10.3 while 1.11.x exists | `stable-v1.10` only | the highest version of that minor, 1.10.2 |
+
+`skipRange` is always `<version>`, and `defaultChannel` is never set. Anything the generator cannot classify stops the workflow, and a person has to decide.
+
+The check blocks the push if the file breaks Red Hat's `release-config-schema.json` (a copy is next to the script, update it when Red Hat changes the schema), breaks our own rules (no `merge`, no `defaultChannel` or other keys, every template once), or differs from what `generate` would write now. Both commands need `pip install -r hack/requirements.txt`. The tests are in `test_release_config.py` (`python -m unittest discover -s .github/scripts/release/fbc`), which `test-release-scripts.yaml` runs on every change to the scripts.
+
+### Rules and things to know
+
+- **Merge the upstream PRs in order.** Wait for the bot PR of one release before the next release's fork branch is made. The generator only sees versions that are already in upstream `main`, so otherwise two releases replace the same version. The bot's `opm validate` then fails on the second head, and the fix is manual.
+- **Back-ports and operatorhub.io:** operatorhub.io (and any repo whose `ci.yaml` has no `fbc.enabled`) has no per-minor channels. A back-port there would replace a newer minor, so the workflow skips the push and writes a notice.
+- **A new OCP catalog from Red Hat** (e.g. `v5.1`) has to be added to `catalog_names` in the `ci.yaml` mapping of each FBC repo, usually to the template of the newest catalogs. Releases after that include it by themselves.
+- **Pipeline failures:** a pipeline task sometimes fails on the first run (1.11.0 in certified and marketplace). Comment `/pipeline restart operator-hosted-pipeline` on the PR.
+- **operatorhub.io approval gate:** a PR opened by a person hits a workflow approval gate there. Reopen it as `dt-team-kubernetes` (1.11.0: #9417, reopened as #9428).

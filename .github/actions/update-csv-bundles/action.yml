@@ -103,6 +103,10 @@ runs:
         DIGEST: ${{ inputs.digest }}
         VERSION: ${{ inputs.version }}
         PLATFORM: kubernetes
+        # The Kubernetes community catalog has no FBC: the channels come from the bundle. New installs get
+        # stable (default), existing alpha subscribers keep upgrading because every bundle stays in alpha too.
+        CHANNELS: alpha,stable
+        DEFAULT_CHANNEL: stable
         IMAGE: docker.io/dynatrace/dynatrace-operator
         TAG: v${{ inputs.version }}
       run: |
