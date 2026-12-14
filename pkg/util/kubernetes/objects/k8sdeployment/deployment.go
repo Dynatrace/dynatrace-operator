@@ -16,7 +16,7 @@ import (
 )
 
 func IsRolloutComplete(deploy *appsv1.Deployment) bool {
-	if deploy == nil {
+	if deploy == nil || deploy.Spec.Replicas == nil {
 		return false
 	}
 
@@ -28,7 +28,9 @@ func IsRolloutComplete(deploy *appsv1.Deployment) bool {
 		return false
 	}
 
-	return deploy.Spec.Replicas != nil && *deploy.Spec.Replicas == deploy.Status.ReadyReplicas
+	return deploy.Spec.Replicas != nil &&
+		*deploy.Spec.Replicas == deploy.Status.ReadyReplicas &&
+		*deploy.Spec.Replicas == deploy.Status.UpdatedReplicas
 }
 
 // GetDeployment returns the Deployment object who is the owner of this pod.

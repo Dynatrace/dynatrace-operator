@@ -15,14 +15,16 @@ import (
 
 var ErrRolloutInProgress = errors.New("statefulset rollout in progress")
 
-func IsRolloutComplete(statefulSet *appsv1.StatefulSet) bool {
-	if statefulSet == nil {
+func IsRolloutComplete(sts *appsv1.StatefulSet) bool {
+	if sts == nil {
 		return false
 	}
 
-	desiredReplicas := ptr.Deref(statefulSet.Spec.Replicas, int32(0))
+	desiredReplicas := ptr.Deref(sts.Spec.Replicas, int32(0))
 
-	return statefulSet.Generation == statefulSet.Status.ObservedGeneration && desiredReplicas == statefulSet.Status.ReadyReplicas
+	return sts.Generation == sts.Status.ObservedGeneration &&
+		desiredReplicas == sts.Status.ReadyReplicas &&
+		desiredReplicas == sts.Status.UpdatedReplicas
 }
 
 func ResolveAndSetReplicas(ctx context.Context, r client.Reader, ss *appsv1.StatefulSet, defaultReplicas *int32) error {
