@@ -831,8 +831,10 @@ func TestTokenIDsInStatus(t *testing.T) {
 		}
 	}
 
-	t.Run("IDs are set even if scope verification fails", func(t *testing.T) {
+	t.Run("IDs are replaced on token rotation even if scope verification fails", func(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
 		controller := newController(t, &corev1.Secret{
 			Name:      testName,
 			Namespace: testNamespace,
@@ -849,8 +851,9 @@ func TestTokenIDsInStatus(t *testing.T) {
 		assert.Equal(t, "dt0c01.INGESTTK", dk.Status.DataIngestToken.PublicID)
 	})
 
-	t.Run("data ingest token ID is empty if not provided", func(t *testing.T) {
+	t.Run("data ingest token ID is cleared if it is removed from the secret", func(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
 		controller := newController(t, &corev1.Secret{
 			Name:      testName,
 			Namespace: testNamespace,
@@ -892,8 +895,24 @@ func TestTokenIDsInStatus(t *testing.T) {
 		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
 	})
 
-	t.Run("malformed token has no ID", func(t *testing.T) {
+	t.Run("ID is cleared if the token has surrounding whitespace", func(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(apiToken + "\n")},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Empty(t, dk.Status.APIToken.PublicID)
+	})
+
+	t.Run("ID is cleared if the token is malformed", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
 		controller := newController(t, &corev1.Secret{
 			Name:      testName,
 			Namespace: testNamespace,

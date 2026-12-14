@@ -85,7 +85,7 @@ func MaskPrivate(text string) string {
 // PublicID takes a Dynatrace token as input and returns the non-sensitive identifier (<prefix>.<public>) of a Dynatrace token.
 // It returns an empty string if the input is not a well-formed Dynatrace token.
 func PublicID(token string) string {
-	matches := exactTokenRegex.FindStringSubmatch(strings.TrimSpace(token))
+	matches := exactTokenRegex.FindStringSubmatch(token)
 	if matches == nil {
 		return ""
 	}

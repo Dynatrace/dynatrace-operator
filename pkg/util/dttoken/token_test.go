@@ -71,7 +71,7 @@ func TestPublicID(t *testing.T) {
 		{"classic token with 24 char public part", "dt0c01.ABCDEFGHIJKLMNOPQRSTUVWX." + private, "dt0c01.ABCDEFGHIJKLMNOPQRSTUVWX"},
 		{"token with 8 char public part", "dt0c01.ABCD2345." + private, "dt0c01.ABCD2345"},
 		{"platform token", PlatformPrefix + ".ABCD2345." + private, PlatformPrefix + ".ABCD2345"},
-		{"surrounding whitespace is ignored", "  dt0c01.ABCD2345." + private + "\n", "dt0c01.ABCD2345"},
+		{"surrounding whitespace", "  dt0c01.ABCD2345." + private + "\n", ""},
 		{"empty", "", ""},
 		{"arbitrary value", "not-a-token", ""},
 		{"private part too short", "dt0c01.ABCD2345." + strings.Repeat("A", 63), ""},
