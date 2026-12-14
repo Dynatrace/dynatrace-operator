@@ -9,6 +9,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/oneagent"
 	webhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	dynakubeComponents "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
@@ -24,10 +25,20 @@ import (
 func WithoutCSI(t *testing.T) features.Feature {
 	builder := features.New("app-monitoring-without-csi")
 	secretConfig := tenant.GetSingleTenantSecret(t)
-	appOnlyDynakube := dynakubeComponents.New(
+
+	options := []dynakubeComponents.Option{
 		dynakubeComponents.WithAPIURL(secretConfig.APIURL),
 		dynakubeComponents.WithApplicationMonitoringSpec(&oneagent.ApplicationMonitoringSpec{}),
-	)
+		dynakubeComponents.WithAnnotations(map[string]string{
+			exp.InjectionPullSecretReplicationKey: "true",
+		}),
+	}
+
+	if !tenant.UsePlatformToken() {
+		options = append(options, dynakubeComponents.WithUsePublicRegistryFF())
+	}
+
+	appOnlyDynakube := dynakubeComponents.New(options...)
 
 	dynakubeComponents.Install(builder, secretConfig, appOnlyDynakube)
 
