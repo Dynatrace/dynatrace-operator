@@ -9,7 +9,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/installconfig"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,7 +62,7 @@ func TestConflictingSelfMonitoringVolumes(t *testing.T) {
 	})
 
 	t.Run("conflicting volume name", func(t *testing.T) {
-		for _, reserved := range prometheusmonitoring.SelfMonitoringVolumeNames {
+		for _, reserved := range dynakube.SelfMonitoringVolumeNames {
 			dk := newSelfMonitoringDK(dynakube.SelfMonitoringSpec{Volumes: types.Volumes{{Name: reserved, AllowedVolumeSource: emptyDirSource()}}})
 
 			msg := conflictingSelfMonitoringVolumes(t.Context(), nil, dk)
@@ -73,7 +73,7 @@ func TestConflictingSelfMonitoringVolumes(t *testing.T) {
 	})
 
 	t.Run("conflicting volume mount path", func(t *testing.T) {
-		for _, reserved := range prometheusmonitoring.SelfMonitoringVolumeMountPaths {
+		for _, reserved := range dynakube.SelfMonitoringVolumeMountPaths {
 			dk := newSelfMonitoringDK(dynakube.SelfMonitoringSpec{
 				Volumes:      types.Volumes{{Name: "custom", AllowedVolumeSource: emptyDirSource()}},
 				VolumeMounts: []corev1.VolumeMount{{Name: "custom", MountPath: reserved + "/nested"}},
@@ -93,9 +93,9 @@ func TestConflictingSelfMonitoringVolumes(t *testing.T) {
 	})
 
 	t.Run("rejected by the webhook", func(t *testing.T) {
-		dk := newSelfMonitoringDK(dynakube.SelfMonitoringSpec{Volumes: types.Volumes{{Name: prometheusmonitoring.TLSVolumeName, AllowedVolumeSource: emptyDirSource()}}})
+		dk := newSelfMonitoringDK(dynakube.SelfMonitoringSpec{Volumes: types.Volumes{{Name: consts.OTelTLSVolumeName, AllowedVolumeSource: emptyDirSource()}}})
 
-		assertDenied(t, []string{prometheusmonitoring.TLSVolumeName}, dk)
+		assertDenied(t, []string{consts.OTelTLSVolumeName}, dk)
 	})
 }
 

@@ -7,7 +7,6 @@ import (
 	"context"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/validation/volumes"
 )
 
@@ -30,7 +29,7 @@ func conflictingSelfMonitoringVolumes(_ context.Context, _ *Validator, dk *dynak
 		Subject:      "The DynaKube's selfMonitoring specification",
 		Volumes:      dk.Spec.SelfMonitoring.Volumes,
 		VolumeMounts: dk.Spec.SelfMonitoring.VolumeMounts,
-		Names:        prometheusmonitoring.SelfMonitoringVolumeNames,
-		MountPaths:   prometheusmonitoring.SelfMonitoringVolumeMountPaths,
+		Names:        dynakube.SelfMonitoringVolumeNames,
+		MountPaths:   dynakube.SelfMonitoringVolumeMountPaths,
 	})
 }

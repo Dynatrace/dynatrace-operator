@@ -18,6 +18,7 @@ import (
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -435,7 +436,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 
 		deploy := &appsv1.Deployment{}
 		require.NoError(t, mutateDeployment(deploy, s))
-		assert.NotContains(t, mountNames(deploy.Spec.Template.Spec.Containers[0].VolumeMounts), prometheusmonitoring.TLSVolumeName)
+		assert.NotContains(t, mountNames(deploy.Spec.Template.Spec.Containers[0].VolumeMounts), consts.OTelTLSVolumeName)
 		assert.Len(t, deploy.Spec.Template.Spec.Volumes, 1)
 	})
 }

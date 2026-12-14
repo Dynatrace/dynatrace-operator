@@ -5,29 +5,13 @@ package prometheusmonitoring
 
 import "github.com/Dynatrace/dynatrace-operator/pkg/consts"
 
-const (
-	ConfigVolumeName = "dynatrace-otel-config"
-	ConfigMountDir   = "/conf"
-
-	CACertsVolumeName  = "cacerts"
-	TrustedCAMountPath = "/tls/custom/cacerts"
-	TokenVolumeName    = "dt-token"
-	TokenMountPath     = consts.DTComponentsSecretsRootDir + "/tokens"
-
-	TLSVolumeName = "dynatrace-tls"
-	TLSMountPath  = "/tls/auto"
-)
-
 var (
-	GatewayVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName, TLSVolumeName}
-	GatewayVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath, TLSMountPath}
+	GatewayVolumeNames      = []string{consts.OTelConfigVolumeName, consts.OTelTokenVolumeName, consts.OTelCACertsVolumeName, consts.OTelTLSVolumeName}
+	GatewayVolumeMountPaths = []string{consts.OTelConfigMountDir, consts.OTelTokenMountPath, consts.OTelTrustedCAMountPath, consts.OTelTLSMountPath}
 
-	ScraperVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
-	ScraperVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}
+	ScraperVolumeNames      = []string{consts.OTelConfigVolumeName, consts.OTelTLSVolumeName}
+	ScraperVolumeMountPaths = []string{consts.OTelConfigMountDir, consts.OTelTLSMountPath}
 
-	SelfMonitoringVolumeNames      = []string{ConfigVolumeName, TokenVolumeName, CACertsVolumeName, TLSVolumeName}
-	SelfMonitoringVolumeMountPaths = []string{ConfigMountDir, TokenMountPath, TrustedCAMountPath, TLSMountPath}
-
-	TargetAllocatorVolumeNames      = []string{ConfigVolumeName, TLSVolumeName}
-	TargetAllocatorVolumeMountPaths = []string{ConfigMountDir, TLSMountPath}
+	TargetAllocatorVolumeNames      = []string{consts.OTelConfigVolumeName, consts.OTelTLSVolumeName}
+	TargetAllocatorVolumeMountPaths = []string{consts.OTelConfigMountDir, consts.OTelTLSMountPath}
 )

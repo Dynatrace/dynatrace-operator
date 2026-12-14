@@ -13,8 +13,8 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
@@ -497,7 +497,7 @@ func TestBuildVolumes(t *testing.T) {
 
 		require.Len(t, volumes, 2)
 		tokenVolume := volumes[1]
-		assert.Equal(t, prometheusmonitoring.TokenVolumeName, tokenVolume.Name)
+		assert.Equal(t, consts.OTelTokenVolumeName, tokenVolume.Name)
 		require.NotNil(t, tokenVolume.Projected)
 		assert.Equal(t, int32(288), *tokenVolume.Projected.DefaultMode)
 		assert.Equal(t, testName, tokenVolume.Projected.Sources[0].Secret.Name)
@@ -507,7 +507,7 @@ func TestBuildVolumes(t *testing.T) {
 			assert.Empty(t, m.SubPath, m.Name)
 		}
 
-		assert.Contains(t, mounts, corev1.VolumeMount{Name: prometheusmonitoring.TokenVolumeName, MountPath: prometheusmonitoring.TokenMountPath, ReadOnly: true})
+		assert.Contains(t, mounts, corev1.VolumeMount{Name: consts.OTelTokenVolumeName, MountPath: consts.OTelTokenMountPath, ReadOnly: true})
 	})
 
 	t.Run("trusted CAs and user volumes are added", func(t *testing.T) {
@@ -523,12 +523,12 @@ func TestBuildVolumes(t *testing.T) {
 		mounts := buildVolumeMounts(s)
 
 		require.Len(t, volumes, 4)
-		assert.Equal(t, prometheusmonitoring.CACertsVolumeName, volumes[2].Name)
+		assert.Equal(t, consts.OTelCACertsVolumeName, volumes[2].Name)
 		require.NotNil(t, volumes[2].ConfigMap)
 		assert.Equal(t, "my-cas", volumes[2].ConfigMap.Name)
 		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}}, volumes[2].ConfigMap.Items)
 		assert.Equal(t, userVolume, volumes[3])
-		assert.Contains(t, mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
+		assert.Contains(t, mounts, corev1.VolumeMount{Name: consts.OTelCACertsVolumeName, MountPath: consts.OTelTrustedCAMountPath, ReadOnly: true})
 		assert.Contains(t, mounts, userMount)
 	})
 
@@ -536,11 +536,11 @@ func TestBuildVolumes(t *testing.T) {
 		s := newTestScope(newTestDynaKube())
 
 		for _, v := range buildVolumes(s) {
-			assert.NotEqual(t, prometheusmonitoring.CACertsVolumeName, v.Name)
+			assert.NotEqual(t, consts.OTelCACertsVolumeName, v.Name)
 		}
 
 		for _, m := range buildVolumeMounts(s) {
-			assert.NotEqual(t, prometheusmonitoring.CACertsVolumeName, m.Name)
+			assert.NotEqual(t, consts.OTelCACertsVolumeName, m.Name)
 		}
 	})
 }
@@ -577,9 +577,9 @@ func TestTLS(t *testing.T) {
 
 		podSpec := getObject(t, c, &appsv1.Deployment{}).Spec.Template.Spec
 		require.Len(t, podSpec.Volumes, 3)
-		assert.Equal(t, prometheusmonitoring.TLSVolumeName, podSpec.Volumes[2].Name)
+		assert.Equal(t, consts.OTelTLSVolumeName, podSpec.Volumes[2].Name)
 		assert.Equal(t, testTLSSecretName, podSpec.Volumes[2].Secret.SecretName)
-		assert.Contains(t, podSpec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+		assert.Contains(t, podSpec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: consts.OTelTLSVolumeName, MountPath: consts.OTelTLSMountPath, ReadOnly: true})
 	})
 
 	t.Run("trusted CAs keep the exporter CA next to TLS", func(t *testing.T) {
@@ -599,8 +599,8 @@ func TestTLS(t *testing.T) {
 			names = append(names, v.Name)
 		}
 
-		assert.Contains(t, names, prometheusmonitoring.CACertsVolumeName)
-		assert.Contains(t, names, prometheusmonitoring.TLSVolumeName)
+		assert.Contains(t, names, consts.OTelCACertsVolumeName)
+		assert.Contains(t, names, consts.OTelTLSVolumeName)
 	})
 
 	t.Run("switching to off removes the certificate and the TLS config, switching back restores them", func(t *testing.T) {

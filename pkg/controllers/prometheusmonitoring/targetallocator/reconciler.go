@@ -14,6 +14,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
@@ -191,9 +192,9 @@ func buildHTTPSConfig(dk *dynakube.DynaKube) *HTTPSConfig {
 	return &HTTPSConfig{
 		Enabled:         true,
 		ListenAddr:      ":8443",
-		TLSCertFilePath: filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
-		TLSKeyFilePath:  filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
-		CAFilePath:      filepath.Join(prometheusmonitoring.TLSMountPath, tls.CAKey),
+		TLSCertFilePath: filepath.Join(consts.OTelTLSMountPath, corev1.TLSCertKey),
+		TLSKeyFilePath:  filepath.Join(consts.OTelTLSMountPath, corev1.TLSPrivateKeyKey),
+		CAFilePath:      filepath.Join(consts.OTelTLSMountPath, tls.CAKey),
 	}
 }
 
@@ -382,7 +383,7 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 func buildVolumes(s *reconcileScope) []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
-			Name: prometheusmonitoring.ConfigVolumeName,
+			Name: consts.OTelConfigVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name: s.Spec.GetDeploymentName(),
 				Items: []corev1.KeyToPath{
@@ -395,7 +396,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 	if s.DynaKube.IsTLSAutomatic() {
 		volumes = append(volumes, corev1.Volume{
-			Name: prometheusmonitoring.TLSVolumeName,
+			Name: consts.OTelTLSVolumeName,
 			Secret: &corev1.SecretVolumeSource{
 				SecretName: s.Spec.GetTLSSecretName(),
 				// Group-readable, the file holds the private key.
@@ -409,11 +410,11 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 func buildVolumeMounts(dk *dynakube.DynaKube) []corev1.VolumeMount {
 	mounts := []corev1.VolumeMount{
-		{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
+		{Name: consts.OTelConfigVolumeName, MountPath: consts.OTelConfigMountDir, ReadOnly: true},
 	}
 
 	if dk.IsTLSAutomatic() {
-		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+		mounts = append(mounts, corev1.VolumeMount{Name: consts.OTelTLSVolumeName, MountPath: consts.OTelTLSMountPath, ReadOnly: true})
 	}
 
 	return mounts
@@ -432,7 +433,7 @@ func buildTelemetryTLSEnv(dk *dynakube.DynaKube) []corev1.EnvVar {
 		return nil
 	}
 
-	files := otelcfg.NewTelemetryTLS(prometheusmonitoring.TLSMountPath)
+	files := otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath)
 
 	return []corev1.EnvVar{
 		{Name: "OTEL_EXPORTER_OTLP_CERTIFICATE", Value: files.CAFile},

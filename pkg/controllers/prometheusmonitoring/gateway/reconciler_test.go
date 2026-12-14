@@ -18,6 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
@@ -295,7 +296,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 
 		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
 
-		assert.NotContains(t, mountNames(buildVolumeMounts(s)), prometheusmonitoring.TLSVolumeName)
+		assert.NotContains(t, mountNames(buildVolumeMounts(s)), consts.OTelTLSVolumeName)
 	})
 }
 
