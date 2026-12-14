@@ -65,3 +65,14 @@ func TestLogger(t *testing.T) {
 		assert.NotContains(t, logBuffer.String(), "dpanic")
 	})
 }
+
+func TestAudit(t *testing.T) {
+	logBuffer := bytes.Buffer{}
+	log := createLogger(NewPrettyLogWriter(WithWriter(&logBuffer)), zapcore.InfoLevel)
+
+	log.Audit("audit message", "key", "value")
+
+	assert.Contains(t, logBuffer.String(), "audit message")
+	assert.Contains(t, logBuffer.String(), `"audit":"true"`)
+	assert.Contains(t, logBuffer.String(), `"key":"value"`)
+}
