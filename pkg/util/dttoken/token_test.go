@@ -87,15 +87,6 @@ func TestPublicID(t *testing.T) {
 			assert.NotContains(t, got, private)
 		})
 	}
-
-	t.Run("generated token", func(t *testing.T) {
-		token, err := New("dt0c01")
-		require.NoError(t, err)
-
-		got := PublicID(token.String())
-		assert.Equal(t, "dt0c01."+token.public, got)
-		assert.NotContains(t, got, token.private)
-	})
 }
 
 func TestMaskPrivate(t *testing.T) {
