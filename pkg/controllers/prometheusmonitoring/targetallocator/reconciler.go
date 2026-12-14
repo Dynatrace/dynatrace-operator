@@ -146,7 +146,7 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 			ScrapeConfigNamespaceSelector:   s.Spec.CustomResourceNamespaceSelector,
 			ProbeSelector:                   s.Spec.CustomResourceSelector,
 			ProbeNamespaceSelector:          s.Spec.CustomResourceNamespaceSelector,
-			DenyFSAccessThroughSMs:          s.Spec.IsFSAccessDenied(),
+			DenyFSAccessThroughSMs:          *s.Spec.DenyFSAccessThroughSMs,
 		},
 		Telemetry: buildTelemetry(s.DynaKube),
 	}

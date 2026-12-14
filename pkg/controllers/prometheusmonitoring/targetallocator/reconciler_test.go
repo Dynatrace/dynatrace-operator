@@ -60,6 +60,7 @@ func newTestPM(name, namespace string) *prometheusmonitoring.PrometheusMonitorin
 		Name: name, Namespace: namespace, UID: types.UID("pm-uid"),
 		Spec: prometheusmonitoring.PrometheusMonitoringSpec{
 			TargetAllocator: prometheusmonitoring.TargetAllocatorSpec{
+				DenyFSAccessThroughSMs: new(true),
 				Resources: corev1.ResourceRequirements{
 					Limits: corev1.ResourceList{
 						corev1.ResourceMemory: resource.MustParse("250Mi"),
@@ -159,7 +160,8 @@ func TestReconcileConfigMap(t *testing.T) {
 		existing := &corev1.ConfigMap{
 			Name:      s.Spec.GetDeploymentName(),
 			Namespace: pm.Namespace,
-			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"}}
+			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"},
+		}
 		c := fake.NewClient(existing)
 		r := &Reconciler{Client: c}
 
@@ -366,7 +368,8 @@ func TestReconcileService(t *testing.T) {
 		existing := &corev1.Service{
 			Name:      s.Spec.GetDeploymentName(),
 			Namespace: pm.Namespace,
-			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"}}
+			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"},
+		}
 		c := fake.NewClient(existing)
 		r := &Reconciler{Client: c}
 
