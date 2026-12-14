@@ -318,6 +318,7 @@ func markRolloutComplete(t *testing.T, ctx context.Context, clt client.Client, d
 	sts.Status.ObservedGeneration = sts.Generation
 	sts.Status.Replicas = desired
 	sts.Status.ReadyReplicas = desired
+	sts.Status.UpdatedReplicas = desired
 	require.NoError(t, clt.Status().Update(ctx, sts))
 }
 

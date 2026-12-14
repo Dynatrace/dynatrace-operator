@@ -165,11 +165,20 @@ func TestIsRolloutComplete(t *testing.T) {
 			expected: false,
 		},
 		{
+			name: "updated replicas",
+			statefulSet: &appsv1.StatefulSet{
+				Generation: 2,
+				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 1},
+			},
+			expected: false,
+		},
+		{
 			name: "returns true when generation observed and all replicas ready",
 			statefulSet: &appsv1.StatefulSet{
 				Generation: 2,
 				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
-				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 2},
 			},
 			expected: true,
 		},

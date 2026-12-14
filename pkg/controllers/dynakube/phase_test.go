@@ -95,6 +95,7 @@ func createStatefulset(namespace, name string, replicas, readyReplicas int32) *a
 		Status: appsv1.StatefulSetStatus{
 			Replicas:           replicas,
 			ReadyReplicas:      readyReplicas,
+			UpdatedReplicas:    readyReplicas,
 			ObservedGeneration: 1,
 		},
 	}
@@ -293,7 +294,7 @@ func createSelfMonDeployment(namespace, name string, replicas, readyReplicas, ge
 		Namespace:  namespace,
 		Generation: int64(generation),
 		Spec:       appsv1.DeploymentSpec{Replicas: &replicas},
-		Status:     appsv1.DeploymentStatus{ReadyReplicas: readyReplicas, ObservedGeneration: 1},
+		Status:     appsv1.DeploymentStatus{ReadyReplicas: readyReplicas, UpdatedReplicas: readyReplicas, ObservedGeneration: 1},
 	}
 }
 
@@ -638,7 +639,8 @@ func createDeployment(dk *dynakube.DynaKube, replicas, readyReplicas int32) *app
 			Replicas: &replicas,
 		},
 		Status: appsv1.DeploymentStatus{
-			ReadyReplicas: readyReplicas,
+			ReadyReplicas:   readyReplicas,
+			UpdatedReplicas: readyReplicas,
 		},
 	}
 }

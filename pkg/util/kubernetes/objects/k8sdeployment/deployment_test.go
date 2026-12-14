@@ -77,10 +77,18 @@ func TestIsRolloutComplete(t *testing.T) {
 			want: false,
 		},
 		{
+			name: "updated replicas",
+			deploy: &appsv1.Deployment{
+				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
+				Status: appsv1.DeploymentStatus{ReadyReplicas: 2, UpdatedReplicas: 1},
+			},
+			want: false,
+		},
+		{
 			name: "generation observed and replicas ready",
 			deploy: &appsv1.Deployment{
 				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 2},
+				Status: appsv1.DeploymentStatus{ReadyReplicas: 2, UpdatedReplicas: 2},
 			},
 			want: true,
 		},
