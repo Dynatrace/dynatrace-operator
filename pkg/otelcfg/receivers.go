@@ -42,7 +42,7 @@ type timerHistogramMapping struct {
 
 func (b *Builder) OTLPReceiver(protocol string, port int, opts ReceiverOpts) *Builder {
 	return b.Receiver(OTLPID, map[string]any{"protocols": map[string]any{
-		protocol: buildReceiverConfig(port, opts),
+		protocol: ReceiverConfig(port, opts),
 	}})
 }
 
@@ -50,21 +50,21 @@ func (b *Builder) ReceiverForProtocol(protocol Protocol, opts ReceiverOpts) *Bui
 	switch protocol {
 	case OTLPProtocol:
 		return b.Receiver(OTLPID, map[string]any{"protocols": map[string]any{
-			"grpc": buildReceiverConfig(OTLPReceiverGRPCPort, opts),
-			"http": buildReceiverConfig(OTLPReceiverHTTPPort, opts),
+			"grpc": ReceiverConfig(OTLPReceiverGRPCPort, opts),
+			"http": ReceiverConfig(OTLPReceiverHTTPPort, opts),
 		}})
 	// zipkin https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.157.0/receiver/zipkinreceiver/factory.go#L25
 	// jaeger https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.157.0/receiver/jaegerreceiver/factory.go#L31
 	// only support traces.
 	case JaegerProtocol:
 		return b.Receiver(JaegerID, map[string]any{"protocols": map[string]any{
-			"grpc":           buildReceiverConfig(JaegerReceiverGRPCPort, opts),
-			"thrift_binary":  buildReceiverConfig(JaegerReceiverThriftBinaryPort, ReceiverOpts{}),
-			"thrift_compact": buildReceiverConfig(JaegerReceiverThriftCompactPort, ReceiverOpts{}),
-			"thrift_http":    buildReceiverConfig(JaegerReceiverThriftHTTPPort, opts),
+			"grpc":           ReceiverConfig(JaegerReceiverGRPCPort, opts),
+			"thrift_binary":  ReceiverConfig(JaegerReceiverThriftBinaryPort, ReceiverOpts{}),
+			"thrift_compact": ReceiverConfig(JaegerReceiverThriftCompactPort, ReceiverOpts{}),
+			"thrift_http":    ReceiverConfig(JaegerReceiverThriftHTTPPort, opts),
 		}}, pipeline.SignalTraces)
 	case ZipkinProtocol:
-		return b.Receiver(ZipkinID, buildReceiverConfig(ZipkinReceiverPort, opts), pipeline.SignalTraces)
+		return b.Receiver(ZipkinID, ReceiverConfig(ZipkinReceiverPort, opts), pipeline.SignalTraces)
 	// statsd https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.157.0/receiver/statsdreceiver/factory.go#L31
 	// only supports metrics.
 	case StatsdProtocol:
@@ -87,7 +87,8 @@ func (b *Builder) ReceiverForProtocol(protocol Protocol, opts ReceiverOpts) *Bui
 	return b
 }
 
-func buildReceiverConfig(port int, opts ReceiverOpts) map[string]any {
+// ReceiverConfig builds the config of a receiver listening on the given port, enabling (m)TLS for the options that are set.
+func ReceiverConfig(port int, opts ReceiverOpts) map[string]any {
 	// https://github.com/open-telemetry/opentelemetry-collector/blob/v0.157.0/config/confighttp/server.go#L38
 	cfg := map[string]any{
 		"endpoint": Endpoint(port),

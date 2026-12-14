@@ -7,7 +7,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strconv"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
@@ -63,7 +62,7 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 		Receivers: map[component.ID]component.Config{
 			otlpID: map[string]any{
 				"protocols": map[string]any{
-					"http": buildReceiverHTTP(data.TLS),
+					"http": otelcfg.ReceiverConfig(dynakube.SelfMonitoringOTLPHTTPPort, data.TLS),
 				},
 			},
 		},
@@ -115,31 +114,6 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 		metrics := cfg.Service.Pipelines[metricsSignalID]
 		metrics.Processors = append(metrics.Processors, resourceAttrsID)
 	}
-
-	return cfg
-}
-
-func buildReceiverHTTP(opts otelcfg.ReceiverOpts) map[string]any {
-	cfg := map[string]any{
-		"endpoint": "${env:MY_POD_IP}:" + strconv.Itoa(dynakube.SelfMonitoringOTLPHTTPPort),
-	}
-
-	if opts.CertFile == "" && opts.KeyFile == "" {
-		return cfg
-	}
-
-	tls := map[string]any{
-		"cert_file":       opts.CertFile,
-		"key_file":        opts.KeyFile,
-		"reload_interval": opts.ReloadInterval,
-	}
-
-	if opts.ClientCAFile != "" {
-		tls["client_ca_file"] = opts.ClientCAFile
-		tls["client_ca_file_reload"] = true
-	}
-
-	cfg["tls"] = tls
 
 	return cfg
 }
