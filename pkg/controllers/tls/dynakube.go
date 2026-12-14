@@ -33,6 +33,7 @@ const (
 // The CA exists in every TLS mode. Only unexpected errors, like Kubernetes API errors, are returned.
 func VerifyCA(ctx context.Context, clt client.Client, dk *dynakube.DynaKube) error {
 	log := logd.FromContext(ctx)
+	log.Audit("TLS mode is " + string(dk.TLSMode()))
 
 	if dk.IsTLSOff() {
 		dk.Status.CA.PublicHash = ""
