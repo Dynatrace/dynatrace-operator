@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
@@ -480,6 +481,29 @@ func TestNoProxyEnvVar(t *testing.T) {
 		noProxy := k8senv.Find(envVars, "NO_PROXY")
 		require.NotNil(t, noProxy)
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default", noProxy.Value)
+	})
+
+	t.Run("proxy enabled with self-monitoring", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Name:      "dynakube",
+			Namespace: "dynatrace",
+			Spec: dynakube.DynaKubeSpec{
+				Proxy:          &apitypes.ValueSource{Value: "http://proxy:8080"},
+				SelfMonitoring: &dynakube.SelfMonitoringSpec{},
+			},
+		}
+
+		rs := &reconcileScope{
+			Spec: &prometheusmonitoring.Gateway{
+				GatewaySpec: &prometheusmonitoring.GatewaySpec{},
+			},
+			DynaKube: dk,
+		}
+
+		envVars := buildEnv(rs)
+		noProxy := k8senv.Find(envVars, "NO_PROXY")
+		require.NotNil(t, noProxy)
+		assert.Contains(t, strings.Split(noProxy.Value, ","), dk.SelfMonitoringName())
 	})
 
 	t.Run("proxy disabled", func(t *testing.T) {
