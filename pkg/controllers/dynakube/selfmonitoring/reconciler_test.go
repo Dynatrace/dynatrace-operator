@@ -282,6 +282,23 @@ func TestCleanup(t *testing.T) {
 		require.ErrorIs(t, NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk), boom)
 		assert.True(t, meta.IsStatusConditionTrue(dk.Status.Conditions, dynakube.SelfMonitoringAvailable))
 	})
+
+	t.Run("names each failed object in the error", func(t *testing.T) {
+		dk := newTestDynaKube()
+		dk.Spec.SelfMonitoring = nil
+		meta.SetStatusCondition(&dk.Status.Conditions, metav1.Condition{Type: dynakube.SelfMonitoringAvailable, Status: metav1.ConditionTrue, Reason: status.ReasonAvailable})
+		c := fake.NewClientWithInterceptors(interceptor.Funcs{
+			Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error {
+				return errors.New("boom")
+			},
+		})
+
+		err := NewReconciler(c, c, testNamespace).Reconcile(t.Context(), nil, dk)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "*v1.Secret "+dk.SelfMonitoringTLSSecretName())
+		assert.Contains(t, err.Error(), "*v1.Deployment "+dk.SelfMonitoringName())
+	})
 }
 
 func TestReconcileConfigMap(t *testing.T) {

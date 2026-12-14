@@ -593,7 +593,7 @@ func (r *Reconciler) cleanup(ctx context.Context, dk *dynakube.DynaKube) error {
 
 	for _, obj := range objects {
 		if err := r.client.Delete(ctx, obj); err != nil && !k8serrors.IsNotFound(err) {
-			errs = append(errs, fmt.Errorf("delete %T %s: %w", obj, name, err))
+			errs = append(errs, fmt.Errorf("delete %T %s: %w", obj, obj.GetName(), err))
 		}
 	}
 
