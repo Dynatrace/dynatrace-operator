@@ -61,10 +61,11 @@ func (b *Builder) SelfMonitoring(endpoint string, tls TelemetryTLS) *Builder {
 	return b
 }
 
-// NewTelemetryTLS returns the telemetry TLS files of a mounted kubernetes.io/tls Secret that also has the ca.crt key.
-func NewTelemetryTLS(dir string) TelemetryTLS {
+// NewTelemetryTLS returns the telemetry TLS files of a mounted kubernetes.io/tls Secret that also has the caKey data key.
+// The key is passed in, as the package defining it depends on this one.
+func NewTelemetryTLS(dir, caKey string) TelemetryTLS {
 	return TelemetryTLS{
-		CAFile:   filepath.Join(dir, "ca.crt"),
+		CAFile:   filepath.Join(dir, caKey),
 		CertFile: filepath.Join(dir, corev1.TLSCertKey),
 		KeyFile:  filepath.Join(dir, corev1.TLSPrivateKeyKey),
 	}

@@ -433,7 +433,7 @@ func buildTelemetryTLSEnv(dk *dynakube.DynaKube) []corev1.EnvVar {
 		return nil
 	}
 
-	files := otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath)
+	files := otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath, tls.CAKey)
 
 	return []corev1.EnvVar{
 		{Name: "OTEL_EXPORTER_OTLP_CERTIFICATE", Value: files.CAFile},

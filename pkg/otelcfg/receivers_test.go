@@ -85,3 +85,13 @@ func TestReceiverConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestNewTelemetryTLS(t *testing.T) {
+	tls := NewTelemetryTLS("/tls/auto", "ca.crt")
+
+	assert.Equal(t, TelemetryTLS{
+		CAFile:   "/tls/auto/ca.crt",
+		CertFile: "/tls/auto/tls.crt",
+		KeyFile:  "/tls/auto/tls.key",
+	}, tls)
+}

@@ -199,7 +199,7 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 		data.SelfMonitoringEndpoint = dk.SelfMonitoringOTLPEndpoint()
 
 		if dk.IsTLSAutomatic() {
-			data.SelfMonitoringTLS = otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath)
+			data.SelfMonitoringTLS = otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath, tls.CAKey)
 		}
 	}
 
