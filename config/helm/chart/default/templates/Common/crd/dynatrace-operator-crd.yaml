@@ -7445,6 +7445,8 @@ spec:
                     type: object
                   platform:
                     type: boolean
+                  publicID:
+                    type: string
                 type: object
               ca:
                 properties:
@@ -7504,6 +7506,11 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              dataIngestToken:
+                properties:
+                  publicID:
+                    type: string
+                type: object
               extensions:
                 properties:
                   image:

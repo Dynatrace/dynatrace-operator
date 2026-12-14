@@ -36,6 +36,7 @@ import (
 	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/mapper"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/dttoken"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -396,10 +397,16 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 
 	tokens, err := tokenReader.ReadAndVerifyTokens(ctx)
 	if err != nil {
+		dk.Status.APIToken.PublicID = ""
+		dk.Status.DataIngestToken.PublicID = ""
+
 		controller.setConditionTokenError(dk, err)
 
 		return nil, err
 	}
+
+	dk.Status.APIToken.PublicID = dttoken.PublicID(tokens.APIToken().Value)
+	dk.Status.DataIngestToken.PublicID = dttoken.PublicID(tokens.DataIngestToken().Value)
 
 	controller.tokens = tokens
 

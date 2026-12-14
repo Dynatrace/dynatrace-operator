@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -18,6 +19,19 @@ const (
 // https://docs.dynatrace.com/docs/dynatrace-api/basics/dynatrace-api-authentication
 
 const PlatformPrefix = "dt0s16"
+
+// Detect Dynatrace tokens in the format of <prefix>.<public>.<private>:
+//   - Prefix is expected to have at least 5 alphanum characters.
+//   - Public part can either have 8 or 24 base32 characters.
+//   - Private part is 64 base32 characters.
+const tokenPattern = `([a-z0-9]{5,}\.(?:[A-Z0-7]{8}|[A-Z0-7]{24}))\.[A-Z0-7]{64}`
+
+var (
+	// embeddedTokenRegex finds tokens anywhere in a text.
+	embeddedTokenRegex = regexp.MustCompile(tokenPattern)
+	// exactTokenRegex only matches if the whole value is a token.
+	exactTokenRegex = regexp.MustCompile(`^` + tokenPattern + `$`)
+)
 
 // Token represents a legacy Dynatrace access token.
 //
@@ -60,4 +74,21 @@ func generateRandom(size int) (string, error) {
 
 func IsPlatform(token string) bool {
 	return strings.HasPrefix(token, PlatformPrefix)
+}
+
+// MaskPrivate replaces the private portion of every Dynatrace token found in text with "***",
+// keeping the public ID visible.
+func MaskPrivate(text string) string {
+	return embeddedTokenRegex.ReplaceAllString(text, "${1}.***")
+}
+
+// PublicID takes a Dynatrace token as input and returns the non-sensitive identifier (<prefix>.<public>) of a Dynatrace token.
+// It returns an empty string if the input is not a well-formed Dynatrace token.
+func PublicID(token string) string {
+	matches := exactTokenRegex.FindStringSubmatch(strings.TrimSpace(token))
+	if matches == nil {
+		return ""
+	}
+
+	return matches[1]
 }

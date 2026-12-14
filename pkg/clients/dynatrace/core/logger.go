@@ -14,6 +14,7 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/core/middleware"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/dttoken"
 )
 
 const (
@@ -94,22 +95,12 @@ func createLoggerArgs(requestBody []byte) func(resp *http.Response, responseBody
 	}
 }
 
-// Detect Dynatrace tokens in the format of <prefix>.<public>.<private>:
-//   - Prefix is expected to have at least 5 alphanum characters.
-//   - Public part can either have 8 or 24 base32 characters.
-//   - Private part is 64 base32 characters.
-var dtTokenRegex = regexp.MustCompile(`[a-z0-9]{5,}\.([A-Z0-7]{8}|[A-Z0-7]{24})\.[A-Z0-7]{64}`)
-
 // Detect JWT tokens
 var jwtBearerTokenRegex = regexp.MustCompile(`ey[A-Za-z0-9-_]+\.ey[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+`)
 
 func sanitizeBody(body []byte) string {
 	// Only hide private parts from output
-	sanitized := dtTokenRegex.ReplaceAllStringFunc(string(body), func(s string) string {
-		idx := strings.LastIndexByte(s, '.')
-
-		return s[:idx] + ".***"
-	})
+	sanitized := dttoken.MaskPrivate(string(body))
 
 	sanitized = jwtBearerTokenRegex.ReplaceAllStringFunc(sanitized, func(s string) string {
 		idx := strings.LastIndexByte(s, '.')

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -808,6 +809,102 @@ func TestGetDynakube(t *testing.T) {
 
 		assert.Nil(t, dk)
 		require.EqualError(t, err, "fake error")
+	})
+}
+
+func TestTokenIDsInStatus(t *testing.T) {
+	ctx := t.Context()
+	private := strings.Repeat("P", 64)
+	apiToken := "dt0c01.APITOKEN." + private
+	dataIngestToken := "dt0c01.INGESTTK." + private
+
+	newController := func(t *testing.T, objs ...client.Object) *Controller {
+		fakeClient := fake.NewClient(objs...)
+
+		mockedTokenClient := tokenclientmock.NewClient(t)
+		mockedTokenClient.EXPECT().GetScopes(anyCtx, mock.Anything).Return([]string{}, nil).Maybe()
+
+		return &Controller{
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: newClientFactory(&dynatrace.Client{Token: mockedTokenClient}),
+		}
+	}
+
+	t.Run("IDs are set even if scope verification fails", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data: map[string][]byte{
+				token.APIKey:        []byte(apiToken),
+				token.DataIngestKey: []byte(dataIngestToken),
+			},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err) // required scopes are missing
+		assert.Equal(t, "dt0c01.APITOKEN", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.INGESTTK", dk.Status.DataIngestToken.PublicID)
+	})
+
+	t.Run("data ingest token ID is empty if not provided", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(apiToken)},
+		})
+
+		_, _ = controller.setupTokensAndClient(ctx, dk)
+
+		assert.Equal(t, "dt0c01.APITOKEN", dk.Status.APIToken.PublicID)
+		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+	})
+
+	t.Run("IDs are cleared if the token secret can't be read", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+
+		_, err := newController(t).setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Empty(t, dk.Status.APIToken.PublicID)
+		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+	})
+
+	t.Run("IDs are cleared if the api token is missing from the secret", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.DataIngestKey: []byte(dataIngestToken)},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Empty(t, dk.Status.APIToken.PublicID)
+		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+	})
+
+	t.Run("malformed token has no ID", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte("malformed-secret")},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+
+		assert.Empty(t, dk.Status.APIToken.PublicID)
 	})
 }
 
