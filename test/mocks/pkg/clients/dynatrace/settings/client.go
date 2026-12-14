@@ -202,25 +202,25 @@ func (_c *Client_CreateLogMonitoringSetting_Call) RunAndReturn(run func(ctx cont
 	return _c
 }
 
-// CreateNetworkZoneObject provides a mock function for the type Client
-func (_mock *Client) CreateNetworkZoneObject(ctx context.Context, zone settings.NetworkZoneObject) (string, error) {
+// CreateNetworkZone provides a mock function for the type Client
+func (_mock *Client) CreateNetworkZone(ctx context.Context, zone settings.NetworkZone) (string, error) {
 	ret := _mock.Called(ctx, zone)
 
 	if len(ret) == 0 {
-		panic("no return value specified for CreateNetworkZoneObject")
+		panic("no return value specified for CreateNetworkZone")
 	}
 
 	var r0 string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, settings.NetworkZoneObject) (string, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, settings.NetworkZone) (string, error)); ok {
 		return returnFunc(ctx, zone)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, settings.NetworkZoneObject) string); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, settings.NetworkZone) string); ok {
 		r0 = returnFunc(ctx, zone)
 	} else {
 		r0 = ret.Get(0).(string)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, settings.NetworkZoneObject) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, settings.NetworkZone) error); ok {
 		r1 = returnFunc(ctx, zone)
 	} else {
 		r1 = ret.Error(1)
@@ -228,27 +228,27 @@ func (_mock *Client) CreateNetworkZoneObject(ctx context.Context, zone settings.
 	return r0, r1
 }
 
-// Client_CreateNetworkZoneObject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateNetworkZoneObject'
-type Client_CreateNetworkZoneObject_Call struct {
+// Client_CreateNetworkZone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateNetworkZone'
+type Client_CreateNetworkZone_Call struct {
 	*mock.Call
 }
 
-// CreateNetworkZoneObject is a helper method to define mock.On call
+// CreateNetworkZone is a helper method to define mock.On call
 //   - ctx context.Context
-//   - zone settings.NetworkZoneObject
-func (_e *Client_Expecter) CreateNetworkZoneObject(ctx any, zone any) *Client_CreateNetworkZoneObject_Call {
-	return &Client_CreateNetworkZoneObject_Call{Call: _e.mock.On("CreateNetworkZoneObject", ctx, zone)}
+//   - zone settings.NetworkZone
+func (_e *Client_Expecter) CreateNetworkZone(ctx any, zone any) *Client_CreateNetworkZone_Call {
+	return &Client_CreateNetworkZone_Call{Call: _e.mock.On("CreateNetworkZone", ctx, zone)}
 }
 
-func (_c *Client_CreateNetworkZoneObject_Call) Run(run func(ctx context.Context, zone settings.NetworkZoneObject)) *Client_CreateNetworkZoneObject_Call {
+func (_c *Client_CreateNetworkZone_Call) Run(run func(ctx context.Context, zone settings.NetworkZone)) *Client_CreateNetworkZone_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 settings.NetworkZoneObject
+		var arg1 settings.NetworkZone
 		if args[1] != nil {
-			arg1 = args[1].(settings.NetworkZoneObject)
+			arg1 = args[1].(settings.NetworkZone)
 		}
 		run(
 			arg0,
@@ -258,12 +258,12 @@ func (_c *Client_CreateNetworkZoneObject_Call) Run(run func(ctx context.Context,
 	return _c
 }
 
-func (_c *Client_CreateNetworkZoneObject_Call) Return(s string, err error) *Client_CreateNetworkZoneObject_Call {
+func (_c *Client_CreateNetworkZone_Call) Return(s string, err error) *Client_CreateNetworkZone_Call {
 	_c.Call.Return(s, err)
 	return _c
 }
 
-func (_c *Client_CreateNetworkZoneObject_Call) RunAndReturn(run func(ctx context.Context, zone settings.NetworkZoneObject) (string, error)) *Client_CreateNetworkZoneObject_Call {
+func (_c *Client_CreateNetworkZone_Call) RunAndReturn(run func(ctx context.Context, zone settings.NetworkZone) (string, error)) *Client_CreateNetworkZone_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -544,23 +544,23 @@ func (_c *Client_GetKSPMSettings_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
-// GetNetworkZoneObject provides a mock function for the type Client
-func (_mock *Client) GetNetworkZoneObject(ctx context.Context, networkZoneID string) (settings.NetworkZoneObject, error) {
+// GetNetworkZone provides a mock function for the type Client
+func (_mock *Client) GetNetworkZone(ctx context.Context, networkZoneID string) (settings.NetworkZone, error) {
 	ret := _mock.Called(ctx, networkZoneID)
 
 	if len(ret) == 0 {
-		panic("no return value specified for GetNetworkZoneObject")
+		panic("no return value specified for GetNetworkZone")
 	}
 
-	var r0 settings.NetworkZoneObject
+	var r0 settings.NetworkZone
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (settings.NetworkZoneObject, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) (settings.NetworkZone, error)); ok {
 		return returnFunc(ctx, networkZoneID)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string) settings.NetworkZoneObject); ok {
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) settings.NetworkZone); ok {
 		r0 = returnFunc(ctx, networkZoneID)
 	} else {
-		r0 = ret.Get(0).(settings.NetworkZoneObject)
+		r0 = ret.Get(0).(settings.NetworkZone)
 	}
 	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
 		r1 = returnFunc(ctx, networkZoneID)
@@ -570,19 +570,19 @@ func (_mock *Client) GetNetworkZoneObject(ctx context.Context, networkZoneID str
 	return r0, r1
 }
 
-// Client_GetNetworkZoneObject_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNetworkZoneObject'
-type Client_GetNetworkZoneObject_Call struct {
+// Client_GetNetworkZone_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetNetworkZone'
+type Client_GetNetworkZone_Call struct {
 	*mock.Call
 }
 
-// GetNetworkZoneObject is a helper method to define mock.On call
+// GetNetworkZone is a helper method to define mock.On call
 //   - ctx context.Context
 //   - networkZoneID string
-func (_e *Client_Expecter) GetNetworkZoneObject(ctx any, networkZoneID any) *Client_GetNetworkZoneObject_Call {
-	return &Client_GetNetworkZoneObject_Call{Call: _e.mock.On("GetNetworkZoneObject", ctx, networkZoneID)}
+func (_e *Client_Expecter) GetNetworkZone(ctx any, networkZoneID any) *Client_GetNetworkZone_Call {
+	return &Client_GetNetworkZone_Call{Call: _e.mock.On("GetNetworkZone", ctx, networkZoneID)}
 }
 
-func (_c *Client_GetNetworkZoneObject_Call) Run(run func(ctx context.Context, networkZoneID string)) *Client_GetNetworkZoneObject_Call {
+func (_c *Client_GetNetworkZone_Call) Run(run func(ctx context.Context, networkZoneID string)) *Client_GetNetworkZone_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -600,12 +600,12 @@ func (_c *Client_GetNetworkZoneObject_Call) Run(run func(ctx context.Context, ne
 	return _c
 }
 
-func (_c *Client_GetNetworkZoneObject_Call) Return(networkZoneObject settings.NetworkZoneObject, err error) *Client_GetNetworkZoneObject_Call {
-	_c.Call.Return(networkZoneObject, err)
+func (_c *Client_GetNetworkZone_Call) Return(networkZone settings.NetworkZone, err error) *Client_GetNetworkZone_Call {
+	_c.Call.Return(networkZone, err)
 	return _c
 }
 
-func (_c *Client_GetNetworkZoneObject_Call) RunAndReturn(run func(ctx context.Context, networkZoneID string) (settings.NetworkZoneObject, error)) *Client_GetNetworkZoneObject_Call {
+func (_c *Client_GetNetworkZone_Call) RunAndReturn(run func(ctx context.Context, networkZoneID string) (settings.NetworkZone, error)) *Client_GetNetworkZone_Call {
 	_c.Call.Return(run)
 	return _c
 }

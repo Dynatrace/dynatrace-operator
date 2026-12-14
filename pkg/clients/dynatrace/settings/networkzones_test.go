@@ -22,7 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGetNetworkZoneObject(t *testing.T) {
+func TestGetNetworkZone(t *testing.T) {
 	ctx := t.Context()
 
 	params := map[string]string{
@@ -38,15 +38,15 @@ func TestGetNetworkZoneObject(t *testing.T) {
 		request.EXPECT().Execute(new(getNetworkZonesResponse)).Run(injectResponse(getNetworkZonesResponse{
 			TotalCount: 1,
 			Items: []networkZoneItem{
-				{Value: NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2"}}},
+				{Value: NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2"}}},
 			},
 		})).Return(nil).Once()
 		apiClient.EXPECT().GET(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		zone, err := client.GetNetworkZoneObject(ctx, "zone-1")
+		zone, err := client.GetNetworkZone(ctx, "zone-1")
 		require.NoError(t, err)
-		assert.Equal(t, NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2"}}, zone)
+		assert.Equal(t, NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2"}}, zone)
 	})
 
 	t.Run("error from API", func(t *testing.T) {
@@ -57,9 +57,9 @@ func TestGetNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().GET(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		zone, err := client.GetNetworkZoneObject(ctx, "zone-1")
+		zone, err := client.GetNetworkZone(ctx, "zone-1")
 		require.Error(t, err)
-		assert.Equal(t, NetworkZoneObject{}, zone)
+		assert.Equal(t, NetworkZone{}, zone)
 	})
 
 	t.Run("network zone does not exist", func(t *testing.T) {
@@ -70,18 +70,18 @@ func TestGetNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().GET(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		zone, err := client.GetNetworkZoneObject(ctx, "zone-1")
+		zone, err := client.GetNetworkZone(ctx, "zone-1")
 		require.NoError(t, err)
-		assert.Equal(t, NetworkZoneObject{}, zone)
+		assert.Equal(t, NetworkZone{}, zone)
 	})
 
 	t.Run("empty networkZoneID", func(t *testing.T) {
 		apiClient := coremock.NewClient(t)
 
 		client := NewClient(apiClient)
-		zone, err := client.GetNetworkZoneObject(ctx, "")
+		zone, err := client.GetNetworkZone(ctx, "")
 		require.ErrorIs(t, err, errMissingNetworkZoneID)
-		assert.Equal(t, NetworkZoneObject{}, zone)
+		assert.Equal(t, NetworkZone{}, zone)
 	})
 
 	t.Run("response is cacheable only when the zone was found", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestGetNetworkZoneObject(t *testing.T) {
 	})
 }
 
-func TestGetNetworkZoneObjectCaching(t *testing.T) {
+func TestGetNetworkZoneCaching(t *testing.T) {
 	var calls atomic.Int32
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -115,36 +115,36 @@ func TestGetNetworkZoneObjectCaching(t *testing.T) {
 	ctx := t.Context()
 
 	// found is cached
-	zone, err := client.GetNetworkZoneObject(ctx, "zone-1")
+	zone, err := client.GetNetworkZone(ctx, "zone-1")
 	require.NoError(t, err)
 	assert.Equal(t, "zone-1", zone.ID)
 	assert.Equal(t, int32(1), calls.Load())
 
-	zone, err = client.GetNetworkZoneObject(ctx, "zone-1")
+	zone, err = client.GetNetworkZone(ctx, "zone-1")
 	require.NoError(t, err)
 	assert.Equal(t, "zone-1", zone.ID)
 	assert.Equal(t, int32(1), calls.Load(), "non-empty response must be served from cache")
 
 	// not found is not cached
-	zone, err = client.GetNetworkZoneObject(ctx, "zone-2")
+	zone, err = client.GetNetworkZone(ctx, "zone-2")
 	require.NoError(t, err)
 	assert.Empty(t, zone.ID)
 	assert.Equal(t, int32(2), calls.Load())
 
-	zone, err = client.GetNetworkZoneObject(ctx, "zone-2")
+	zone, err = client.GetNetworkZone(ctx, "zone-2")
 	require.NoError(t, err)
 	assert.Empty(t, zone.ID)
 	assert.Equal(t, int32(3), calls.Load(), "empty response must not be served from cache")
 }
 
-func TestCreateNetworkZoneObject(t *testing.T) {
+func TestCreateNetworkZone(t *testing.T) {
 	ctx := t.Context()
 
 	params := map[string]string{validateOnlyQueryParam: "false"}
 
-	matchBody := func(expected NetworkZoneObject) any {
+	matchBody := func(expected NetworkZone) any {
 		return mock.MatchedBy(func(arg any) bool {
-			body, ok := arg.([]postObjectsBody[NetworkZoneObject])
+			body, ok := arg.([]postObjectsBody[NetworkZone])
 
 			return ok && len(body) == 1 &&
 				body[0].SchemaID == networkZonesSchemaID &&
@@ -153,13 +153,13 @@ func TestCreateNetworkZoneObject(t *testing.T) {
 		})
 	}
 
-	newZone := NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone, AlternativeZones: []string{}}
+	newZone := NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone, AlternativeZones: []string{}}
 
 	t.Run("empty network zone ID", func(t *testing.T) {
 		apiClient := coremock.NewClient(t)
 
 		client := NewClient(apiClient)
-		objectID, err := client.CreateNetworkZoneObject(ctx, NetworkZoneObject{FallbackMode: FallbackModeNone})
+		objectID, err := client.CreateNetworkZone(ctx, NetworkZone{FallbackMode: FallbackModeNone})
 		require.ErrorIs(t, err, errMissingNetworkZoneID)
 		assert.Empty(t, objectID)
 	})
@@ -173,13 +173,13 @@ func TestCreateNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().POST(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		objectID, err := client.CreateNetworkZoneObject(ctx, NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone})
+		objectID, err := client.CreateNetworkZone(ctx, NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone})
 		require.NoError(t, err)
 		assert.Equal(t, "obj-123", objectID)
 	})
 
 	t.Run("sends all given fields", func(t *testing.T) {
-		full := NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2", "zone-3"}}
+		full := NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone, Description: "my zone", AlternativeZones: []string{"zone-2", "zone-3"}}
 
 		apiClient := coremock.NewClient(t)
 		request := coremock.NewRequest(t)
@@ -189,7 +189,7 @@ func TestCreateNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().POST(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		objectID, err := client.CreateNetworkZoneObject(ctx, full)
+		objectID, err := client.CreateNetworkZone(ctx, full)
 		require.NoError(t, err)
 		assert.Equal(t, "obj-123", objectID)
 	})
@@ -203,7 +203,7 @@ func TestCreateNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().POST(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		objectID, err := client.CreateNetworkZoneObject(ctx, NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone})
+		objectID, err := client.CreateNetworkZone(ctx, NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone})
 		require.Error(t, err)
 		assert.Empty(t, objectID)
 	})
@@ -217,21 +217,21 @@ func TestCreateNetworkZoneObject(t *testing.T) {
 		apiClient.EXPECT().POST(ctx, ObjectsPath).Return(request).Once()
 
 		client := NewClient(apiClient)
-		objectID, err := client.CreateNetworkZoneObject(ctx, NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone})
+		objectID, err := client.CreateNetworkZone(ctx, NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone})
 		require.ErrorAs(t, err, new(notSingleEntryError))
 		assert.Empty(t, objectID)
 	})
 }
 
-func TestNetworkZoneObjectJSON(t *testing.T) {
+func TestNetworkZoneJSON(t *testing.T) {
 	t.Run("empty description is omitted, alternative zones are an empty list", func(t *testing.T) {
-		body, err := json.Marshal(NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeNone, AlternativeZones: []string{}})
+		body, err := json.Marshal(NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone, AlternativeZones: []string{}})
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"id":"zone-1","fallbackMode":"NONE","alternativeZones":[]}`, string(body))
 	})
 
 	t.Run("all fields", func(t *testing.T) {
-		body, err := json.Marshal(NetworkZoneObject{ID: "zone-1", FallbackMode: FallbackModeAnyActiveGate, Description: "my zone", AlternativeZones: []string{"zone-2"}})
+		body, err := json.Marshal(NetworkZone{ID: "zone-1", FallbackMode: FallbackModeAnyActiveGate, Description: "my zone", AlternativeZones: []string{"zone-2"}})
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"id":"zone-1","fallbackMode":"ANY_ACTIVE_GATE","description":"my zone","alternativeZones":["zone-2"]}`, string(body))
 	})
