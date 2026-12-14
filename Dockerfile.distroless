@@ -1,7 +1,7 @@
 # Copyright Dynatrace LLC
 # SPDX-License-Identifier: Apache-2.0
 
-# PoC (ICP-11783): distroless operator image with a statically linked mount/umount from util-linux.
+# PoC (ICP-11783): distroless operator image with Debian's mount/umount packages on base-nossl (option C).
 # The rest of the Dockerfile is copied as-is.
 
 # check=skip=RedundantTargetPlatform
@@ -38,67 +38,45 @@ RUN --mount=type=cache,target="/root/.cache/go-build" \
 
 RUN cyclonedx-gomod app -licenses -assert-licenses -json -main cmd/ -output ./build/_output/bin/dynatrace-operator-bin-sbom.cdx.json
 
-# util-linux: static mount/umount, cross-compiled on $BUILDPLATFORM for $TARGETARCH
-FROM --platform=$BUILDPLATFORM debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS util-linux-build
+# util-linux: Debian's own mount/umount packages, downloaded on $BUILDPLATFORM for $TARGETARCH and unpacked into /rootfs.
+# Each package's control and md5sums go into the distroless package database (status.d), so scanners see the exact Debian packages.
+# The package versions are whatever Debian 13 has at build time.
+FROM --platform=$BUILDPLATFORM debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS util-linux-debs
 
-# renovate: datasource=github-tags depName=util-linux/util-linux extractVersion=^v(?<version>.*)$
-ARG UTIL_LINUX_VERSION=2.42.4
-ARG UTIL_LINUX_SHA256=fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec
 ARG TARGETARCH
 
-# crossbuild-essential-<arch> provides <triplet>-gcc for the target arch, also when it equals the build arch.
-# Debian calls ppc64le "ppc64el"; dpkg-architecture maps the Debian arch to the triplet for configure --host.
+# Debian calls ppc64le "ppc64el". No install scripts are needed for these packages.
+# Debian ships mount/umount setuid root; the CSI driver runs them as root, so the bit is removed (md5sums cover content only).
 RUN set -eux; \
     DEB_ARCH="$(echo "$TARGETARCH" | sed 's/^ppc64le$/ppc64el/')"; \
+    dpkg --add-architecture "$DEB_ARCH"; \
     apt-get update; \
-    apt-get install -y --no-install-recommends build-essential "crossbuild-essential-$DEB_ARCH" ca-certificates curl file xz-utils; \
-    rm -rf /var/lib/apt/lists/*; \
-    dpkg-architecture -a "$DEB_ARCH" -q DEB_HOST_GNU_TYPE 2>/dev/null > /configure-host
-
-WORKDIR /src
-
-# util-linux release directory is always major.minor, while the releases are major.minor.patch. However, patch releases omit .0. `cut` handles both cases.
-RUN set -eux; \
-    URL="https://www.kernel.org/pub/linux/utils/util-linux/v$(echo "$UTIL_LINUX_VERSION" | cut -d. -f1,2)/util-linux-${UTIL_LINUX_VERSION}.tar.xz"; \
-    curl -fsSL -o util-linux.tar.xz "$URL"; \
-    echo "${UTIL_LINUX_SHA256}  util-linux.tar.xz" | sha256sum -c -; \
-    tar xf util-linux.tar.xz --strip-components=1; \
-    rm util-linux.tar.xz; \
-    mkdir -p /out/licenses; \
-    printf 'util-linux %s (static mount, umount)\nsource: %s\nsha256: %s\n' "$UTIL_LINUX_VERSION" "$URL" "$UTIL_LINUX_SHA256" > /out/licenses/SOURCE; \
-    V="$UTIL_LINUX_VERSION"; \
-    printf '{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":"util-linux (static mount, umount)","version":"%s"}},"components":[{"type":"application","bom-ref":"pkg:generic/util-linux@%s","name":"util-linux","version":"%s","purl":"pkg:generic/util-linux@%s","cpe":"cpe:2.3:a:kernel:util-linux:%s:*:*:*:*:*:*:*","licenses":[{"expression":"GPL-2.0-or-later AND LGPL-2.1-or-later"}],"externalReferences":[{"type":"distribution","url":"%s","hashes":[{"alg":"SHA-256","content":"%s"}]}]}]}\n' \
-      "$V" "$V" "$V" "$V" "$V" "$URL" "$UTIL_LINUX_SHA256" > /out/util-linux-sbom.cdx.json
-
-# LDFLAGS=-s strips binaries at link time, --disable-shared skips building the unused libmount.so/libblkid.so, --disable-nls avoids gettext support
-# --host: cross-compile to build programs to run on HOST
-RUN set -eux; \
-    LDFLAGS=-s ./configure --host="$(cat /configure-host)" \
-      --disable-all-programs \
-      --enable-libblkid --enable-libmount --enable-mount \
-      --enable-static-programs=mount,umount \
-      --disable-shared --disable-nls; \
-    make -j"$(nproc)" mount.static umount.static; \
-    cp mount.static /out/mount; \
-    cp umount.static /out/umount; \
-    cp COPYING /out/licenses/; \
-    cp -r Documentation/licenses /out/licenses/texts; \
-    file /out/mount /out/umount; \
-    if file /out/mount /out/umount | grep -v 'statically linked'; then echo "mount/umount are not statically linked" >&2; exit 1; fi
+    mkdir -p /debs /rootfs/var/lib/dpkg/status.d; \
+    cd /debs; \
+    apt-get download "mount:$DEB_ARCH" "libmount1:$DEB_ARCH" "libblkid1:$DEB_ARCH" \
+        "libsmartcols1:$DEB_ARCH" "libselinux1:$DEB_ARCH" "libpcre2-8-0:$DEB_ARCH"; \
+    for deb in *.deb; do \
+        pkg="$(dpkg-deb -f "$deb" Package)"; \
+        printf '%s %s depends on: %s %s\n' "$pkg" "$(dpkg-deb -f "$deb" Version)" "$(dpkg-deb -f "$deb" Pre-Depends)" "$(dpkg-deb -f "$deb" Depends)"; \
+        dpkg-deb -x "$deb" /rootfs; \
+        dpkg-deb --ctrl-tarfile "$deb" | tar -xO ./control > "/rootfs/var/lib/dpkg/status.d/$pkg"; \
+        dpkg-deb --ctrl-tarfile "$deb" | tar -xO ./md5sums > "/rootfs/var/lib/dpkg/status.d/$pkg.md5sums"; \
+    done; \
+    rm -rf /var/lib/apt/lists/* /debs; \
+    chmod u-s,g-s /rootfs/usr/bin/mount /rootfs/usr/bin/umount
 
 # platform is required, otherwise the copy command will copy the wrong architecture files, don't trust GitHub Actions linting warnings
-FROM --platform=$TARGETPLATFORM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+FROM --platform=$TARGETPLATFORM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5
 
 # operator binary + sbom
 COPY --from=operator-build /app/build/_output/bin /usr/local/bin
 
-# static mount/umount (used by k8s.io/mount-utils in the CSI driver), plus a CycloneDX SBOM for them:
-# they don't come from a package manager, so image scanners can't see them otherwise
-COPY --from=util-linux-build /out/mount /out/umount /out/util-linux-sbom.cdx.json /usr/local/bin/
+# Debian's mount/umount (/usr/bin, used by k8s.io/mount-utils in the CSI driver through PATH), their libraries and status.d entries.
+# base-nossl provides the glibc they link against. Licences are in /usr/share/doc/<package>/copyright.
+COPY --from=util-linux-debs /rootfs/ /
 
 COPY ./third_party_licenses /usr/share/dynatrace-operator/third_party_licenses
 COPY LICENSE /licenses/
-COPY --from=util-linux-build /out/licenses /licenses/util-linux
 
 LABEL name="Dynatrace Operator" \
       vendor="Dynatrace LLC" \
