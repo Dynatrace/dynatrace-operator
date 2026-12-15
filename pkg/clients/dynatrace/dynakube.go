@@ -5,14 +5,23 @@ package dynatrace
 
 import (
 	"context"
+	"crypto/x509"
+	"fmt"
 	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+// ErrInvalidTrustedCAs is returned when the configmap referenced by spec.trustedCAs is missing or has no PEM certificate in its certs key.
+var ErrInvalidTrustedCAs = errors.New("invalid trustedCAs")
+
+// ErrGetTrustedCAs is returned when the configmap referenced by spec.trustedCAs could not be read, e.g. RBAC or API server errors.
+var ErrGetTrustedCAs = errors.New("failed to get trustedCAs configmap")
 
 type ClientFactory func(ctx context.Context, apiReader client.Reader, dk *dynakube.DynaKube, apiToken, userAgentSuffix string, clientConnectionTimeout time.Duration) (*Client, error)
 
@@ -47,14 +56,19 @@ func optionsFromDynakube(ctx context.Context, apiReader client.Reader, dk *dynak
 	if dk.Spec.TrustedCAs != "" {
 		certs := &corev1.ConfigMap{}
 		if err := apiReader.Get(ctx, client.ObjectKey{Namespace: dk.Namespace, Name: dk.Spec.TrustedCAs}, certs); err != nil {
-			return nil, errors.WithMessage(err, "failed to get certificate configmap")
+			if k8serrors.IsNotFound(err) {
+				return nil, fmt.Errorf("%w: %w", ErrInvalidTrustedCAs, err)
+			}
+
+			return nil, fmt.Errorf("%w %q: %w", ErrGetTrustedCAs, dk.Spec.TrustedCAs, err)
 		}
 
-		if certs.Data[dynakube.TrustedCAKey] == "" {
-			return nil, errors.New("failed to extract certificate configmap field: missing field certs")
+		certsPEM := []byte(certs.Data[dynakube.TrustedCAKey])
+		if !x509.NewCertPool().AppendCertsFromPEM(certsPEM) {
+			return nil, fmt.Errorf("%w: no PEM encoded certificate found in key %q of configmap %q", ErrInvalidTrustedCAs, dynakube.TrustedCAKey, dk.Spec.TrustedCAs)
 		}
 
-		options = append(options, WithCerts([]byte(certs.Data[dynakube.TrustedCAKey])))
+		options = append(options, WithCerts(certsPEM))
 	}
 
 	if dk.HasProxy() {
