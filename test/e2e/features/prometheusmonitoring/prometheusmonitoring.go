@@ -108,7 +108,7 @@ func Feature(t *testing.T) features.Feature {
 	assessMTLS(builder, pm)
 
 	builder.Assess("target allocator denies file system access by default", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
-		return pm.Spec.TargetAllocator.IsFSAccessDenied() && pm.Spec.TargetAllocator.DenyFSAccessThroughSMs != nil
+		return *pm.Spec.TargetAllocator.DenyFSAccessThroughSMs
 	}))
 	builder.Assess("created ServiceMonitor referencing a file", helpers.ToFeatureFunc(manifests.InstallFromFile(serviceMonitorFileRef, decoder.MutateNamespace(pm.Namespace)), true))
 	builder.Assess("target allocator denies the file reference", targetAllocatorLogsContain(pm, deniedFSAccessLogMessage))
