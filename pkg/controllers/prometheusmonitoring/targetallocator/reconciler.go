@@ -146,7 +146,8 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 			ScrapeConfigNamespaceSelector:   s.Spec.CustomResourceNamespaceSelector,
 			ProbeSelector:                   s.Spec.CustomResourceSelector,
 			ProbeNamespaceSelector:          s.Spec.CustomResourceNamespaceSelector,
-			DenyFSAccessThroughSMs:          *s.Spec.DenyFSAccessThroughSMs,
+			// Protect against the unlikely case that a user did not upgrade their CRD and doesn't have this field.
+			DenyFSAccessThroughSMs: ptr.Deref(s.Spec.DenyFSAccessThroughSMs, true),
 		},
 		Telemetry: buildTelemetry(s.DynaKube),
 	}
