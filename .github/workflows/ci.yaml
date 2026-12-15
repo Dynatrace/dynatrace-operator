@@ -344,7 +344,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{github.ref_protected && env.PLATFORMS || env.PR_PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -370,7 +370,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{github.ref_protected && env.FIPS_PLATFORMS || env.FIPS_PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -411,7 +411,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run preflight
-        uses: ./.github/actions/preflight
+        uses: $/.github/actions/preflight
         with:
           version: snapshot
           registry: ${{ env.IMAGE_REGISTRY }}
