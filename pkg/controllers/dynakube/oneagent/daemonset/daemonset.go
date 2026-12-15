@@ -66,12 +66,12 @@ const (
 	classicHostIDSource  = "auto"
 
 	probeHealthcheckCommand      = "/usr/bin/watchdog-healthcheck64"
-	probeLivenessInitialDelay    = int32(1200)
-	probeReadinessInitialDelay   = int32(90)
-	probePeriod                  = int32(10)
-	probeTimeout                 = int32(30)
-	probeFailureThreshold        = int32(3)
-	probeDefaultSuccessThreshold = int32(1)
+	probeLivenessInitialDelay    = 1200
+	probeReadinessInitialDelay   = 90
+	probePeriod                  = 10
+	probeTimeout                 = 30
+	probeFailureThreshold        = 3
+	probeDefaultSuccessThreshold = 1
 
 	readOnlyRootFsConstraint = "v1.291"
 
