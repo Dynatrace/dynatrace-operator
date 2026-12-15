@@ -191,7 +191,22 @@ func TestIsRolloutComplete(t *testing.T) {
 			false,
 		},
 		{
-			"partitioned rollout complete",
+			"partitioned initial deployment complete",
+			&appsv1.StatefulSet{
+				Generation: 1,
+				Spec: appsv1.StatefulSetSpec{
+					Replicas: new(int32(3)),
+					UpdateStrategy: appsv1.StatefulSetUpdateStrategy{
+						Type:          appsv1.RollingUpdateStatefulSetStrategyType,
+						RollingUpdate: &appsv1.RollingUpdateStatefulSetStrategy{Partition: new(int32(1))},
+					},
+				},
+				Status: appsv1.StatefulSetStatus{ObservedGeneration: 1, ReadyReplicas: 3, UpdatedReplicas: 3, CurrentRevision: "a", UpdateRevision: "a"},
+			},
+			true,
+		},
+		{
+			"partitioned upgrade complete",
 			&appsv1.StatefulSet{
 				Generation: 2,
 				Spec: appsv1.StatefulSetSpec{
