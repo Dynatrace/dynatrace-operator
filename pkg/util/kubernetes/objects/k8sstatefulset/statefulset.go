@@ -25,15 +25,18 @@ func IsRolloutComplete(sts *appsv1.StatefulSet) bool {
 		partition = ptr.Deref(sts.Spec.UpdateStrategy.RollingUpdate.Partition, 0)
 	}
 
+	// Pod revision was not applied yet
+	if partition == 0 && sts.Status.UpdateRevision != sts.Status.CurrentRevision {
+		return false
+	}
+
 	return sts.Spec.Replicas != nil &&
 		// Controller did not apply changes yet
 		sts.Generation == sts.Status.ObservedGeneration &&
 		// Pending pod readiness
 		sts.Status.ReadyReplicas == *sts.Spec.Replicas &&
 		// Pending partitioned rollout
-		sts.Status.UpdatedReplicas == *sts.Spec.Replicas-partition &&
-		// Pod revision was not applied yet
-		sts.Status.UpdateRevision == sts.Status.CurrentRevision
+		*sts.Spec.Replicas-partition <= sts.Status.UpdatedReplicas
 }
 
 func ResolveAndSetReplicas(ctx context.Context, r client.Reader, ss *appsv1.StatefulSet, defaultReplicas *int32) error {
