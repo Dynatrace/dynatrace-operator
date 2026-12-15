@@ -118,7 +118,7 @@ The generator reads the OCP label (`com.redhat.openshift.versions`) of the bundl
 
 `skipRange` is always `<version>`, and `defaultChannel` is never set. Anything the generator cannot classify stops the workflow, and a person has to decide.
 
-The check blocks the push if the file breaks Red Hat's `release-config-schema.json` (a copy is next to the script, update it when Red Hat changes the schema), breaks our own rules (no `merge`, no `defaultChannel` or other keys, every template once), or differs from what `generate` would write now. Both commands need `pip install -r hack/requirements.txt`. The tests are in `test_release_config.py` (`python -m unittest discover -s .github/scripts/release/fbc`), which `test-release-scripts.yaml` runs on every change to the scripts.
+The check blocks the push if the file breaks Red Hat's `release-config-schema.json` (a copy is next to the script, update it when Red Hat changes the schema), breaks our own rules (no `merge`, no `defaultChannel` or other keys, every template once), or differs from what `generate` would write now. Both commands need `pip install -r hack/requirements.txt`. The tests are in `test_release_config.py`. Run them with `make test/python`, which the `python-test` job of `ci.yaml` also runs on every change to the scripts.
 
 ### Rules and things to know
 
