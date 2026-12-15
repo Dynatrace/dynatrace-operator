@@ -195,7 +195,7 @@ func Test_optionsFromDynakube(t *testing.T) {
 		})
 		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
 		require.ErrorIs(t, err, ErrGetTrustedCAs)
-		assert.NotErrorIs(t, err, ErrInvalidTrustedCAs)
+		require.NotErrorIs(t, err, ErrInvalidTrustedCAs)
 		assert.Contains(t, err.Error(), `failed to get trustedCAs configmap "test-certs-cm": api server unavailable`)
 	})
 
