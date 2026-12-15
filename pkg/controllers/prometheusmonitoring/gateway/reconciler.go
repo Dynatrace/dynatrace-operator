@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -416,6 +417,15 @@ func proxyEnv(name string, src *types.ValueSource) corev1.EnvVar {
 
 func noProxyValue(dk *dynakube.DynaKube) string {
 	values := []string{"$(KUBERNETES_SERVICE_HOST)", "kubernetes.default"} //nolint:prealloc
+
+	// The gateway exports its own telemetry to the in-cluster self-monitoring collector,
+	// which an external proxy cannot reach.
+	if dk.IsSelfMonitoringEnabled() {
+		endpoint, err := url.Parse(dk.SelfMonitoringOTLPEndpoint())
+		if err == nil {
+			values = append(values, endpoint.Hostname())
+		}
+	}
 
 	noProxyHosts := dk.GetNoProxyHosts()
 	values = append(values, noProxyHosts...)
