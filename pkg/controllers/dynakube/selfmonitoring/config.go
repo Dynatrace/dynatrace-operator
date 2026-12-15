@@ -286,7 +286,7 @@ func buildTransformProcessor() component.Config {
 			{
 				"context": "resource",
 				"statements": []string{
-					`set(attributes["k8s.cluster.name"], "${env:K8S_CLUSTER_NAME}") where attributes["k8s.cluster.name"] == nil and Len("${env:K8S_CLUSTER_NAME}") > 0`,
+					otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.name", "K8S_CLUSTER_NAME"),
 				},
 			},
 			{
