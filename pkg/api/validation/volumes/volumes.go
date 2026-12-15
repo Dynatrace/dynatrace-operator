@@ -58,16 +58,34 @@ func conflictingMounts(r Reserved) string {
 		}
 
 		for _, reserved := range r.MountPaths {
-			rel, err := filepath.Rel(reserved, mount.MountPath)
+			overlap, err := pathsOverlap(reserved, mount.MountPath)
 			if err != nil {
 				return fmt.Sprintf(errorInvalidVolumeMountPath, r.Subject, mount.MountPath)
 			}
 
-			if !strings.HasPrefix(rel, "../") {
+			if overlap {
 				return fmt.Sprintf(errorConflictingVolumeMountPath, r.Subject, mount.MountPath)
 			}
 		}
 	}
 
 	return ""
+}
+
+func pathsOverlap(a, b string) (bool, error) {
+	inside, err := isWithin(a, b)
+	if err != nil || inside {
+		return inside, err
+	}
+
+	return isWithin(b, a)
+}
+
+func isWithin(parent, child string) (bool, error) {
+	rel, err := filepath.Rel(parent, child)
+	if err != nil {
+		return false, err
+	}
+
+	return rel != ".." && !strings.HasPrefix(rel, "../"), nil
 }

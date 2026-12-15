@@ -18,8 +18,12 @@ func TestConflicts(t *testing.T) {
 		MountPaths: []string{"/reserved"},
 	}
 
+	nested := base
+	nested.MountPaths = []string{"/reserved/nested"}
+
 	tests := []struct {
 		name         string
+		reserved     *Reserved
 		volumes      types.Volumes
 		mounts       []corev1.VolumeMount
 		wantContains []string
@@ -68,6 +72,26 @@ func TestConflicts(t *testing.T) {
 			wantContains: []string{"volume mount path"},
 		},
 		{
+			name:         "mount on grandparent of nested reserved path",
+			reserved:     &nested,
+			volumes:      types.Volumes{testVolume("custom")},
+			mounts:       []corev1.VolumeMount{{Name: "custom", MountPath: "/"}},
+			wantContains: []string{"volume mount path", "/"},
+		},
+		{
+			name:         "mount on parent of nested reserved path",
+			reserved:     &nested,
+			volumes:      types.Volumes{testVolume("custom")},
+			mounts:       []corev1.VolumeMount{{Name: "custom", MountPath: "/reserved"}},
+			wantContains: []string{"volume mount path", "/reserved"},
+		},
+		{
+			name:     "sibling of nested reserved path",
+			reserved: &nested,
+			volumes:  types.Volumes{testVolume("custom")},
+			mounts:   []corev1.VolumeMount{{Name: "custom", MountPath: "/reserved/other"}},
+		},
+		{
 			name:         "mount path escaping into reserved path",
 			volumes:      types.Volumes{testVolume("custom")},
 			mounts:       []corev1.VolumeMount{{Name: "custom", MountPath: "/custom/../reserved"}},
@@ -84,6 +108,10 @@ func TestConflicts(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := base
+			if tt.reserved != nil {
+				r = *tt.reserved
+			}
+
 			r.Volumes = tt.volumes
 			r.VolumeMounts = tt.mounts
 
