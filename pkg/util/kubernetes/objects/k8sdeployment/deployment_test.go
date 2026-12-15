@@ -40,57 +40,65 @@ func TestIsRolloutComplete(t *testing.T) {
 		want   bool
 	}{
 		{
-			name:   "nil deployment",
-			deploy: nil,
-			want:   false,
+			"nil deployment",
+			nil,
+			false,
 		},
 		{
-			name: "stale observed generation",
-			deploy: &appsv1.Deployment{
+			"nil spec replicas",
+			&appsv1.Deployment{
+				Status: appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2},
+			},
+			false,
+		},
+		{
+			"stale observed generation",
+			&appsv1.Deployment{
 				Generation: 2,
 				Spec:       appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status:     appsv1.DeploymentStatus{ObservedGeneration: 1, ReadyReplicas: 2},
+				Status:     appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2},
 			},
-			want: false,
+			false,
 		},
 		{
-			name: "terminating replicas present",
-			deploy: &appsv1.Deployment{
+			"pending new replicas",
+			&appsv1.Deployment{
 				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 2, TerminatingReplicas: new(int32(1))},
+				Status: appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 1, AvailableReplicas: 2},
 			},
-			want: false,
+			false,
 		},
 		{
-			name: "nil spec replicas",
-			deploy: &appsv1.Deployment{
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 0},
-			},
-			want: false,
-		},
-		{
-			name: "ready replicas below desired replicas",
-			deploy: &appsv1.Deployment{
+			"pending old replicas",
+			&appsv1.Deployment{
 				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 1},
+				Status: appsv1.DeploymentStatus{Replicas: 3, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2},
 			},
-			want: false,
+			false,
 		},
 		{
-			name: "updated replicas",
-			deploy: &appsv1.Deployment{
+			"not enough available replicas",
+			&appsv1.Deployment{
 				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 2, UpdatedReplicas: 1},
+				Status: appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 1},
 			},
-			want: false,
+			false,
 		},
 		{
-			name: "generation observed and replicas ready",
-			deploy: &appsv1.Deployment{
+			"terminating replicas present",
+			&appsv1.Deployment{
 				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
-				Status: appsv1.DeploymentStatus{ReadyReplicas: 2, UpdatedReplicas: 2},
+				Status: appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2, TerminatingReplicas: new(int32(1))},
 			},
-			want: true,
+			false,
+		},
+		{
+			"ready",
+			&appsv1.Deployment{
+				Spec:   appsv1.DeploymentSpec{Replicas: new(int32(2))},
+				Status: appsv1.DeploymentStatus{Replicas: 2, ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2},
+			},
+			true,
 		},
 	}
 
@@ -123,7 +131,8 @@ func TestGetDeployment(t *testing.T) {
 		&appsv1.Deployment{
 			Name:      "mydeployment",
 			Namespace: ns,
-		})
+		},
+	)
 
 	deploy, err := GetDeployment(fakeClient, "mypod", "dynatrace")
 	require.NoError(t, err)

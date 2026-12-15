@@ -140,53 +140,100 @@ func TestIsRolloutComplete(t *testing.T) {
 	tests := []struct {
 		name        string
 		statefulSet *appsv1.StatefulSet
-		expected    bool
+		want        bool
 	}{
 		{
-			name:     "returns false for nil statefulset",
-			expected: false,
+			"nil statefulset",
+			nil,
+			false,
 		},
 		{
-			name: "returns false when generation is not observed yet",
-			statefulSet: &appsv1.StatefulSet{
-				Generation: 2,
-				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(1))},
-				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 1, ReadyReplicas: 1},
+			"nil spec replicas",
+			&appsv1.StatefulSet{
+				Status: appsv1.StatefulSetStatus{ReadyReplicas: 2, UpdatedReplicas: 2, AvailableReplicas: 2},
 			},
-			expected: false,
+			false,
 		},
 		{
-			name: "returns false when ready replicas are below desired",
-			statefulSet: &appsv1.StatefulSet{
-				Generation: 2,
-				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
-				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 1},
-			},
-			expected: false,
-		},
-		{
-			name: "updated replicas",
-			statefulSet: &appsv1.StatefulSet{
+			"stale observed generation",
+			&appsv1.StatefulSet{
 				Generation: 2,
 				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
-				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 1},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 1, ReadyReplicas: 2, UpdatedReplicas: 2, CurrentRevision: "a", UpdateRevision: "a"},
 			},
-			expected: false,
+			false,
 		},
 		{
-			name: "returns true when generation observed and all replicas ready",
-			statefulSet: &appsv1.StatefulSet{
+			"ready replicas below desired",
+			&appsv1.StatefulSet{
 				Generation: 2,
 				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
-				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 2},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 1, UpdatedReplicas: 2, CurrentRevision: "a", UpdateRevision: "a"},
 			},
-			expected: true,
+			false,
+		},
+		{
+			"pending updated replicas",
+			&appsv1.StatefulSet{
+				Generation: 2,
+				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 1, CurrentRevision: "a", UpdateRevision: "a"},
+			},
+			false,
+		},
+		{
+			"revision not applied yet",
+			&appsv1.StatefulSet{
+				Generation: 2,
+				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 2, CurrentRevision: "a", UpdateRevision: "b"},
+			},
+			false,
+		},
+		{
+			"partitioned rollout complete",
+			&appsv1.StatefulSet{
+				Generation: 2,
+				Spec: appsv1.StatefulSetSpec{
+					Replicas: new(int32(3)),
+					UpdateStrategy: appsv1.StatefulSetUpdateStrategy{
+						Type:          appsv1.RollingUpdateStatefulSetStrategyType,
+						RollingUpdate: &appsv1.RollingUpdateStatefulSetStrategy{Partition: new(int32(1))},
+					},
+				},
+				Status: appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 3, UpdatedReplicas: 2, CurrentRevision: "a", UpdateRevision: "a"},
+			},
+			true,
+		},
+		{
+			"partitioned rollout pending",
+			&appsv1.StatefulSet{
+				Generation: 2,
+				Spec: appsv1.StatefulSetSpec{
+					Replicas: new(int32(3)),
+					UpdateStrategy: appsv1.StatefulSetUpdateStrategy{
+						Type:          appsv1.RollingUpdateStatefulSetStrategyType,
+						RollingUpdate: &appsv1.RollingUpdateStatefulSetStrategy{Partition: new(int32(1))},
+					},
+				},
+				Status: appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 3, UpdatedReplicas: 1, CurrentRevision: "a", UpdateRevision: "a"},
+			},
+			false,
+		},
+		{
+			"ready",
+			&appsv1.StatefulSet{
+				Generation: 2,
+				Spec:       appsv1.StatefulSetSpec{Replicas: new(int32(2))},
+				Status:     appsv1.StatefulSetStatus{ObservedGeneration: 2, ReadyReplicas: 2, UpdatedReplicas: 2, CurrentRevision: "a", UpdateRevision: "a"},
+			},
+			true,
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			assert.Equal(t, test.expected, IsRolloutComplete(test.statefulSet))
+			assert.Equal(t, test.want, IsRolloutComplete(test.statefulSet))
 		})
 	}
 }
