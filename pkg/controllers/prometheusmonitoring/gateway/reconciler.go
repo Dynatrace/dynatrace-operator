@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -420,7 +421,10 @@ func noProxyValue(dk *dynakube.DynaKube) string {
 	// The gateway exports its own telemetry to the in-cluster self-monitoring collector,
 	// which an external proxy cannot reach.
 	if dk.IsSelfMonitoringEnabled() {
-		values = append(values, dk.SelfMonitoringName())
+		endpoint, err := url.Parse(dk.SelfMonitoringOTLPEndpoint())
+		if err == nil {
+			values = append(values, endpoint.Hostname())
+		}
 	}
 
 	noProxyHosts := dk.GetNoProxyHosts()

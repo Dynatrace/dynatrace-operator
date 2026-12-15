@@ -503,7 +503,7 @@ func TestNoProxyEnvVar(t *testing.T) {
 		envVars := buildEnv(rs)
 		noProxy := k8senv.Find(envVars, "NO_PROXY")
 		require.NotNil(t, noProxy)
-		assert.Contains(t, strings.Split(noProxy.Value, ","), dk.SelfMonitoringName())
+		assert.Contains(t, strings.Split(noProxy.Value, ","), "dynakube-self-monitoring")
 	})
 
 	t.Run("proxy disabled", func(t *testing.T) {
