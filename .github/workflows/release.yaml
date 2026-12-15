@@ -81,14 +81,14 @@ jobs:
           registry-type: public
       - name: Build image
         id: build-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.PLATFORMS }}
           images: ${{ env.RHCC_IMAGE }},${{ env.GCR_IMAGE }},${{ env.ECR_IMAGE }},${{ env.DOCKER_IMAGE }}
           annotation: ${{ env.GOOGLE_MARKETPLACE_ANNOTATION }}
       - name: Build fips image
         id: build-fips-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.FIPS_PLATFORMS }}
           images: ${{ env.RHCC_IMAGE }},${{ env.GCR_IMAGE }},${{ env.ECR_IMAGE }},${{ env.DOCKER_IMAGE }}
@@ -113,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact for gcr
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: gcr.io/${{ vars.GCR_REPOSITORY }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: release-image-gcr
@@ -121,7 +121,7 @@ jobs:
           registry-token: ${{ secrets.GCR_JSON_KEY }}
           registry-username: ${{ secrets.GCR_USERNAME }}
       - name: Copy fips image to artifact for gcr
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: gcr.io/${{ vars.GCR_REPOSITORY }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           artifact-name: release-fips-image-gcr
@@ -143,7 +143,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact for dockerhub
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: docker.io/${{ vars.DOCKERHUB_REPOSITORY }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: release-image-dockerhub
@@ -151,7 +151,7 @@ jobs:
           registry-token: ${{ secrets.DOCKERHUB_PASSWORD }}
           registry-username: ${{ secrets.DOCKERHUB_USERNAME }}
       - name: Copy fips image to artifact for dockerhub
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: docker.io/${{ vars.DOCKERHUB_REPOSITORY }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           artifact-name: release-fips-image-dockerhub
@@ -174,14 +174,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact for amazon-ecr
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: public.ecr.aws/${{ vars.ECR_REPOSITORY }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: release-image-amazon-ecr
           registry: public.ecr.aws
           registry-token: ${{ secrets.ECR_IMAGEPUSH_ROLE }}
       - name: Copy fips image to artifact for amazon-ecr
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: public.ecr.aws/${{ vars.ECR_REPOSITORY }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           artifact-name: release-fips-image-amazon-ecr
@@ -202,7 +202,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact for rhcc
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: quay.io/${{ vars.RHCC_REPOSITORY }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: release-image-rhcc
@@ -210,7 +210,7 @@ jobs:
           registry-token: ${{ secrets.RHCC_PASSWORD }}
           registry-username: ${{ secrets.RHCC_USERNAME }}
       - name: Copy fips image to artifact for rhcc
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: quay.io/${{ vars.RHCC_REPOSITORY }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           artifact-name: release-fips-image-rhcc
@@ -226,7 +226,7 @@ jobs:
     strategy:
       matrix:
         registry: [gcr, dockerhub, amazon-ecr, rhcc]
-    uses: ./.github/workflows/create-sbom.yaml
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name: release-sbom-${{ matrix.registry }}
       image-artifact-name: release-image-${{ matrix.registry }}
@@ -239,7 +239,7 @@ jobs:
     strategy:
       matrix:
         registry: [gcr, dockerhub, amazon-ecr, rhcc]
-    uses: ./.github/workflows/create-sbom.yaml
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name: release-fips-sbom-${{ matrix.registry }}
       image-artifact-name: release-fips-image-${{ matrix.registry }}
@@ -299,7 +299,7 @@ jobs:
         with:
           registry-type: public
       - name: Sign images for ${{matrix.registry}}
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ matrix.url }}/${{ vars[matrix.repository] }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -309,19 +309,19 @@ jobs:
         with:
           name: release-sbom-${{ matrix.registry }}
       - name: Upload sbom to ${{matrix.registry}}
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ matrix.url }}/${{ vars[matrix.repository] }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add build provenance attestation for ${{ matrix.registry }}
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ matrix.url }}/${{ vars[matrix.repository] }}
           subject-digest: ${{ needs.build-push.outputs.digest }}
       - name: Sign FIPS images for ${{matrix.registry}}
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ matrix.url }}/${{ vars[matrix.repository] }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -331,14 +331,14 @@ jobs:
         with:
           name: release-fips-sbom-${{ matrix.registry }}
       - name: Upload FIPS sbom to ${{matrix.registry}}
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ matrix.url }}/${{ vars[matrix.repository] }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push.outputs.fips-digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add FIPS build provenance attestation for ${{ matrix.registry }}
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ matrix.url }}/${{ vars[matrix.repository] }}
           subject-digest: ${{ needs.build-push.outputs.fips-digest }}
@@ -362,7 +362,7 @@ jobs:
           username: ${{ secrets.RHCC_USERNAME }}
           password: ${{ secrets.RHCC_PASSWORD }}
       - name: Run preflight
-        uses: ./.github/actions/preflight
+        uses: $/.github/actions/preflight
         with:
           version: ${{ needs.prepare.outputs.version }}
           registry: ${{ env.SCAN_REGISTRY }}
@@ -414,7 +414,7 @@ jobs:
           make manifests/kubernetes IMAGE="public.ecr.aws/dynatrace/dynatrace-operator" TAG="${VERSION}" DIGEST="${DIGEST}"
           make manifests/openshift IMAGE="registry.connect.redhat.com/dynatrace/dynatrace-operator" TAG="${VERSION}" DIGEST="${DIGEST}"
       - name: Build helm packages
-        uses: ./.github/actions/build-helm
+        uses: $/.github/actions/build-helm
         with:
           version_without_prefix: ${{ needs.prepare.outputs.version_without_prefix }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -432,7 +432,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
       - name: Upload and sign helm package to dockerhub
-        uses: ./.github/actions/upload-helm
+        uses: $/.github/actions/upload-helm
         with:
           version: ${{ needs.prepare.outputs.version }}
           version-without-prefix: ${{ needs.prepare.outputs.version_without_prefix }}
@@ -449,7 +449,7 @@ jobs:
         with:
           registry-type: public
       - name: Upload and sign helm package to Amazon ECR
-        uses: ./.github/actions/upload-helm
+        uses: $/.github/actions/upload-helm
         with:
           registry-url: public.ecr.aws
           image-base-url: public.ecr.aws
