@@ -393,6 +393,8 @@ func (controller *Controller) reconcileDynaKube(ctx context.Context, dk *dynakub
 }
 
 func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dynakube.DynaKube) (*dynatrace.Client, error) {
+	log := logd.FromContext(ctx)
+
 	tokenReader := token.NewReader(controller.apiReader, dk)
 
 	tokens, err := tokenReader.ReadAndVerifyTokens(ctx)
@@ -405,8 +407,18 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 		return nil, err
 	}
 
-	dk.Status.APIToken.PublicID = dttoken.PublicID(tokens.APIToken().Value)
-	dk.Status.DataIngestToken.PublicID = dttoken.PublicID(tokens.DataIngestToken().Value)
+	apiTokenID := dttoken.PublicID(tokens.APIToken().Value)
+	if apiTokenID != dk.Status.APIToken.PublicID {
+		log.Audit("apiToken changed", "previous", dk.Status.APIToken.PublicID, "current", apiTokenID)
+	}
+
+	dataIngestTokenID := dttoken.PublicID(tokens.DataIngestToken().Value)
+	if dataIngestTokenID != dk.Status.DataIngestToken.PublicID {
+		log.Audit("dataIngestToken changed", "previous", dk.Status.DataIngestToken.PublicID, "current", dataIngestTokenID)
+	}
+
+	dk.Status.APIToken.PublicID = apiTokenID
+	dk.Status.DataIngestToken.PublicID = dataIngestTokenID
 
 	controller.tokens = tokens
 
