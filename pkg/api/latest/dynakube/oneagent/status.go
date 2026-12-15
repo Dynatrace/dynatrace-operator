@@ -6,7 +6,6 @@ package oneagent
 import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	containerv1 "github.com/google/go-containerregistry/pkg/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -21,12 +20,6 @@ type Status struct {
 	// Time of the last instance status update
 	LastInstanceStatusUpdate *metav1.Time `json:"lastInstanceStatusUpdate,omitempty"`
 
-	// Commands used for OneAgent's readiness probe
-	// +kubebuilder:validation:Type=object
-	// +kubebuilder:validation:Schemaless
-	// +kubebuilder:pruning:PreserveUnknownFields
-	Healthcheck *containerv1.HealthConfig `json:"healthcheck,omitempty"`
-
 	// Information about OneAgent's connections
 	// +kubebuilder:validation:Optional
 	ConnectionInfo types.ConnectionInfo `json:"connectionInfoStatus,omitzero"` // Left the "Status" suffix for compatibility
@@ -40,7 +33,6 @@ func (s *Status) IsZero() bool {
 	return s.VersionStatus.IsZero() &&
 		len(s.Instances) == 0 &&
 		s.LastInstanceStatusUpdate == nil &&
-		s.Healthcheck == nil &&
 		s.ConnectionInfo == types.ConnectionInfo{}
 }
 

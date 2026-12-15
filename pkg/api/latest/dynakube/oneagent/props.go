@@ -79,12 +79,8 @@ func (oa *OneAgent) IsPrivilegedNeeded() bool {
 	return oa.featureOneAgentPrivileged
 }
 
-func (oa *OneAgent) IsReadinessProbeNeeded() bool {
-	return oa.Healthcheck != nil
-}
-
 func (oa *OneAgent) IsLivenessProbeNeeded() bool {
-	return oa.Healthcheck != nil && !oa.featureOneAgentSkipLivenessProbe
+	return !oa.featureOneAgentSkipLivenessProbe
 }
 
 // IsAutoUpdateEnabled returns true if the Operator should update OneAgent instances automatically.

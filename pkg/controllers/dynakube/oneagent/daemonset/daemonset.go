@@ -65,7 +65,12 @@ const (
 	inframonHostIDSource = "k8s-node-name"
 	classicHostIDSource  = "auto"
 
-	probeMaxInitialDelay         = int32(90)
+	probeHealthcheckCommand      = "/usr/bin/watchdog-healthcheck64"
+	probeLivenessInitialDelay    = int32(1200)
+	probeReadinessInitialDelay   = int32(90)
+	probePeriod                  = int32(10)
+	probeTimeout                 = int32(30)
+	probeFailureThreshold        = int32(3)
 	probeDefaultSuccessThreshold = int32(1)
 
 	readOnlyRootFsConstraint = "v1.291"
@@ -259,12 +264,10 @@ func (b *builder) podSpec(ctx context.Context) (corev1.PodSpec, error) {
 		TerminationGracePeriodSeconds: new(defaultTerminationGracePeriod),
 	}
 
-	if b.dk.OneAgent().IsReadinessProbeNeeded() {
-		podSpec.Containers[0].ReadinessProbe = b.getReadinessProbe()
-	}
+	podSpec.Containers[0].ReadinessProbe = getReadinessProbe()
 
 	if b.dk.OneAgent().IsLivenessProbeNeeded() {
-		podSpec.Containers[0].LivenessProbe = b.getDefaultProbeFromStatus()
+		podSpec.Containers[0].LivenessProbe = getLivenessProbe()
 	}
 
 	return podSpec, nil
@@ -426,28 +429,28 @@ func defaultSecurityContextCapabilities() *corev1.Capabilities {
 	}
 }
 
-// getDefaultProbeFromStatus uses the docker HEALTHCHECK from status
-func (b *builder) getDefaultProbeFromStatus() *corev1.Probe {
+// getLivenessProbe returns the probe based on the OneAgent watchdog healthcheck binary.
+func getLivenessProbe() *corev1.Probe {
 	return &corev1.Probe{
-		Exec: &corev1.ExecAction{
-			Command: b.dk.Status.OneAgent.Healthcheck.Test,
+		ProbeHandler: corev1.ProbeHandler{
+			Exec: &corev1.ExecAction{
+				Command: []string{probeHealthcheckCommand},
+			},
 		},
-		InitialDelaySeconds: int32(b.dk.Status.OneAgent.Healthcheck.StartPeriod.Seconds()),
-		PeriodSeconds:       int32(b.dk.Status.OneAgent.Healthcheck.Interval.Seconds()),
-		TimeoutSeconds:      int32(b.dk.Status.OneAgent.Healthcheck.Timeout.Seconds()),
-		FailureThreshold:    int32(b.dk.Status.OneAgent.Healthcheck.Retries), //nolint:gosec
+		InitialDelaySeconds: probeLivenessInitialDelay,
+		PeriodSeconds:       probePeriod,
+		TimeoutSeconds:      probeTimeout,
+		FailureThreshold:    probeFailureThreshold,
 		SuccessThreshold:    probeDefaultSuccessThreshold,
 	}
 }
 
-// getReadinessProbe overrides the default HEALTHCHECK to ensure early readiness
-func (b *builder) getReadinessProbe() *corev1.Probe {
-	defaultProbe := b.getDefaultProbeFromStatus()
-	if defaultProbe.InitialDelaySeconds > probeMaxInitialDelay {
-		defaultProbe.InitialDelaySeconds = probeMaxInitialDelay
-	}
+// getReadinessProbe is the liveness probe with a shorter initial delay, to ensure early readiness.
+func getReadinessProbe() *corev1.Probe {
+	probe := getLivenessProbe()
+	probe.InitialDelaySeconds = probeReadinessInitialDelay
 
-	return defaultProbe
+	return probe
 }
 
 // isRootFsReadonly checks if the given version of the OneAgent supports the `ReadOnlyRootFilesystem` securityContext setting.
