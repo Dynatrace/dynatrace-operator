@@ -33,6 +33,8 @@ type Reserved struct {
 }
 
 // Conflicts returns an error message for the first user provided volume or mount that conflicts with the reserved ones, or an empty string.
+// It only checks for name and path clashes. The allowed volume types are restricted by types.AllowedVolumeSource (e.g. no hostPath),
+// and enforced by the CRD schema: unsupported volume sources are either rejected or dropped by the API server, depending on the client.
 func Conflicts(r Reserved) string {
 	if msg := conflictingNames(r); msg != "" {
 		return msg
