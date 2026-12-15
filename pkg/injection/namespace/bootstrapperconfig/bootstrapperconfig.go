@@ -85,7 +85,7 @@ func (s *SecretGenerator) GenerateForDynakube(ctx context.Context, dk *dynakube.
 	var pullSecretErr error
 	if dk.FF().IsPullSecretReplicationEnabled() {
 		pullSecretErr = s.reconcilePullSecret(ctx, dk, namespaces)
-	} else if meta.FindStatusCondition(*dk.Conditions(), ConfigConditionType) != nil {
+	} else if meta.FindStatusCondition(*dk.Conditions(), PullSecretConditionType) != nil {
 		err := cleanupPullSecrets(ctx, s.client, s.apiReader, namespaces, dk)
 		if err != nil {
 			log.Error(err, "failed to cleanup bootstrapper pull secrets")
