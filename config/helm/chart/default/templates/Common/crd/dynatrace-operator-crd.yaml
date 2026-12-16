@@ -7572,9 +7572,6 @@ spec:
                       tenantUUID:
                         type: string
                     type: object
-                  healthcheck:
-                    type: object
-                    x-kubernetes-preserve-unknown-fields: true
                   imageID:
                     type: string
                   instances:
