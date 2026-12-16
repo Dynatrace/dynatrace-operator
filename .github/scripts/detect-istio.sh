@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 
-# Detects whether Istio is installed on the e2e test cluster and which version it runs.
-# Writes `istio_version` to $GITHUB_OUTPUT (or stdout when run locally):
-#   <version>                - upstream Istio (helm/istioctl)
-#   <version> (OSSM <x.y.z>) - Red Hat OpenShift Service Mesh 3 (Sail operator + registry.redhat.io image + servicemeshoperator CSV)
-#   <version> (Sail)         - community Sail operator
-#   none                     - no istiod deployment on the cluster
-#   n/a                      - could not be determined (no kubeconfig, cluster unreachable, ...)
-# Never fails, so a missing Istio can't turn the e2e job red.
+# Detects Istio on the e2e test cluster for the Slack notification, written to $GITHUB_OUTPUT as istio_version:
+#   1.27.1 | 1.31.1 (OSSM 3.5.0) | 1.31.1 (Sail) | none | n/a
+# Never fails the job.
 
 set -u -o pipefail
 
