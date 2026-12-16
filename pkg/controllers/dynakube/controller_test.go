@@ -849,6 +849,8 @@ func TestTokenIDsInStatus(t *testing.T) {
 		require.Error(t, err) // required scopes are missing
 		assert.Equal(t, "dt0c01.APITOKEN", dk.Status.APIToken.PublicID)
 		assert.Equal(t, "dt0c01.INGESTTK", dk.Status.DataIngestToken.PublicID)
+		require.NotNil(t, dk.Status.DataIngestToken.Platform)
+		assert.False(t, *dk.Status.DataIngestToken.Platform)
 	})
 
 	t.Run("data ingest token ID is cleared if it is removed from the secret", func(t *testing.T) {
@@ -870,12 +872,14 @@ func TestTokenIDsInStatus(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
 		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
 		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.DataIngestToken.Platform = new(true)
 
 		_, err := newController(t).setupTokensAndClient(ctx, dk)
 
 		require.Error(t, err)
 		assert.Empty(t, dk.Status.APIToken.PublicID)
 		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+		assert.Nil(t, dk.Status.DataIngestToken.Platform)
 	})
 
 	t.Run("IDs are cleared if the api token is missing from the secret", func(t *testing.T) {

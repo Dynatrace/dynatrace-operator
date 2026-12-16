@@ -107,7 +107,7 @@ type DynaKubeStatus struct { //nolint:revive
 	APIToken APITokenStatus `json:"apiToken,omitzero"`
 
 	// +kubebuilder:validation:Optional
-	DataIngestToken DataIngestTokenStatus `json:"dataIngestToken,omitzero"`
+	DataIngestToken APITokenStatus `json:"dataIngestToken,omitzero"`
 
 	// +kubebuilder:validation:Optional
 	SelfMonitoring SelfMonitoringStatus `json:"selfMonitoring,omitzero"`
@@ -122,12 +122,6 @@ type APITokenStatus struct {
 
 	// PublicID is the public, non-sensitive identifier of the apiToken.
 	// It is empty if the token is not a well-formed Dynatrace token.
-	PublicID string `json:"publicID,omitempty"`
-}
-
-type DataIngestTokenStatus struct {
-	// PublicID is the public, non-sensitive identifier of the dataIngestToken.
-	// It is empty if no dataIngestToken is provided or it is not a well-formed Dynatrace token.
 	PublicID string `json:"publicID,omitempty"`
 }
 

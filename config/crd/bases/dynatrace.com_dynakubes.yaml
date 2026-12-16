@@ -7492,6 +7492,15 @@ spec:
                 x-kubernetes-list-type: map
               dataIngestToken:
                 properties:
+                  availableOptionalScopes:
+                    properties:
+                      settingsRead:
+                        type: boolean
+                      settingsWrite:
+                        type: boolean
+                    type: object
+                  platform:
+                    type: boolean
                   publicID:
                     type: string
                 type: object

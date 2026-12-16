@@ -401,6 +401,7 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 	if err != nil {
 		dk.Status.APIToken.PublicID = ""
 		dk.Status.DataIngestToken.PublicID = ""
+		dk.Status.DataIngestToken.Platform = nil
 
 		controller.setConditionTokenError(dk, err)
 
@@ -419,6 +420,7 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 
 	dk.Status.APIToken.PublicID = apiTokenID
 	dk.Status.DataIngestToken.PublicID = dataIngestTokenID
+	dk.Status.DataIngestToken.Platform = new(dttoken.IsPlatform(tokens.DataIngestToken().Value))
 
 	controller.tokens = tokens
 
