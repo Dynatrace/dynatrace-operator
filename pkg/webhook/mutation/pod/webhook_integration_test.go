@@ -4,11 +4,17 @@
 package pod_test
 
 import (
+	"context"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"io"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	podattr "github.com/Dynatrace/dynatrace-bootstrapper/cmd/k8sinit/configure/attributes/pod"
@@ -29,6 +35,7 @@ import (
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook"
 	podmutation "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
+	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/events"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/handler/otlp"
 	podmutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	metadatamutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/metadata"
@@ -39,6 +46,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	admissionv1 "k8s.io/api/admission/v1"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -744,6 +752,8 @@ func TestWebhook(t *testing.T) { //nolint:revive // Function too long
 			)
 		})
 	})
+
+	testEvents(t, clt)
 }
 
 type metadataJSONTestCase struct {
@@ -1292,5 +1302,219 @@ func getOTLPExporterCertsSecret(namespace string) *corev1.Secret {
 		Data: map[string][]byte{
 			corev1.TLSCertKey: []byte("ag-cert-data"),
 		},
+	}
+}
+
+func testEvents(t *testing.T, clt client.Client) {
+	t.Run("Events", func(t *testing.T) {
+		t.Run("pod injecting event is published", func(t *testing.T) {
+			integrationtests.CreateDynakube(
+				t,
+				clt,
+				&dynakube.DynaKube{
+					Name: "dynakube", Namespace: testNamespace,
+					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
+				})
+			integrationtests.CreateKubernetesObject(t, clt, getBoostrapperSecret(testNamespace))
+			pod := createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			waitForEvent(t, clt, testNamespace,
+				func(e *corev1.Event) bool {
+					return validateRelatedPodEvent(e, events.InjectEvent, pod)
+				})
+		})
+		t.Run("pod updating event is published", func(t *testing.T) {
+			startReinvocationMutatingWebhook(t, t.Context(), clt)
+			integrationtests.CreateDynakube(
+				t,
+				clt,
+				&dynakube.DynaKube{
+					Name: "dynakube", Namespace: testNamespace,
+					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
+				})
+			integrationtests.CreateKubernetesObject(t, clt, getBoostrapperSecret(testNamespace))
+
+			pod := createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			waitForEvent(t, clt, testNamespace,
+				func(e *corev1.Event) bool {
+					return validateRelatedPodEvent(e, events.UpdatePodEvent, pod)
+				},
+			)
+		})
+		t.Run("missing dynakube event is published", func(t *testing.T) {
+			createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			waitForEvent(
+				t, clt, testNamespace,
+				func(e *corev1.Event) bool {
+					return e.Reason == events.MissingDynakubeEvent &&
+						e.InvolvedObject.Namespace == testNamespace
+				},
+			)
+		})
+	})
+}
+
+func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	var review admissionv1.AdmissionReview
+	if err := json.Unmarshal(body, &review); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	if review.Request == nil {
+		http.Error(w, "missing admission request", http.StatusBadRequest)
+
+		return
+	}
+
+	var pod corev1.Pod
+	if err := json.Unmarshal(review.Request.Object.Raw, &pod); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	patch := []map[string]any{
+		{
+			"op":   "add",
+			"path": "/spec/containers/-",
+			"value": map[string]any{
+				"name":  "extra-container",
+				"image": "registry.k8s.io/pause:3.9",
+			},
+		},
+	}
+
+	patchBytes, err := json.Marshal(patch)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	patchType := admissionv1.PatchTypeJSONPatch
+	review.Response = &admissionv1.AdmissionResponse{
+		UID:       review.Request.UID,
+		Allowed:   true,
+		Patch:     patchBytes,
+		PatchType: &patchType,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(review)
+}
+
+func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client client.Client) {
+	reinvocationWebhookName := "reinvocation-mutator.test.example.com"
+
+	server := httptest.NewTLSServer(http.HandlerFunc(reinvocationHandler))
+	t.Cleanup(server.Close)
+
+	caPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	})
+
+	cfg := &admissionregistrationv1.MutatingWebhookConfiguration{
+		Name: reinvocationWebhookName,
+		Webhooks: []admissionregistrationv1.MutatingWebhook{{
+			Name:                    reinvocationWebhookName,
+			AdmissionReviewVersions: []string{"v1"},
+			SideEffects:             new(admissionregistrationv1.SideEffectClassNone),
+			FailurePolicy:           new(admissionregistrationv1.Fail),
+			ReinvocationPolicy:      new(admissionregistrationv1.NeverReinvocationPolicy),
+			TimeoutSeconds:          new(int32(5)),
+			ClientConfig: admissionregistrationv1.WebhookClientConfig{
+				URL:      new(server.URL + "/mutate"),
+				CABundle: caPEM,
+			},
+			Rules: []admissionregistrationv1.RuleWithOperations{{
+				Operations: []admissionregistrationv1.OperationType{
+					admissionregistrationv1.Create,
+				},
+				APIGroups:   []string{""},
+				APIVersions: []string{"v1"},
+				Resources:   []string{"pods"},
+				Scope:       new(admissionregistrationv1.NamespacedScope),
+			}},
+			NamespaceSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"kubernetes.io/metadata.name": testNamespace,
+				},
+			},
+		}},
+	}
+
+	if err := client.Create(ctx, cfg); err != nil {
+		t.Fatalf("registration of reinvocation mutating webhook failed: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = client.Delete(context.Background(), cfg)
+	})
+}
+
+func validateRelatedPodEvent(e *corev1.Event, reason string, pod *corev1.Pod) bool {
+	return e.Related != nil &&
+		e.Reason == reason &&
+		e.Related.Name == pod.Name &&
+		e.Related.Namespace == pod.Namespace
+}
+
+func waitForEvent(
+	t *testing.T,
+	clt client.Client,
+	namespace string,
+	validateFn func(e *corev1.Event) bool,
+) {
+	t.Helper()
+
+	var err error
+
+	ok := assert.Eventually(t, func() bool {
+		events := &corev1.EventList{}
+		if err = clt.List(t.Context(), events, client.InNamespace(namespace)); err != nil {
+			return false
+		}
+
+		for _, event := range events.Items {
+			if validateFn(&event) {
+				return true
+			}
+		}
+
+		return false
+	}, 15*time.Second, 100*time.Millisecond)
+
+	if !ok {
+		t.Fatalf("expected event not found in namespace %s (last list error: %v)",
+			namespace, err)
 	}
 }
