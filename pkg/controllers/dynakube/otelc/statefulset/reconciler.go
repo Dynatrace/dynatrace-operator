@@ -233,11 +233,13 @@ func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *d
 		return "", errors.WithStack(err)
 	}
 
-	if len(tlsSecret.Data) == 0 {
+	// only server.crt is mounted from the ActiveGate TLS secret
+	certData := tlsSecret.Data[consts.TLSServerCrtDataName]
+	if len(certData) == 0 {
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(tlsSecret.Data)
+	hash, err := hasher.GenerateSecureHash(certData)
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash ActiveGate TLS secret")
 	}
