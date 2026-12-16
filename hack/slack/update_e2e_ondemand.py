@@ -138,7 +138,7 @@ def format_platform_version(platform_version):
 
 
 def env_elements(env, env_clean):
-    """Environment name, followed by ":istio: <version>" (dropped by hack/slack/drop-empty-istio.jq when there is no Istio)."""
+    """Environment name, followed by ":istio: <version | no istio | n/a>"."""
     if env == "n/a":
         return [{"type": "text", "text": env}]
     return [

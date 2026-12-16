@@ -144,10 +144,11 @@ jobs:
             fi
           }
 
-          # Istio version shown as ":istio: <version>" next to the environment name, empty when there is no Istio (or unknown)
+          # Shown as ":istio: <value>" next to the environment name: "<version>", "no istio" or "n/a"
           get_istio() {
             case "$1" in
-              ""|"n/a"|none) echo "" ;;
+              ""|"n/a") echo "n/a" ;;
+              none) echo "no istio" ;;
               *) echo "$1" ;;
             esac
           }
@@ -230,8 +231,6 @@ jobs:
           TARGET_BRANCH: ${{ inputs.target || env.branch }}
           MATRIX_OUTPUTS: ${{ steps.get-matrix-outputs.outputs.result }}
           REPORT_GRID_JOB_ID: ${{ needs.report.outputs.job_id }}
-      - name: Drop empty Istio info from Slack payload
-        run: jq -f hack/slack/drop-empty-istio.jq hack/slack/slack-e2e-ondemand-payload.json > "$RUNNER_TEMP/slack-payload.json"
       - name: Notify in Slack
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
@@ -242,4 +241,4 @@ jobs:
           # Note:
           # to update the payload when we add new matrix entries run:
           # python3 hack/slack/update_e2e_ondemand.py > hack/slack/slack-e2e-ondemand-payload.json
-          payload-file-path: ${{ runner.temp }}/slack-payload.json
+          payload-file-path: ./hack/slack/slack-e2e-ondemand-payload.json
