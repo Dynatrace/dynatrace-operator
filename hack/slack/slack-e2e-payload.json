@@ -90,7 +90,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.K8S_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.K8S_ISTIO }}"
                   }
                 ]
               }
@@ -129,7 +137,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }
@@ -168,7 +184,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.K8S_PHASE3_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.K8S_PHASE3_ISTIO }}"
                   }
                 ]
               }
@@ -207,7 +231,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.OCP_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.OCP_ISTIO }}"
                   }
                 ]
               }
@@ -246,7 +278,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }
@@ -285,7 +325,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.OCP_FIPS_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.OCP_FIPS_ISTIO }}"
                   }
                 ]
               }
@@ -324,7 +372,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.OCP_OLM_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.OCP_OLM_ISTIO }}"
                   }
                 ]
               }
@@ -363,7 +419,15 @@
                   },
                   {
                     "type": "text",
-                    "text": " · ${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
+                    "text": " · "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " ${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }

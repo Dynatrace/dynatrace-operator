@@ -683,12 +683,12 @@ jobs:
               echo "red_circle"
             fi
           }
-          # Istio info appended to the result cell: "istio <version>", "no istio" or "istio n/a"
+          # Istio info shown after the :istio: emoji in the result cell: "<version>", "none" or "n/a"
           get_istio() {
             case "$1" in
-              ""|"n/a") echo "istio n/a" ;;
-              none) echo "no istio" ;;
-              *) echo "istio $1" ;;
+              ""|"n/a") echo "n/a" ;;
+              none) echo "none" ;;
+              *) echo "$1" ;;
             esac
           }
           K8S_STATUS=$(get_emoji "${K8S_CLUSTER_STATUS}" "${K8S_RESULT}")
