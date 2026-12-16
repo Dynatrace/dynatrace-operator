@@ -289,6 +289,8 @@ linters:
           alias: ""
         - pkg: k8s.io/apimachinery/pkg/api/meta
           alias: ""
+        - pkg: github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls
+          alias: ""
     staticcheck:
       checks:
         - all
@@ -305,6 +307,9 @@ linters:
         # Catch wrong casings as substrings in identifiers
         - pattern: '(?:Otelc|OTELC)'
           msg: "Use 'OTelCol' (not Otelc/OTELC) ref https://opentelemetry.io/docs/concepts/glossary/"
+        # TLS/CA keys are defined once in pkg/controllers/tls/keys.go and pkg/api/latest/dynakube, don't reintroduce copies
+        - pattern: '(^|\.)(CACertKey|CAKeyKey|RootCert|RootKey|RootCertOld|TLSCACertDataName|EdgeConnectCAConfigMapKey)$'
+          msg: "Use tls.CAKey / tls.CAPrivateKeyKey / tls.CAOldKey (pkg/controllers/tls/keys.go) or dynakube.TrustedCAKey / dynakube.TLSServerCrtDataName"
       analyze-types: true
   exclusions:
     generated: lax
