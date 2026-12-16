@@ -137,6 +137,17 @@ def format_platform_version(platform_version):
     return platform_version
 
 
+def env_elements(env, env_clean):
+    """Environment name, followed by ":istio: <version>" (dropped by hack/slack/drop-empty-istio.jq when there is no Istio)."""
+    if env == "n/a":
+        return [{"type": "text", "text": env}]
+    return [
+        {"type": "text", "text": format_platform_version(env) + " "},
+        {"type": "emoji", "name": "istio"},
+        {"type": "text", "text": " ${{{{ env.{}_ISTIO }}}}".format(env_clean)},
+    ]
+
+
 # In case we have different number of supported k8s and ocp environments
 for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
     k8s_env = k8s_env or "n/a"
@@ -155,12 +166,6 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 "type": "emoji",
                 "name": "${{{{ env.{}_EMOJI }}}}".format(k8s_env_clean),
             },
-            {"type": "text", "text": " · "},
-            {"type": "emoji", "name": "istio"},
-            {
-                "type": "text",
-                "text": " ${{{{ env.{}_ISTIO }}}}".format(k8s_env_clean),
-            },
         ]
     else:
         k8s_link_elements = [{"type": "text", "text": "n/a"}]
@@ -176,12 +181,6 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 "type": "emoji",
                 "name": "${{{{ env.{}_EMOJI }}}}".format(ocp_env_clean),
             },
-            {"type": "text", "text": " · "},
-            {"type": "emoji", "name": "istio"},
-            {
-                "type": "text",
-                "text": " ${{{{ env.{}_ISTIO }}}}".format(ocp_env_clean),
-            },
         ]
     else:
         ocp_link_elements = [{"type": "text", "text": "n/a"}]
@@ -192,7 +191,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
             "elements": [
                 {
                     "type": "rich_text_section",
-                    "elements": [{"type": "text", "text": format_platform_version(k8s_env)}],
+                    "elements": env_elements(k8s_env, k8s_env_clean),
                 }
             ],
         },
@@ -210,7 +209,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
             "elements": [
                 {
                     "type": "rich_text_section",
-                    "elements": [{"type": "text", "text": format_platform_version(ocp_env)}],
+                    "elements": env_elements(ocp_env, ocp_env_clean),
                 }
             ],
         },
