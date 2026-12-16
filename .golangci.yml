@@ -289,8 +289,6 @@ linters:
           alias: ""
         - pkg: k8s.io/apimachinery/pkg/api/meta
           alias: ""
-        - pkg: github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls
-          alias: ""
     staticcheck:
       checks:
         - all
