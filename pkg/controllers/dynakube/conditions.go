@@ -32,8 +32,13 @@ func (controller *Controller) setConditionTokenError(dk *dynakube.DynaKube, err 
 		msg = fmt.Sprintf(TokenScopesMissingConditionMessage, strings.Join(missingScopes, ", "))
 	}
 
-	if errors.Is(err, dynatrace.ErrInvalidTrustedCAs) || errors.Is(err, dynatrace.ErrGetTrustedCAs) {
+	switch {
+	case errors.Is(err, dynatrace.ErrInvalidTrustedCAs):
 		msg = err.Error()
+		reason = ReasonTrustedCAsError
+	case errors.Is(err, dynatrace.ErrGetTrustedCAs):
+		// raw kube API errors can change between calls and would cause endless reconciles
+		msg = dynatrace.ErrGetTrustedCAs.Error()
 		reason = ReasonTrustedCAsError
 	}
 

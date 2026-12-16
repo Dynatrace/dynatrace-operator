@@ -935,7 +935,7 @@ func TestTokenConditions(t *testing.T) {
 			})
 		}
 	})
-	t.Run("trustedCAs configmap read error is reported as TrustedCAsError with the raw error", func(t *testing.T) {
+	t.Run("trustedCAs configmap read error is reported as TrustedCAsError without the raw error", func(t *testing.T) {
 		const caConfigMapName = "test-trusted-cas"
 
 		dk := &dynakube.DynaKube{
@@ -969,7 +969,7 @@ func TestTokenConditions(t *testing.T) {
 
 		require.ErrorIs(t, err, dynatrace.ErrGetTrustedCAs)
 		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonTrustedCAsError,
-			`failed to get trustedCAs configmap "test-trusted-cas": configmaps "test-trusted-cas" is forbidden`)
+			"failed to get trustedCAs configmap")
 	})
 	t.Run("token condition recovers once the trustedCAs configmap is fixed", func(t *testing.T) {
 		const caConfigMapName = "test-trusted-cas"
