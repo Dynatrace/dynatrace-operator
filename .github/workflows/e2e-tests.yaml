@@ -61,7 +61,7 @@ on:
         type: boolean
 
 permissions:
-  checks: write
+  contents: read
 
 jobs:
   run-in-k8s:
@@ -69,8 +69,8 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -133,8 +133,8 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -197,8 +197,8 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (phase 3)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -262,8 +262,8 @@ jobs:
     name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -325,8 +325,8 @@ jobs:
     name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -389,8 +389,8 @@ jobs:
     name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -452,8 +452,8 @@ jobs:
     name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e
@@ -516,8 +516,8 @@ jobs:
     name: Run in FIPS OpenShift (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     environment: E2E
     runs-on:
       - operator-e2e

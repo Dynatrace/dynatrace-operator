@@ -16,7 +16,7 @@ env:
   branch: release-1.11
 
 permissions:
-  checks: write
+  contents: read
 
 # based on:
 # https://docs.dynatrace.com/docs/setup-and-configuration/technology-support/support-model-for-kubernetes
@@ -25,8 +25,8 @@ jobs:
   run-matrix:
     name: Run using version/platform
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
     strategy:
       # we don't want to cancel all in-progress jobs if any matrix job fails.
       fail-fast: false
