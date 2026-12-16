@@ -117,7 +117,7 @@ func TestSetDynakubeAttributes(t *testing.T) {
 	attrs := newPodAttrs()
 	attrs.SetDynakubeAttributes(t.Context(), map[string]string{"My.Key": "Value", "foo/bar": "v", "///": "dropped"})
 
-	assert.Equal(t, map[string]string{"my.key": "Value", "foo_bar": "v"}, attrs.dynakube)
+	assert.Equal(t, map[string]string{"My.Key": "Value", "foo_bar": "v"}, attrs.dynakube)
 }
 
 func TestConvert(t *testing.T) {

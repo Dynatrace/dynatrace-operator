@@ -54,13 +54,13 @@ func TestBuildContent(t *testing.T) {
 		assert.Equal(t, "[resource_attributes]\naaa = first\nmmm = middle\nzzz = last\n", content)
 	})
 
-	t.Run("keys are lowercased", func(t *testing.T) {
+	t.Run("keys keep their case", func(t *testing.T) {
 		content := BuildContent(&dynakube.DynaKube{
 			Spec: dynakube.DynaKubeSpec{
 				ResourceAttributes: map[string]string{"My.Key": "Value"},
 			},
 		})
-		assert.Equal(t, "[resource_attributes]\nmy.key = Value\n", content)
+		assert.Equal(t, "[resource_attributes]\nMy.Key = Value\n", content)
 	})
 
 	t.Run("no-proxy value", func(t *testing.T) {

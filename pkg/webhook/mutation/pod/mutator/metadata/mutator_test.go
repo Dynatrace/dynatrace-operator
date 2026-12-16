@@ -551,13 +551,13 @@ func TestMutate_ResourceAttributes(t *testing.T) {
 			notWantArgs: []string{attributes.ToArg(globalKey, "a$(FOO)b")},
 		},
 		{
-			name: "uppercase keys are lowercased",
+			name: "uppercase keys keep their case",
 			dkSpec: dynakube.DynaKubeSpec{
 				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},
 				ResourceAttributes: map[string]string{"My.Key": globalValue},
 			},
-			wantArgs:    []string{attributes.ToArg("my.key", globalValue)},
-			notWantArgs: []string{attributes.ToArg("My.Key", globalValue)},
+			wantArgs:    []string{attributes.ToArg("My.Key", globalValue)},
+			notWantArgs: []string{attributes.ToArg("my.key", globalValue)},
 		},
 		{
 			name: "customer example values are passed on unchanged",

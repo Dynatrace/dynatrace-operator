@@ -96,9 +96,8 @@ func validateResourceAttributeValue(value string) []string {
 }
 
 // checkResourceAttributeSanitization returns warning and error descriptions for keys that would
-// be renamed or dropped when sanitized for use as Kubernetes annotation name segments and Dynatrace dimension keys.
-// Warning: a key contains characters that will be replaced or uppercase letters that will be lowercased
-// (renamed but non-empty result).
+// be renamed or dropped when sanitized for use as Kubernetes annotation name segments.
+// Warning: a key contains characters that will be replaced (renamed but non-empty result).
 // Error: a key sanitizes to an empty string (will be dropped), two keys produce the same
 // sanitized value (ambiguous collision), or the sanitized key exceeds 63 characters
 // (the annotation name-segment limit for metadata.dynatrace.com/<key>).
@@ -138,11 +137,7 @@ func checkResourceAttributeSanitization(attrs map[string]string) (warns, errs st
 			seen[e.sanitized] = e.original
 		}
 
-		switch e.sanitized {
-		case e.original:
-		case strings.ToLower(e.original):
-			warnParts = append(warnParts, fmt.Sprintf(", key %q will be converted to lowercase %q", e.original, e.sanitized))
-		default:
+		if e.sanitized != e.original {
 			warnParts = append(warnParts, fmt.Sprintf(", key %q will be renamed to %q", e.original, e.sanitized))
 		}
 	}

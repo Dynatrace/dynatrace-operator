@@ -435,7 +435,7 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 		assert.Contains(t, warnings[0], "spec.resourceAttributes")
 	})
 
-	t.Run("global key with uppercase letters produces lowercase warning", func(t *testing.T) {
+	t.Run("global key with uppercase letters is accepted unchanged", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			ObjectMeta: defaultDynakubeObjectMeta,
 			Spec: dynakube.DynaKubeSpec{
@@ -443,14 +443,10 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 				ResourceAttributes: map[string]string{"My.Key": "val"},
 			},
 		}
-		warnings, err := assertAllowed(t, dk)
-		require.NoError(t, err)
-		assert.Len(t, warnings, 1)
-		assert.Contains(t, warnings[0], `"My.Key" will be converted to lowercase "my.key"`)
-		assert.Contains(t, warnings[0], "spec.resourceAttributes")
+		assertAllowedWithoutWarnings(t, dk)
 	})
 
-	t.Run("global key with uppercase letters and slash produces rename warning", func(t *testing.T) {
+	t.Run("global key with uppercase letters and slash keeps its case in the rename warning", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			ObjectMeta: defaultDynakubeObjectMeta,
 			Spec: dynakube.DynaKubeSpec{
@@ -461,10 +457,10 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 		warnings, err := assertAllowed(t, dk)
 		require.NoError(t, err)
 		assert.Len(t, warnings, 1)
-		assert.Contains(t, warnings[0], `"foo/Bar" will be renamed to "foo_bar"`)
+		assert.Contains(t, warnings[0], `"foo/Bar" will be renamed to "foo_Bar"`)
 	})
 
-	t.Run("global keys that differ only in case is an error", func(t *testing.T) {
+	t.Run("global keys that differ only in case are distinct keys", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			ObjectMeta: defaultDynakubeObjectMeta,
 			Spec: dynakube.DynaKubeSpec{
@@ -472,7 +468,7 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 				ResourceAttributes: map[string]string{"Team": "v1", "team": "v2"},
 			},
 		}
-		assertDenied(t, []string{`"Team"`, `"team"`, "both sanitize to", "spec.resourceAttributes"}, dk)
+		assertAllowedWithoutWarnings(t, dk)
 	})
 
 	t.Run("global key that sanitizes to empty string is an error", func(t *testing.T) {

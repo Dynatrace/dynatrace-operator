@@ -273,7 +273,7 @@ func TestInitContainerArguments(t *testing.T) {
 		assert.Contains(t, attributes, "k8s.node.name=$(DT_K8S_NODE_NAME)")
 	})
 
-	t.Run("lowercases keys", func(t *testing.T) {
+	t.Run("keeps key case", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Spec: dynakube.DynaKubeSpec{
 				ResourceAttributes: map[string]string{"My.Key": "Value"},
@@ -283,7 +283,7 @@ func TestInitContainerArguments(t *testing.T) {
 		}
 		dsBuilder := builder{dk: dk}
 		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
-		assert.Contains(t, attributes, "my.key=Value")
+		assert.Contains(t, attributes, "My.Key=Value")
 	})
 
 	t.Run("customer example values are passed on unchanged", func(t *testing.T) {

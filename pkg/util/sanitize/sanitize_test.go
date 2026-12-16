@@ -81,31 +81,13 @@ func Test_ResourceAttributeKey(t *testing.T) {
 		{input: "dots...", expected: "dots"},
 		{input: "///", expected: ""},
 		{input: "", expected: ""},
-		{input: "My.Key", expected: "my.key"},
-		{input: "UPPER/Case", expected: "upper_case"},
+		{input: "My.Key", expected: "My.Key"},
+		{input: "UPPER/Case", expected: "UPPER_Case"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
 			assert.Equal(t, tt.expected, ResourceAttributeKey(tt.input))
-		})
-	}
-}
-
-func Test_ResourceAttributeKeyCase(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected string
-	}{
-		{input: "k8s.pod.name", expected: "k8s.pod.name"},
-		{input: "My.Key", expected: "my.key"},
-		{input: "prefix/Name", expected: "prefix/name"},
-		{input: "", expected: ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			assert.Equal(t, tt.expected, ResourceAttributeKeyCase(tt.input))
 		})
 	}
 }

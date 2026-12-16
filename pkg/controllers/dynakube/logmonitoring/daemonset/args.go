@@ -38,7 +38,7 @@ func getInitArgs(dk *dynakube.DynaKube) []string {
 	attrs := dk.GetResourceAttributes()
 	for _, key := range slices.Sorted(maps.Keys(attrs)) {
 		baseArgs = append(baseArgs, fmt.Sprintf("-p %s=%s",
-			sanitize.CommandLineArg(sanitize.ResourceAttributeKeyCase(key)),
+			sanitize.CommandLineArg(key),
 			sanitize.CommandLineArg(sanitize.KubeletArg(attrs[key]))))
 	}
 

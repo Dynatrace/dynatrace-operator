@@ -86,7 +86,7 @@ func PodAssociation() []map[string]any {
 // overwrites a value already claimed by K8sAttributesAnnotationsID (per-pod annotations must win), while still being
 // able to claim a key before K8sAttributesFactsID runs (so the static DynaKube default wins over the built-in fact).
 // See buildPipelineProcessors.
-// Keys are lowercased and values escaped, as the collector expands ${...} references and unescapes "$$" in its config.
+// Values are escaped, as the collector expands ${...} references and unescapes "$$" in its config.
 func staticResourceAttributes(resourceAttributes map[string]string) map[string]any {
 	keys := make([]string, 0, len(resourceAttributes))
 	for k := range resourceAttributes {
@@ -98,7 +98,7 @@ func staticResourceAttributes(resourceAttributes map[string]string) map[string]a
 	attributes := make([]map[string]any, 0, len(keys))
 	for _, k := range keys {
 		attributes = append(attributes, map[string]any{
-			"key":    sanitize.ResourceAttributeKeyCase(k),
+			"key":    k,
 			"value":  sanitize.OTelConfigValue(resourceAttributes[k]),
 			"action": "insert",
 		})

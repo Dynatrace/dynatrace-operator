@@ -66,7 +66,7 @@ func TestK8sEnrichment(t *testing.T) {
 		}, staticAttrs["attributes"])
 	})
 
-	t.Run("static resource attribute keys are lowercased and '$' in values is escaped", func(t *testing.T) {
+	t.Run("static resource attribute keys keep their case and '$' in values is escaped", func(t *testing.T) {
 		cfg := NewBuilder().K8sEnrichment(K8sEnrichmentOpts{
 			ResourceAttributes: map[string]string{
 				"My.Key":              "${env:FOO}",
@@ -78,7 +78,7 @@ func TestK8sEnrichment(t *testing.T) {
 		require.True(t, ok)
 
 		assert.Equal(t, []map[string]any{
-			{"key": "my.key", "value": "$${env:FOO}", "action": "insert"},
+			{"key": "My.Key", "value": "$${env:FOO}", "action": "insert"},
 			{"key": "dt.security_context", "value": `v2\test "x"`, "action": "insert"},
 		}, staticAttrs["attributes"])
 	})
