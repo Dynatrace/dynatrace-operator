@@ -127,6 +127,7 @@ jobs:
         if: always()
         env:
           CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
+          ISTIO_VERSION: ${{ steps.run_e2e_test.outputs.istio_version }}
           E2E_TEST_OUTCOME: ${{ steps.run_e2e_test.outcome }}
           JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
         run: |
@@ -143,10 +144,20 @@ jobs:
             fi
           }
 
+          # Istio info appended to the result cell: "istio <version>", "no istio" or "istio n/a"
+          get_istio() {
+            case "$1" in
+              ""|"n/a") echo "istio n/a" ;;
+              none) echo "no istio" ;;
+              *) echo "istio $1" ;;
+            esac
+          }
+
           run_id="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/$JOB_CHECK_RUN_ID"
           emoji=$(get_emoji "$CLUSTER_STATUS" "$E2E_TEST_OUTCOME")
+          istio=$(get_istio "$ISTIO_VERSION")
 
-          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\"}" >> $GITHUB_OUTPUT
+          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\", \"${PLATFORM_VERSION_CLEAN^^}_ISTIO\": \"${istio}\"}" >> $GITHUB_OUTPUT
 
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1

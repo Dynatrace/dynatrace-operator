@@ -111,6 +111,9 @@ outputs:
   cluster_status:
     description: Status of the cluster creation ['skipped'|'success']
     value: ${{ steps.create_cluster.outputs.cluster_status }}
+  istio_version:
+    description: Istio on the test cluster ['<version>'|'none'|'n/a']
+    value: ${{ steps.detect_istio.outputs.istio_version || 'n/a' }}
 runs:
   using: composite
   steps:
@@ -210,6 +213,13 @@ runs:
         USE_TENANT_PHASE3: ${{ inputs.use-tenant-phase3 }}
         E2E_MAKE_TARGET: ${{ inputs.e2e-make-target }}
       if: steps.check_cluster_status.outputs.skip_tests != 'true'
+    - name: Detect Istio
+      id: detect_istio
+      # informational only (shown in the Slack notification), must never fail the job
+      if: always() && steps.check_cluster_status.outputs.skip_tests != 'true'
+      continue-on-error: true
+      shell: bash
+      run: ref/.github/scripts/detect-istio.sh || true
     - name: Destroy cluster
       shell: bash
       run: ref/.github/scripts/destroy-cluster.sh

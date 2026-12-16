@@ -155,6 +155,10 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 "type": "emoji",
                 "name": "${{{{ env.{}_EMOJI }}}}".format(k8s_env_clean),
             },
+            {
+                "type": "text",
+                "text": " · ${{{{ env.{}_ISTIO }}}}".format(k8s_env_clean),
+            },
         ]
     else:
         k8s_link_elements = [{"type": "text", "text": "n/a"}]
@@ -169,6 +173,10 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
             {
                 "type": "emoji",
                 "name": "${{{{ env.{}_EMOJI }}}}".format(ocp_env_clean),
+            },
+            {
+                "type": "text",
+                "text": " · ${{{{ env.{}_ISTIO }}}}".format(ocp_env_clean),
             },
         ]
     else:

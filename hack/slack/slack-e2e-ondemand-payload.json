@@ -118,6 +118,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_31_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_31_ISTIO }}"
                   }
                 ]
               }
@@ -151,6 +155,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_16_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_16_ISTIO }}"
                   }
                 ]
               }
@@ -186,6 +194,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_32_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_32_ISTIO }}"
                   }
                 ]
               }
@@ -219,6 +231,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_17_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_17_ISTIO }}"
                   }
                 ]
               }
@@ -254,6 +270,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_33_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_33_ISTIO }}"
                   }
                 ]
               }
@@ -287,6 +307,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_18_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_18_ISTIO }}"
                   }
                 ]
               }
@@ -322,6 +346,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_34_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_34_ISTIO }}"
                   }
                 ]
               }
@@ -355,6 +383,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_19_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_19_ISTIO }}"
                   }
                 ]
               }
@@ -390,6 +422,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_35_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_35_ISTIO }}"
                   }
                 ]
               }
@@ -423,6 +459,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_20_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_20_ISTIO }}"
                   }
                 ]
               }
@@ -458,6 +498,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_36_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_36_ISTIO }}"
                   }
                 ]
               }
@@ -491,6 +535,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_20_OLM_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_20_OLM_ISTIO }}"
                   }
                 ]
               }
@@ -526,6 +574,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.K8S_1_37_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.K8S_1_37_ISTIO }}"
                   }
                 ]
               }
@@ -559,6 +611,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_21_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_21_ISTIO }}"
                   }
                 ]
               }
@@ -622,6 +678,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_4_22_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_4_22_ISTIO }}"
                   }
                 ]
               }
@@ -685,6 +745,10 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_5_0_EMOJI }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": " \u00b7 ${{ env.OCP_5_0_ISTIO }}"
                   }
                 ]
               }
