@@ -26,6 +26,7 @@ import (
 	"github.com/pkg/errors"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -37,6 +38,8 @@ const (
 	annotationTelemetryIngestConfigurationConfigMapHash = api.InternalFlagPrefix + "telemetry-ingest-config-hash"
 	annotationDataIngestTokenSecretHash                 = api.InternalFlagPrefix + "data-ingest-token-hash"
 	annotationProxyHash                                 = api.InternalFlagPrefix + "proxy-hash"
+	annotationActiveGateTLSSecretHash                   = api.InternalFlagPrefix + "activegate-tls-secret-hash"
+	annotationTrustedCAsHash                            = api.InternalFlagPrefix + "trustedcas-hash"
 
 	runAs int64 = 10001
 
@@ -191,7 +194,81 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 		templateAnnotations[annotationProxyHash] = dk.Status.ProxyURLHash
 	}
 
+	// TODO remove once the otelc supports native hot reload
+	agTLSSecretHash, err := r.calculateActiveGateTLSSecretHash(ctx, dk)
+	if err != nil {
+		return nil, err
+	}
+
+	if agTLSSecretHash != "" {
+		templateAnnotations[annotationActiveGateTLSSecretHash] = agTLSSecretHash
+	}
+
+	trustedCAsHash, err := r.calculateTrustedCAsHash(ctx, dk)
+	if err != nil {
+		return nil, err
+	}
+
+	if trustedCAsHash != "" {
+		templateAnnotations[annotationTrustedCAsHash] = trustedCAsHash
+	}
+
 	return templateAnnotations, nil
+}
+
+func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
+	if !dk.IsAGCertificateNeeded() {
+		return "", nil
+	}
+
+	tlsSecret, err := k8ssecret.Query(r.client, r.client).Get(ctx, types.NamespacedName{
+		Name:      dk.ActiveGate().GetTLSSecretName(),
+		Namespace: dk.Namespace,
+	})
+	if k8serrors.IsNotFound(err) {
+		return "", nil
+	}
+
+	if err != nil {
+		return "", errors.WithStack(err)
+	}
+
+	if len(tlsSecret.Data) == 0 {
+		return "", nil
+	}
+
+	hash, err := hasher.GenerateSecureHash(tlsSecret.Data)
+	if err != nil {
+		return "", errors.Wrap(err, "failed to hash ActiveGate TLS secret")
+	}
+
+	return hash, nil
+}
+
+func (r *Reconciler) calculateTrustedCAsHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
+	if !dk.IsCACertificateNeeded() {
+		return "", nil
+	}
+
+	trustedCAs, err := dk.TrustedCAs(ctx, r.client)
+	if k8serrors.IsNotFound(err) {
+		return "", nil
+	}
+
+	if err != nil {
+		return "", errors.WithStack(err)
+	}
+
+	if len(trustedCAs) == 0 {
+		return "", nil
+	}
+
+	hash, err := hasher.GenerateSecureHash(trustedCAs)
+	if err != nil {
+		return "", errors.Wrap(err, "failed to hash trusted CAs")
+	}
+
+	return hash, nil
 }
 
 func (r *Reconciler) calculateSecretHash(ctx context.Context, secretName string, namespace string) (string, error) {
@@ -205,7 +282,7 @@ func (r *Reconciler) calculateSecretHash(ctx context.Context, secretName string,
 		return "", err
 	}
 
-	tlsSecretHash, err := hasher.GenerateHash(tlsSecret.Data)
+	tlsSecretHash, err := hasher.GenerateSecureHash(tlsSecret.Data)
 	if err != nil {
 		return "", err
 	}
@@ -224,7 +301,7 @@ func (r *Reconciler) calculateConfigMapHash(ctx context.Context, configMapName s
 		return "", err
 	}
 
-	configConfigMaptHash, err := hasher.GenerateHash(configConfigMap.Data)
+	configConfigMaptHash, err := hasher.GenerateSecureHash(configConfigMap.Data)
 	if err != nil {
 		return "", err
 	}
