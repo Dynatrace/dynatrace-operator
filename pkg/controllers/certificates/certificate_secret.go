@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8ssecret"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook"
@@ -115,7 +116,7 @@ func (certSecret *certificateSecret) isCRDConversionValid(crd *apiextensionsv1.C
 }
 
 func (certSecret *certificateSecret) isBundleValid(bundle []byte) bool {
-	return len(bundle) != 0 && bytes.Equal(bundle, certSecret.certificates.Data[RootCert])
+	return len(bundle) != 0 && bytes.Equal(bundle, certSecret.certificates.Data[tls.CAKey])
 }
 
 func (certSecret *certificateSecret) createOrUpdateIfNecessary(ctx context.Context, clt client.Client) error {
@@ -146,12 +147,12 @@ func (certSecret *certificateSecret) createOrUpdateIfNecessary(ctx context.Conte
 }
 
 func (certSecret *certificateSecret) loadCombinedBundle() ([]byte, error) {
-	data, hasData := certSecret.secret.Data[RootCert]
+	data, hasData := certSecret.secret.Data[tls.CAKey]
 	if !hasData {
 		return nil, errCertificatesSecretEmpty
 	}
 
-	if oldData, hasOldData := certSecret.secret.Data[RootCertOld]; hasOldData {
+	if oldData, hasOldData := certSecret.secret.Data[tls.CAOldKey]; hasOldData {
 		data = append(data, oldData...)
 	}
 

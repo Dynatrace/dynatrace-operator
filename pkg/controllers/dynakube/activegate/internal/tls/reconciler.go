@@ -9,7 +9,6 @@ import (
 	"net"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
@@ -123,9 +122,9 @@ func (r *Reconciler) createSelfSignedTLSSecret(ctx context.Context, dk *dynakube
 
 	coreLabels := k8slabel.NewCoreLabels(dk.Name, k8slabel.ActiveGateComponentLabel)
 	secretData := map[string][]byte{
-		corev1.TLSCertKey:           pemCert,
-		corev1.TLSPrivateKeyKey:     pemPk,
-		consts.TLSServerCrtDataName: pemCert,
+		corev1.TLSCertKey:             pemCert,
+		corev1.TLSPrivateKeyKey:       pemPk,
+		dynakube.TLSServerCrtDataName: pemCert,
 	}
 
 	secret, err := k8ssecret.Build(dk, dk.ActiveGate().GetTLSSecretName(), secretData, k8ssecret.SetLabels(coreLabels.BuildLabels()))

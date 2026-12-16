@@ -18,7 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -46,7 +46,7 @@ func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 
 	clt := fake.NewClient(objs...)
-	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	return clt
@@ -268,16 +268,16 @@ func TestReconcileTLSSecret(t *testing.T) {
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
 
 		caSecret := &corev1.Secret{}
-		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: operatortls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
-		assert.Equal(t, caSecret.Data[operatortls.CACertKey], secret.Data[operatortls.CACertKey])
-		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
+		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey])
+		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
 		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
-		assert.True(t, operatortls.IsCAUnavailable(err))
+		assert.True(t, tls.IsCAUnavailable(err))
 	})
 
 	t.Run("tls off removes the server certificate", func(t *testing.T) {

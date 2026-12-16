@@ -20,6 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
@@ -49,8 +50,6 @@ const (
 
 	containerName = "self-monitoring"
 	componentName = "self-monitoring"
-
-	trustedCAFile = "rootca.pem"
 
 	otlpHTTPPortName = "otlp-http"
 
@@ -203,7 +202,7 @@ func buildConfigData(dk *dynakube.DynaKube) selfMonitoringConfigData {
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, tls.TrustedCAsFileName)
 	}
 
 	return data
@@ -458,7 +457,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			Name: prometheusmonitoring.CACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
-				Items:       []corev1.KeyToPath{{Key: "certs", Path: trustedCAFile}},
+				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}},
 				DefaultMode: defaultMode,
 			},
 		})

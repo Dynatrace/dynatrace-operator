@@ -251,7 +251,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		dk.Spec.ActiveGate.TLSSecretName = "ag-tls"
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 
 		mockK8sClient := fake.NewClient(dk, agTLSSecret)
 		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
@@ -266,7 +266,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
 
 		updatedAGTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		updatedAGTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("updated-ag-server-cert")
+		updatedAGTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("updated-ag-server-cert")
 		err = mockK8sClient.Update(t.Context(), updatedAGTLSSecret)
 		require.NoError(t, err)
 
@@ -283,7 +283,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		dk.Spec.ActiveGate.TLSSecretName = "ag-tls"
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 
 		mockK8sClient := fake.NewClient(dk, agTLSSecret)
 		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
@@ -298,7 +298,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
 
 		updatedAGTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "updated-ag-cert", "updated-ag-key")
-		updatedAGTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		updatedAGTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 		err = mockK8sClient.Update(t.Context(), updatedAGTLSSecret)
 		require.NoError(t, err)
 
@@ -328,7 +328,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		require.NotEmpty(t, originalHash)
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 		err = mockK8sClient.Create(t.Context(), agTLSSecret)
 		require.NoError(t, err)
 
@@ -1390,8 +1390,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1443,8 +1443,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1499,8 +1499,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1554,8 +1554,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1615,8 +1615,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1675,8 +1675,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1722,8 +1722,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1766,8 +1766,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1813,8 +1813,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1859,8 +1859,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1911,8 +1911,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1962,8 +1962,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -2031,8 +2031,8 @@ func TestActiveGateVolumes(t *testing.T) {
 			SecretName:  tlsSecretName,
 			Items: []corev1.KeyToPath{
 				{
-					Key:  consts.TLSServerCrtDataName,
-					Path: consts.TLSServerCrtDataName,
+					Key:  dynakube.TLSServerCrtDataName,
+					Path: dynakube.TLSServerCrtDataName,
 				},
 			},
 		},
@@ -2044,8 +2044,8 @@ func TestActiveGateVolumes(t *testing.T) {
 			SecretName:  testDynakubeName + activegate.TLSSecretSuffix,
 			Items: []corev1.KeyToPath{
 				{
-					Key:  consts.TLSServerCrtDataName,
-					Path: consts.TLSServerCrtDataName,
+					Key:  dynakube.TLSServerCrtDataName,
+					Path: dynakube.TLSServerCrtDataName,
 				},
 			},
 		},

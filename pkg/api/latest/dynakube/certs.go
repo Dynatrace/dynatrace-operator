@@ -6,14 +6,18 @@ package dynakube
 import (
 	"context"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
+	// TrustedCAKey is the data key of the user-provided trusted CAs ConfigMap (spec.trustedCAs).
 	TrustedCAKey = "certs"
+
+	// TLSServerCrtDataName is the legacy ActiveGate TLS Secret data key (spec.activeGate.tlsSecretName).
+	// Prefer corev1.TLSCertKey; this key is kept for backward compatibility with user-provided Secrets.
+	TLSServerCrtDataName = "server.crt"
 )
 
 func (dk *DynaKube) TrustedCAs(ctx context.Context, kubeReader client.Reader) ([]byte, error) {
@@ -45,7 +49,7 @@ func (dk *DynaKube) ActiveGateTLSCert(ctx context.Context, kubeReader client.Rea
 	}
 
 	// use server.crt as fallback for older secrets
-	if tlsCertKey, ok := tlsSecretData[consts.TLSServerCrtDataName]; ok {
+	if tlsCertKey, ok := tlsSecretData[TLSServerCrtDataName]; ok {
 		return tlsCertKey, nil
 	}
 
