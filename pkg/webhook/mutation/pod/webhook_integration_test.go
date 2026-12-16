@@ -44,6 +44,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/otlp/resourceattributes"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/volumes"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
+	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admission/v1"
@@ -1373,6 +1374,10 @@ func testEvents(t *testing.T, clt client.Client) {
 	})
 }
 
+// HTTP handler for auxiliary testing webhook.
+// It adds (json patch) a random container to the pod so the
+// reinvocation of the pod mutation webhook can be trigger, thus
+// publishing the update pod event.
 func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -1431,6 +1436,7 @@ func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(review)
 }
 
+// Function to start the HTTP server and register as webhook to k8s API
 func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client client.Client) {
 	reinvocationWebhookName := "reinvocation-mutator.test.example.com"
 
@@ -1488,12 +1494,7 @@ func validateRelatedPodEvent(e *corev1.Event, reason string, pod *corev1.Pod) bo
 		e.Related.Namespace == pod.Namespace
 }
 
-func waitForEvent(
-	t *testing.T,
-	clt client.Client,
-	namespace string,
-	validateFn func(e *corev1.Event) bool,
-) {
+func waitForEvent(t *testing.T, clt client.Client, namespace string, validateFn func(e *corev1.Event) bool) {
 	t.Helper()
 
 	var err error
@@ -1505,6 +1506,11 @@ func waitForEvent(
 		}
 
 		for _, event := range events.Items {
+			if len(event.Action) > 128 {
+				err = errors.New("event action longer than 128 characters")
+
+				return false
+			}
 			if validateFn(&event) {
 				return true
 			}
@@ -1514,7 +1520,6 @@ func waitForEvent(
 	}, 15*time.Second, 100*time.Millisecond)
 
 	if !ok {
-		t.Fatalf("expected event not found in namespace %s (last list error: %v)",
-			namespace, err)
+		t.Fatalf("expected event not found: %v)", err)
 	}
 }
