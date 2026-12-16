@@ -399,9 +399,8 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 
 	tokens, err := tokenReader.ReadAndVerifyTokens(ctx)
 	if err != nil {
-		dk.Status.APIToken.PublicID = ""
-		dk.Status.DataIngestToken.PublicID = ""
-		dk.Status.DataIngestToken.Platform = nil
+		dk.Status.APIToken = dynakube.APITokenStatus{}
+		dk.Status.DataIngestToken = dynakube.TokenStatus{}
 
 		controller.setConditionTokenError(dk, err)
 
@@ -419,6 +418,7 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 	}
 
 	dk.Status.APIToken.PublicID = apiTokenID
+	dk.Status.APIToken.Platform = new(dttoken.IsPlatform(tokens.APIToken().Value))
 	dk.Status.DataIngestToken.PublicID = dataIngestTokenID
 	dk.Status.DataIngestToken.Platform = new(dttoken.IsPlatform(tokens.DataIngestToken().Value))
 
@@ -574,8 +574,6 @@ func (controller *Controller) verifyTokens(ctx context.Context, dtClient tokencl
 	}
 
 	if controller.tokens.HasPlatformToken() {
-		dk.Status.APIToken.Platform = new(true)
-
 		logd.FromContext(ctx).Debug("skipping token scope lookup due to platform token")
 
 		// Scope related conditions are obsolete when using a platform token
@@ -588,8 +586,6 @@ func (controller *Controller) verifyTokens(ctx context.Context, dtClient tokencl
 
 		return nil
 	}
-
-	dk.Status.APIToken.Platform = new(false)
 
 	err = controller.verifyTokenScopes(ctx, dtClient, dk)
 	if err != nil {

@@ -107,22 +107,26 @@ type DynaKubeStatus struct { //nolint:revive
 	APIToken APITokenStatus `json:"apiToken,omitzero"`
 
 	// +kubebuilder:validation:Optional
-	DataIngestToken APITokenStatus `json:"dataIngestToken,omitzero"`
+	DataIngestToken TokenStatus `json:"dataIngestToken,omitzero"`
 
 	// +kubebuilder:validation:Optional
 	SelfMonitoring SelfMonitoringStatus `json:"selfMonitoring,omitzero"`
 }
 
-type APITokenStatus struct {
-	// +kubebuilder:validation:Optional
-	AvailableOptionalScopes AvailableOptionalScopes `json:"availableOptionalScopes,omitzero"`
-
-	// Platform indicates whether the provided apiToken is a platform token.
+type TokenStatus struct {
+	// Platform indicates whether the provided token is a platform token.
 	Platform *bool `json:"platform,omitempty"`
 
-	// PublicID is the public, non-sensitive identifier of the apiToken.
+	// PublicID is the public, non-sensitive identifier of the token.
 	// It is empty if the token is not a well-formed Dynatrace token.
 	PublicID string `json:"publicID,omitempty"`
+}
+
+type APITokenStatus struct {
+	TokenStatus `json:",inline"`
+
+	// +kubebuilder:validation:Optional
+	AvailableOptionalScopes AvailableOptionalScopes `json:"availableOptionalScopes,omitzero"`
 }
 
 type AvailableOptionalScopes struct {
