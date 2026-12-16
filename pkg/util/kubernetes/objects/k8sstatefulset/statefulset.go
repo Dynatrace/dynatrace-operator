@@ -15,14 +15,28 @@ import (
 
 var ErrRolloutInProgress = errors.New("statefulset rollout in progress")
 
-func IsRolloutComplete(statefulSet *appsv1.StatefulSet) bool {
-	if statefulSet == nil {
+func IsRolloutComplete(sts *appsv1.StatefulSet) bool {
+	if sts == nil {
 		return false
 	}
 
-	desiredReplicas := ptr.Deref(statefulSet.Spec.Replicas, int32(0))
+	var partition int32
+	if sts.Spec.UpdateStrategy.Type == appsv1.RollingUpdateStatefulSetStrategyType && sts.Spec.UpdateStrategy.RollingUpdate != nil {
+		partition = ptr.Deref(sts.Spec.UpdateStrategy.RollingUpdate.Partition, 0)
+	}
 
-	return statefulSet.Generation == statefulSet.Status.ObservedGeneration && desiredReplicas == statefulSet.Status.ReadyReplicas
+	// Pod revision was not applied yet
+	if partition == 0 && sts.Status.UpdateRevision != sts.Status.CurrentRevision {
+		return false
+	}
+
+	return sts.Spec.Replicas != nil &&
+		// Controller did not apply changes yet
+		sts.Generation == sts.Status.ObservedGeneration &&
+		// Pending pod readiness
+		sts.Status.ReadyReplicas == *sts.Spec.Replicas &&
+		// Pending partitioned rollout
+		*sts.Spec.Replicas-partition <= sts.Status.UpdatedReplicas
 }
 
 func ResolveAndSetReplicas(ctx context.Context, r client.Reader, ss *appsv1.StatefulSet, defaultReplicas *int32) error {
