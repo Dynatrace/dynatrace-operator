@@ -868,24 +868,28 @@ func TestTokenIDsInStatus(t *testing.T) {
 		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
 	})
 
-	t.Run("IDs are cleared if the token secret can't be read", func(t *testing.T) {
+	t.Run("status is kept if the token secret can't be read", func(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
-		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
-		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.APIToken.PublicID = "dt0c01.PREVIOUS"
+		dk.Status.APIToken.Platform = new(true)
+		dk.Status.DataIngestToken.PublicID = "dt0c01.PREVIOUS"
 		dk.Status.DataIngestToken.Platform = new(true)
 
 		_, err := newController(t).setupTokensAndClient(ctx, dk)
 
 		require.Error(t, err)
-		assert.Empty(t, dk.Status.APIToken.PublicID)
-		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
-		assert.Nil(t, dk.Status.DataIngestToken.Platform)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.DataIngestToken.PublicID)
+		assert.True(t, dk.HasPlatformToken())
+		require.NotNil(t, dk.Status.DataIngestToken.Platform)
+		assert.True(t, *dk.Status.DataIngestToken.Platform)
 	})
 
-	t.Run("IDs are cleared if the api token is missing from the secret", func(t *testing.T) {
+	t.Run("status is kept if the api token is missing from the secret", func(t *testing.T) {
 		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
-		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
-		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.APIToken.PublicID = "dt0c01.PREVIOUS"
+		dk.Status.APIToken.Platform = new(true)
+		dk.Status.DataIngestToken.PublicID = "dt0c01.PREVIOUS"
 		controller := newController(t, &corev1.Secret{
 			Name:      testName,
 			Namespace: testNamespace,
@@ -895,8 +899,9 @@ func TestTokenIDsInStatus(t *testing.T) {
 		_, err := controller.setupTokensAndClient(ctx, dk)
 
 		require.Error(t, err)
-		assert.Empty(t, dk.Status.APIToken.PublicID)
-		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.DataIngestToken.PublicID)
+		assert.True(t, dk.HasPlatformToken())
 	})
 
 	t.Run("ID is cleared if the token has surrounding whitespace", func(t *testing.T) {
