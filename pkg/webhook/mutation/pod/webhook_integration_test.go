@@ -1366,7 +1366,6 @@ func testEvents(t *testing.T, clt client.Client) {
 						e.InvolvedObject.Namespace == testNamespace
 				},
 			)
-
 		})
 	})
 }
@@ -1508,6 +1507,7 @@ func waitAndAssertEvent(t *testing.T, clt client.Client, namespace string, reaso
 		for i := range events.Items {
 			if validateFn(&events.Items[i]) {
 				ev = events.Items[i]
+
 				return // no errors -> assert passes
 			}
 		}
