@@ -221,10 +221,7 @@ func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *d
 		return "", nil
 	}
 
-	tlsSecret, err := k8ssecret.Query(r.client, r.client).Get(ctx, types.NamespacedName{
-		Name:      dk.ActiveGate().GetTLSSecretName(),
-		Namespace: dk.Namespace,
-	})
+	tlsData, err := dk.ActiveGateTLSData(ctx, r.apiReader)
 	if k8serrors.IsNotFound(err) {
 		return "", nil
 	}
@@ -234,7 +231,7 @@ func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *d
 	}
 
 	// only server.crt is mounted from the ActiveGate TLS secret
-	certData := tlsSecret.Data[consts.TLSServerCrtDataName]
+	certData := tlsData[consts.TLSServerCrtDataName]
 	if len(certData) == 0 {
 		return "", nil
 	}
