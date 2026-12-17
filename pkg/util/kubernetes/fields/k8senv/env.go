@@ -6,6 +6,7 @@ package k8senv
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -37,8 +38,8 @@ const (
 	DefaultCSIDriverDTClientConnectionTimeout = 15 * time.Minute
 	DefaultOperatorDTClientConnectionTimeout  = minDTClientConnectionTimeout
 	minDTClientConnectionTimeout              = 30 * time.Second
-	// This seems excessively high, but we have precedence to at least give users the option for this.
-	maxDTClientConnectionTimeout = 1 * time.Hour
+	// In order to reuse the duration lookup we need a max, but the timeout should be unbounded. Use max int64 to signal this
+	maxDTClientConnectionTimeout = math.MaxInt64
 
 	DefaultRequeueAfterEnvVar = "DT_DEFAULT_REQUEUE_AFTER"
 	defaultRequeueInterval    = 15 * time.Minute
