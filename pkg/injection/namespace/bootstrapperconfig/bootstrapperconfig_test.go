@@ -167,7 +167,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -264,7 +264,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -392,7 +392,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -454,7 +454,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -526,7 +526,7 @@ func TestGenerateForDynakubeWithAutomaticAGTLSCertificateDisabled(t *testing.T) 
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),

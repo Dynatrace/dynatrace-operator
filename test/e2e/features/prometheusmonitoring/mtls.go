@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	pmapi "github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/curl"
 	k8sobject "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects"
@@ -46,7 +47,7 @@ func assessMTLS(builder *features.FeatureBuilder, pm *pmapi.PrometheusMonitoring
 // assessCurl runs curl with args, the first of which is the URL, and expects the pod to end in the phase want.
 func assessCurl(builder *features.FeatureBuilder, pm *pmapi.PrometheusMonitoring, name string, want corev1.PodPhase, args []string) {
 	pod := curl.NewPod(name, pm.Namespace, args[0],
-		curl.WithArgs(slices.Concat(args, []string{"--verbose", "--max-time", "10", "--cacert", filepath.Join(curlTLSDir, "ca.crt")})),
+		curl.WithArgs(slices.Concat(args, []string{"--verbose", "--max-time", "10", "--cacert", filepath.Join(curlTLSDir, tls.CAKey)})),
 		curl.WithRestartPolicy(corev1.RestartPolicyNever),
 		withScraperCertificate(pm),
 	)

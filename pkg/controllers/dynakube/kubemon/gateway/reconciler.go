@@ -8,7 +8,6 @@ import (
 	"crypto/x509"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	tlsconsts "github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/activegate/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
@@ -136,7 +135,7 @@ func (r *Reconciler) createTLSSecret(ctx context.Context, dk *dynakube.DynaKube)
 
 		_, okTLSCrtDataName := secret.Data[corev1.TLSCertKey]
 		_, okTLSKeyDataName := secret.Data[corev1.TLSPrivateKeyKey]
-		_, okTLSServerCrtDataName := secret.Data[tlsconsts.TLSServerCrtDataName]
+		_, okTLSServerCrtDataName := secret.Data[dynakube.TLSServerCrtDataName]
 
 		if !okTLSCrtDataName || !okTLSKeyDataName || !okTLSServerCrtDataName {
 			secret.Data = desired.Data
@@ -167,9 +166,9 @@ func (r *Reconciler) tlsCertificateData(dk *dynakube.DynaKube) (map[string][]byt
 	}
 
 	return map[string][]byte{
-		corev1.TLSCertKey:              pemCert,
-		corev1.TLSPrivateKeyKey:        pemPk,
-		tlsconsts.TLSServerCrtDataName: pemCert,
+		corev1.TLSCertKey:             pemCert,
+		corev1.TLSPrivateKeyKey:       pemPk,
+		dynakube.TLSServerCrtDataName: pemCert,
 	}, nil
 }
 

@@ -3,6 +3,8 @@
 
 package consts
 
+import "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+
 const (
 	OTLPAPIEndpointConfigMapName = "dynatrace-otlp-api-endpoint"
 
@@ -11,9 +13,8 @@ const (
 
 	CustomTLSCertMountPath = "/tls/custom/telemetry"
 
-	TrustedCAsFile           = "rootca.pem"
 	TrustedCAVolumeMountPath = "/tls/custom/cacerts"
-	TrustedCAVolumePath      = TrustedCAVolumeMountPath + "/" + TrustedCAsFile
+	TrustedCAVolumePath      = TrustedCAVolumeMountPath + "/" + tls.TrustedCAsFileName
 
 	ActiveGateCertFile                 = "cert.pem"
 	ActiveGateTLSCertCAVolumeMountPath = "/tls/custom/activegate"

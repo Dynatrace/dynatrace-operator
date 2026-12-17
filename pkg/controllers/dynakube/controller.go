@@ -33,7 +33,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/selfmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/mapper"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
@@ -135,7 +135,7 @@ func (controller *Controller) SetupWithManager(mgr ctrl.Manager) error {
 	// Owns(&istiov1beta1.ServiceEntry{}).
 	// Owns(&istiov1beta1.VirtualService{}).
 
-	return operatortls.WatchCA(builder, controller.operatorNamespace, controller.mapCAChange).
+	return tls.WatchCA(builder, controller.operatorNamespace, controller.mapCAChange).
 		Complete(controller)
 }
 
@@ -382,7 +382,7 @@ func (controller *Controller) reconcileDynaKube(ctx context.Context, dk *dynakub
 
 	log.Info("start reconciling operator root CA")
 
-	if err := operatortls.VerifyCA(ctx, controller.client, dk); err != nil {
+	if err := tls.VerifyCA(ctx, controller.client, dk); err != nil {
 		log.Info("could not reconcile operator root CA")
 
 		return err

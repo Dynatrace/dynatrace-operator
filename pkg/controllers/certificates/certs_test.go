@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -33,19 +34,19 @@ func TestCertsValidation(t *testing.T) {
 
 	require.NoError(t, firstCerts.ValidateCerts(t.Context()))
 	require.Len(t, firstCerts.Data, 5)
-	requireValidCerts(t, domain, now.Add(5*time.Minute), firstCerts.Data[RootCert], firstCerts.Data[corev1.TLSCertKey])
+	requireValidCerts(t, domain, now.Add(5*time.Minute), firstCerts.Data[tls.CAKey], firstCerts.Data[corev1.TLSCertKey])
 
 	t.Run("up-to-date certs", func(t *testing.T) {
 		newTime := now.Add(5 * time.Minute)
 
 		newCerts := Certs{Domain: domain, SrcData: firstCerts.Data, Now: newTime, RenewalThreshold: testRenewalThreshold, ServerCertDuration: testServerCertDuration, RootCertDuration: testRootCertDuration}
 		require.NoError(t, newCerts.ValidateCerts(t.Context()))
-		requireValidCerts(t, domain, newTime, newCerts.Data[RootCert], newCerts.Data[corev1.TLSCertKey])
+		requireValidCerts(t, domain, newTime, newCerts.Data[tls.CAKey], newCerts.Data[corev1.TLSCertKey])
 
 		// No changes should have been applied.
-		assert.Equal(t, string(firstCerts.Data[RootCert]), string(newCerts.Data[RootCert]))
-		assert.Empty(t, string(firstCerts.Data[RootCertOld]))
-		assert.Equal(t, string(firstCerts.Data[RootKey]), string(newCerts.Data[RootKey]))
+		assert.Equal(t, string(firstCerts.Data[tls.CAKey]), string(newCerts.Data[tls.CAKey]))
+		assert.Empty(t, string(firstCerts.Data[tls.CAOldKey]))
+		assert.Equal(t, string(firstCerts.Data[tls.CAPrivateKeyKey]), string(newCerts.Data[tls.CAPrivateKeyKey]))
 		assert.Equal(t, string(firstCerts.Data[corev1.TLSCertKey]), string(newCerts.Data[corev1.TLSCertKey]))
 		assert.Equal(t, string(firstCerts.Data[corev1.TLSPrivateKeyKey]), string(newCerts.Data[corev1.TLSPrivateKeyKey]))
 	})
@@ -55,12 +56,12 @@ func TestCertsValidation(t *testing.T) {
 
 		newCerts := Certs{Domain: domain, SrcData: firstCerts.Data, Now: newTime, RenewalThreshold: testRenewalThreshold, ServerCertDuration: testServerCertDuration, RootCertDuration: testRootCertDuration}
 		require.NoError(t, newCerts.ValidateCerts(t.Context()))
-		requireValidCerts(t, domain, newTime, newCerts.Data[RootCert], newCerts.Data[corev1.TLSCertKey])
+		requireValidCerts(t, domain, newTime, newCerts.Data[tls.CAKey], newCerts.Data[corev1.TLSCertKey])
 
 		// Server certificates should have been updated.
-		assert.Equal(t, string(firstCerts.Data[RootCert]), string(newCerts.Data[RootCert]))
-		assert.Empty(t, string(firstCerts.Data[RootCertOld]))
-		assert.Equal(t, string(firstCerts.Data[RootKey]), string(newCerts.Data[RootKey]))
+		assert.Equal(t, string(firstCerts.Data[tls.CAKey]), string(newCerts.Data[tls.CAKey]))
+		assert.Empty(t, string(firstCerts.Data[tls.CAOldKey]))
+		assert.Equal(t, string(firstCerts.Data[tls.CAPrivateKeyKey]), string(newCerts.Data[tls.CAPrivateKeyKey]))
 		assert.NotEqual(t, string(firstCerts.Data[corev1.TLSCertKey]), string(newCerts.Data[corev1.TLSCertKey]))
 		assert.NotEqual(t, string(firstCerts.Data[corev1.TLSPrivateKeyKey]), string(newCerts.Data[corev1.TLSPrivateKeyKey]))
 	})
@@ -70,12 +71,12 @@ func TestCertsValidation(t *testing.T) {
 
 		newCerts := Certs{Domain: domain, SrcData: firstCerts.Data, Now: newTime, RenewalThreshold: testRenewalThreshold, ServerCertDuration: testServerCertDuration, RootCertDuration: testRootCertDuration}
 		require.NoError(t, newCerts.ValidateCerts(t.Context()))
-		requireValidCerts(t, domain, newTime, newCerts.Data[RootCert], newCerts.Data[corev1.TLSCertKey])
+		requireValidCerts(t, domain, newTime, newCerts.Data[tls.CAKey], newCerts.Data[corev1.TLSCertKey])
 
 		// Server certificates should have been updated.
-		assert.Equal(t, string(firstCerts.Data[RootCert]), string(newCerts.Data[RootCertOld]))
-		assert.NotEqual(t, string(firstCerts.Data[RootCert]), string(newCerts.Data[RootCert]))
-		assert.NotEqual(t, string(firstCerts.Data[RootKey]), string(newCerts.Data[RootKey]))
+		assert.Equal(t, string(firstCerts.Data[tls.CAKey]), string(newCerts.Data[tls.CAOldKey]))
+		assert.NotEqual(t, string(firstCerts.Data[tls.CAKey]), string(newCerts.Data[tls.CAKey]))
+		assert.NotEqual(t, string(firstCerts.Data[tls.CAPrivateKeyKey]), string(newCerts.Data[tls.CAPrivateKeyKey]))
 		assert.NotEqual(t, string(firstCerts.Data[corev1.TLSCertKey]), string(newCerts.Data[corev1.TLSCertKey]))
 		assert.NotEqual(t, string(firstCerts.Data[corev1.TLSPrivateKeyKey]), string(newCerts.Data[corev1.TLSPrivateKeyKey]))
 	})

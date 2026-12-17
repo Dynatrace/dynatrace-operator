@@ -21,6 +21,7 @@ import (
 	kubemonauthtoken "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/authtoken"
 	kubemoncustomproperties "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/customproperties"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -302,7 +303,7 @@ func buildVolumes(dk *dynakube.DynaKube) []corev1.Volume {
 				Items: []corev1.KeyToPath{
 					{
 						Key:  dynakube.TrustedCAKey,
-						Path: agconsts.TrustedCAsFileName,
+						Path: tls.TrustedCAsFileName,
 					},
 				},
 			},

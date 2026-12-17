@@ -11,8 +11,8 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/extensions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/telemetryingest"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	otelcconsts "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc/consts"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -246,7 +246,7 @@ func trustedCAsVolume(dk *dynakube.DynaKube) corev1.Volume {
 			Items: []corev1.KeyToPath{
 				{
 					Key:  "certs",
-					Path: otelcconsts.TrustedCAsFile,
+					Path: tls.TrustedCAsFileName,
 				},
 			},
 		},
@@ -268,7 +268,7 @@ func agCertVolume(dk *dynakube.DynaKube) corev1.Volume {
 			SecretName: dk.ActiveGate().GetTLSSecretName(),
 			Items: []corev1.KeyToPath{
 				{
-					Key:  consts.TLSServerCrtDataName,
+					Key:  dynakube.TLSServerCrtDataName,
 					Path: otelcconsts.ActiveGateCertFile,
 				},
 			},
