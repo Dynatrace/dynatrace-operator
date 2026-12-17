@@ -35,7 +35,7 @@ import (
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook"
 	podmutation "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
-	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/events"
+	podmutationevents "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/events"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/handler/otlp"
 	podmutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	metadatamutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/metadata"
@@ -44,7 +44,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/otlp/resourceattributes"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/volumes"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
-	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	admissionv1 "k8s.io/api/admission/v1"
@@ -1309,9 +1308,7 @@ func getOTLPExporterCertsSecret(namespace string) *corev1.Secret {
 func testEvents(t *testing.T, clt client.Client) {
 	t.Run("Events", func(t *testing.T) {
 		t.Run("pod injecting event is published", func(t *testing.T) {
-			integrationtests.CreateDynakube(
-				t,
-				clt,
+			integrationtests.CreateDynakube(t, clt,
 				&dynakube.DynaKube{
 					Name: "dynakube", Namespace: testNamespace,
 					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
@@ -1325,16 +1322,14 @@ func testEvents(t *testing.T, clt client.Client) {
 				}
 			})
 
-			waitForEvent(t, clt, testNamespace,
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.InjectEvent,
 				func(e *corev1.Event) bool {
-					return validateRelatedPodEvent(e, events.InjectEvent, pod)
+					return validateRelatedPodEvent(e, pod)
 				})
 		})
 		t.Run("pod updating event is published", func(t *testing.T) {
 			startReinvocationMutatingWebhook(t, t.Context(), clt)
-			integrationtests.CreateDynakube(
-				t,
-				clt,
+			integrationtests.CreateDynakube(t, clt,
 				&dynakube.DynaKube{
 					Name: "dynakube", Namespace: testNamespace,
 					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
@@ -1349,35 +1344,36 @@ func testEvents(t *testing.T, clt client.Client) {
 				}
 			})
 
-			waitForEvent(t, clt, testNamespace,
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.UpdatePodEvent,
 				func(e *corev1.Event) bool {
-					return validateRelatedPodEvent(e, events.UpdatePodEvent, pod)
+					return validateRelatedPodEvent(e, pod)
 				},
 			)
 		})
 		t.Run("missing dynakube event is published", func(t *testing.T) {
 			createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
 				pod.Namespace = testNamespace
 				pod.Annotations = map[string]string{
 					"meta.v1": "some testing",
 				}
 			})
 
-			waitForEvent(
-				t, clt, testNamespace,
+			namespace := getNamespace(testNamespace)
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.MissingDynakubeEvent,
 				func(e *corev1.Event) bool {
-					return e.Reason == events.MissingDynakubeEvent &&
+					return e.InvolvedObject.Name == namespace.Labels[podmutator.InjectionInstanceLabel] &&
 						e.InvolvedObject.Namespace == testNamespace
 				},
 			)
+
 		})
 	})
 }
 
-// HTTP handler for auxiliary testing webhook.
-// It adds (json patch) a random container to the pod so the
-// reinvocation of the pod mutation webhook can be trigger, thus
-// publishing the update pod event.
+// reinvocationHandler adds an extra container via admission patch to pod mutation calls.
+//
+// By adding this extra container it ensures the webhook gets called again, thus triggering the update pod event.
 func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -1436,7 +1432,7 @@ func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(review)
 }
 
-// Function to start the HTTP server and register as webhook to k8s API
+// startReinvocationMutatingWebhook starts the HTTP server and register as webhook to k8s API
 func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client client.Client) {
 	reinvocationWebhookName := "reinvocation-mutator.test.example.com"
 
@@ -1455,7 +1451,7 @@ func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client 
 			AdmissionReviewVersions: []string{"v1"},
 			SideEffects:             new(admissionregistrationv1.SideEffectClassNone),
 			FailurePolicy:           new(admissionregistrationv1.Fail),
-			ReinvocationPolicy:      new(admissionregistrationv1.NeverReinvocationPolicy),
+			ReinvocationPolicy:      new(admissionregistrationv1.NeverReinvocationPolicy), // Ensures this webhook doesn't get called again and avoid an admission webhook call loop
 			TimeoutSeconds:          new(int32(5)),
 			ClientConfig: admissionregistrationv1.WebhookClientConfig{
 				URL:      new(server.URL + "/mutate"),
@@ -1487,39 +1483,38 @@ func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client 
 	})
 }
 
-func validateRelatedPodEvent(e *corev1.Event, reason string, pod *corev1.Pod) bool {
+func validateRelatedPodEvent(e *corev1.Event, pod *corev1.Pod) bool {
 	return e.Related != nil &&
-		e.Reason == reason &&
 		e.Related.Name == pod.Name &&
 		e.Related.Namespace == pod.Namespace
 }
 
-func waitForEvent(t *testing.T, clt client.Client, namespace string, validateFn func(e *corev1.Event) bool) {
+func waitAndAssertEvent(t *testing.T, clt client.Client, namespace string, reason string, validateFn func(e *corev1.Event) bool) {
 	t.Helper()
-
-	var err error
-
-	ok := assert.Eventually(t, func() bool {
+	var ev corev1.Event
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		events := &corev1.EventList{}
-		if err = clt.List(t.Context(), events, client.InNamespace(namespace)); err != nil {
-			return false
-		}
 
-		for _, event := range events.Items {
-			if len(event.Action) > 128 {
-				err = errors.New("event action longer than 128 characters")
+		require.NoError(
+			c,
+			clt.List(
+				t.Context(),
+				events,
+				client.InNamespace(namespace),
+				client.MatchingFields{"reason": reason},
+			),
+		)
 
-				return false
+		for i := range events.Items {
+			if validateFn(&events.Items[i]) {
+				ev = events.Items[i]
+				return // no errors -> assert passes
 			}
-			if validateFn(&event) {
-				return true
-			}
 		}
-
-		return false
+		assert.Fail(c, "expected event not found")
 	}, 15*time.Second, 100*time.Millisecond)
 
-	if !ok {
-		t.Fatalf("expected event not found: %v)", err)
-	}
+	assert.Lessf(t, len(ev.Message), 128,
+		"event %s message is longer than 128 characters. It will not get published.", ev.Name,
+	)
 }
