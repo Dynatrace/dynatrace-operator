@@ -1411,7 +1411,16 @@ func TestSetupTokensAndClientForConnectionTimeout(t *testing.T) {
 				timeout:  15 * time.Minute,
 			},
 			{
-				envValue: "901s",
+				envValue: "invalid",
+				timeout:  30 * time.Second,
+			},
+			{
+				envValue: "1000000h",
+				timeout:  1000000 * time.Hour,
+			},
+			{
+				// exceeds the range of a time.Duration, can't be parsed
+				envValue: "10000000h",
 				timeout:  30 * time.Second,
 			},
 		}
