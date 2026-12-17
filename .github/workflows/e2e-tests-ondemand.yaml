@@ -51,6 +51,9 @@ jobs:
             token: platform
           - version: 1-37
             platform: k8s
+          - version: 1-38
+            platform: k8s
+            token: platform
           - version: 4-16
             platform: ocp
           - version: 4-17

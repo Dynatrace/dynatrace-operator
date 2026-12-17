@@ -98,7 +98,7 @@ func runProvisionPhase(t *testing.T, deps *lifecycleDeps) {
 	imgClient.EXPECT().GetComponentLatestInfo(mock.Anything, mock.Anything, mock.Anything).Return(nil, errors.New("no scraper image available")).Maybe()
 	deps.pm.Spec.Scraper.Image = integrationImage
 	// Only rollingUpdate is set, no type: the apiserver defaults the type to RollingUpdate on its own.
-	maxUnavailable := intstr.FromInt(0)
+	maxUnavailable := intstr.FromInt32(0)
 	deps.pm.Spec.Scraper.Strategy = appsv1.DeploymentStrategy{
 		RollingUpdate: &appsv1.RollingUpdateDeployment{MaxUnavailable: &maxUnavailable},
 	}
