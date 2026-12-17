@@ -77,11 +77,11 @@ func TestAddedFields(t *testing.T) {
 	annotations := map[string]string{}
 	af := NewAddedFields(annotations)
 
-	assert.Nil(t, af.NetworkZoneFallbackMode.Get())
+	assert.Nil(t, af.OperatorManagedNetworkZone.Get())
 
-	af.NetworkZoneFallbackMode.Set(new("none"))
-	require.NotNil(t, af.NetworkZoneFallbackMode.Get())
-	assert.Equal(t, "none", *af.NetworkZoneFallbackMode.Get())
+	af.OperatorManagedNetworkZone.Set(&OperatorManagedNetworkZone{ID: "zone", FallbackMode: "none"})
+	require.NotNil(t, af.OperatorManagedNetworkZone.Get())
+	assert.Equal(t, OperatorManagedNetworkZone{ID: "zone", FallbackMode: "none"}, *af.OperatorManagedNetworkZone.Get())
 
 	af.Cleanup()
 	assert.Empty(t, annotations)

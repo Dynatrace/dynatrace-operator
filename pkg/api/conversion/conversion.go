@@ -13,8 +13,15 @@ const (
 	AutoUpdateKey          = Prefix + "auto-update"
 	DefaultOTelColImageKey = Prefix + "default-otelc-image"
 
-	NetworkZoneFallbackModeKey = Prefix + "network-zone-fallback-mode"
+	OperatorManagedNetworkZoneKey = Prefix + "operator-managed-network-zone"
 )
+
+// OperatorManagedNetworkZone is the annotation representation of the latest version's spec.operatorManagedNetworkZone.
+// It is defined here, so this package doesn't depend on the latest API package.
+type OperatorManagedNetworkZone struct {
+	ID           string `json:"id,omitempty"`
+	FallbackMode string `json:"fallbackMode,omitempty"`
+}
 
 type Field[T any] struct {
 	data map[string]string
@@ -72,17 +79,17 @@ func (rf *RemovedFields) Cleanup() {
 // While converting to an older version they are stored in the annotations of the older object,
 // so they are not lost, and restored when converting back to the latest version.
 type AddedFields struct {
-	NetworkZoneFallbackMode Field[string]
+	OperatorManagedNetworkZone Field[OperatorManagedNetworkZone]
 }
 
 func NewAddedFields(annotations map[string]string) *AddedFields {
 	return &AddedFields{
-		NetworkZoneFallbackMode: Field[string]{name: NetworkZoneFallbackModeKey, data: annotations},
+		OperatorManagedNetworkZone: Field[OperatorManagedNetworkZone]{name: OperatorManagedNetworkZoneKey, data: annotations},
 	}
 }
 
 // Cleanup removes the annotations of the AddedFields,
 // it is meant to be used when converting to the latest version, where the fields exist.
 func (af *AddedFields) Cleanup() {
-	af.NetworkZoneFallbackMode.Set(nil)
+	af.OperatorManagedNetworkZone.Set(nil)
 }

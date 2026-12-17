@@ -47,8 +47,11 @@ func (dst *DynaKube) fromBase(src *dynakubelatest.DynaKube) {
 	dkconversion.NewRemovedFields(dst.Annotations).Cleanup()
 
 	// fields that don't exist in this version are kept in the annotations, so they are not lost
-	if src.Spec.NetworkZoneFallbackMode != "" {
-		dkconversion.NewAddedFields(dst.Annotations).NetworkZoneFallbackMode.Set(new(string(src.Spec.NetworkZoneFallbackMode)))
+	if zone := src.Spec.OperatorManagedNetworkZone; zone != nil {
+		dkconversion.NewAddedFields(dst.Annotations).OperatorManagedNetworkZone.Set(&dkconversion.OperatorManagedNetworkZone{
+			ID:           zone.ID,
+			FallbackMode: string(zone.FallbackMode),
+		})
 	}
 
 	dst.Spec.Proxy = src.Spec.Proxy

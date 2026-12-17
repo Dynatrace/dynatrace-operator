@@ -60,6 +60,20 @@ func (dk *DynaKube) APIURL() string {
 	return dtapiurl.ToSecondGen(dk.Spec.APIURL)
 }
 
+// NetworkZone returns the network zone that is actually in use: the user-managed spec.networkZone if set,
+// otherwise the ID of the spec.operatorManagedNetworkZone. It is empty if neither is set.
+func (dk *DynaKube) NetworkZone() string {
+	if dk.Spec.NetworkZone != "" {
+		return dk.Spec.NetworkZone
+	}
+
+	if dk.Spec.OperatorManagedNetworkZone != nil {
+		return dk.Spec.OperatorManagedNetworkZone.ID
+	}
+
+	return ""
+}
+
 func (dk *DynaKube) Conditions() *[]metav1.Condition { return &dk.Status.Conditions }
 
 // APIURLHost returns the host of the raw dk.Spec.APIURL.

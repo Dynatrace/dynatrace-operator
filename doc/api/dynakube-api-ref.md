@@ -9,7 +9,6 @@
 |`dynatraceApiRequestThreshold`||-|integer|
 |`enableIstio`||-|boolean|
 |`networkZone`||-|string|
-|`networkZoneFallbackMode`||-|string|
 |`proxy`||-|object|
 |`publicRegistryOverride`||-|string|
 |`resourceAttributes`||-|object|
@@ -194,6 +193,13 @@
 |`additionalResourceAttributes`||-|object|
 |`namespaceSelector`||-|object|
 |`overrideEnvVars`||-|boolean|
+
+### .spec.operatorManagedNetworkZone
+
+|Parameter|Description|Default value|Data type|
+|:-|:-|:-|:-|
+|`fallbackMode`||-|string|
+|`id`||-|string|
 
 ### .spec.oneAgent.cloudNativeFullStack
 

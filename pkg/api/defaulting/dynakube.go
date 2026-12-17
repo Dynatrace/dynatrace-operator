@@ -41,8 +41,9 @@ func (d *dkDefaulter) rules() []func(context.Context, *dynakube.DynaKube) error 
 	}
 }
 
-// defaultNetworkZone defaults spec.networkZone to "k8s-<cluster uid>" if it is not set,
-// and in that case also defaults spec.networkZoneFallbackMode.
+// defaultNetworkZone defaults spec.operatorManagedNetworkZone if spec.networkZone is not set.
+// A missing section is only defaulted if the DynaKube has a routing ActiveGate,
+// a partially configured section is always completed.
 func (d *dkDefaulter) defaultNetworkZone(ctx context.Context, dk *dynakube.DynaKube) error {
 	_, log := logd.NewFromContext(ctx, "dynakube-defaulting")
 
@@ -50,15 +51,25 @@ func (d *dkDefaulter) defaultNetworkZone(ctx context.Context, dk *dynakube.DynaK
 		return nil
 	}
 
-	uid, err := system.GetUID(ctx, d.apiReader)
-	if err != nil {
-		return fmt.Errorf("failed to determine cluster UID for network zone defaulting: %w", err)
+	if dk.Spec.OperatorManagedNetworkZone == nil && !dk.Spec.ActiveGate.IsRoutingEnabled() {
+		return nil
 	}
 
-	dk.Spec.NetworkZone = networkZonePrefix + string(uid)
-	dk.Spec.NetworkZoneFallbackMode = cmp.Or(dk.Spec.NetworkZoneFallbackMode, dynakube.NZFallbackModeDefault)
+	zone := cmp.Or(dk.Spec.OperatorManagedNetworkZone, &dynakube.OperatorManagedNetworkZone{})
 
-	log.Info("defaulted network zone", "networkZone", dk.Spec.NetworkZone, "fallbackMode", dk.Spec.NetworkZoneFallbackMode)
+	if zone.ID == "" {
+		uid, err := system.GetUID(ctx, d.apiReader)
+		if err != nil {
+			return fmt.Errorf("failed to determine cluster UID for network zone defaulting: %w", err)
+		}
+
+		zone.ID = networkZonePrefix + string(uid)
+	}
+
+	zone.FallbackMode = cmp.Or(zone.FallbackMode, dynakube.NZFallbackModeDefault)
+	dk.Spec.OperatorManagedNetworkZone = zone
+
+	log.Info("defaulted operator managed network zone", "id", zone.ID, "fallbackMode", zone.FallbackMode)
 
 	return nil
 }

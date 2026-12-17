@@ -37,6 +37,20 @@ const (
 	NetworkZoneDefault = "default"
 )
 
+// OperatorManagedNetworkZone configures a network zone that is created and maintained by the operator.
+// +kubebuilder:object:generate=true
+type OperatorManagedNetworkZone struct {
+	// ID (name) of the network zone. Defaulted to "k8s-<cluster uid>".
+	// +kubebuilder:validation:Optional
+	ID string `json:"id,omitempty"`
+
+	// Defines the fallback behavior when the network zone is not available. Valid values are: "", "default", "none" and "any".
+	// Defaulted to "default".
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Enum="";default;none;any
+	FallbackMode NZFallbackMode `json:"fallbackMode,omitempty"`
+}
+
 // Hub tags this version as the 'source' of the conversion for controller runtime.
 func (*DynaKube) Hub() {}
 
@@ -168,12 +182,11 @@ type DynaKubeSpec struct { //nolint:revive
 	// +operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Network Zone",order=7,xDescriptors={"urn:alm:descriptor:com.tectonic.ui:advanced","urn:alm:descriptor:com.tectonic.ui:text"}
 	NetworkZone string `json:"networkZone,omitempty"`
 
-	// Defines the fallback behavior when the configured network zone is not available. Valid values are: "", "default", "none" and "any". Must be empty if networkZone is "default".
-	// Defaulted by the operator's defaulting webhook to "default" when the network zone is defaulted.
+	// Configures a network zone that is created and maintained by the operator.
+	// Mutually exclusive with networkZone.
+	// Defaulted by the operator's defaulting webhook if networkZone is not set and the DynaKube has a routing ActiveGate.
 	// +kubebuilder:validation:Optional
-	// +kubebuilder:validation:Enum="";default;none;any
-	// +operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Network Zone Fallback Mode",order=8,xDescriptors={"urn:alm:descriptor:com.tectonic.ui:advanced","urn:alm:descriptor:com.tectonic.ui:text"}
-	NetworkZoneFallbackMode NZFallbackMode `json:"networkZoneFallbackMode,omitempty"`
+	OperatorManagedNetworkZone *OperatorManagedNetworkZone `json:"operatorManagedNetworkZone,omitempty"`
 
 	// Defines a custom pull secret in case you use a private registry when pulling images from the Dynatrace environment.
 	// To define a custom pull secret and learn about the expected behavior, see Configure customPullSecret
