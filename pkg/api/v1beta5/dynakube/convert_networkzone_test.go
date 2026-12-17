@@ -6,7 +6,6 @@ package dynakube
 import (
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +23,7 @@ func TestOperatorManagedNetworkZoneConversion(t *testing.T) {
 		require.NoError(t, old.ConvertFrom(latest))
 
 		assert.Empty(t, old.Spec.NetworkZone)
-		assert.JSONEq(t, `{"id":"zone","fallbackMode":"none"}`, old.Annotations[conversion.OperatorManagedNetworkZoneKey])
+		assert.JSONEq(t, `{"id":"zone","fallbackMode":"none"}`, old.Annotations[dynakubelatest.OperatorManagedNetworkZoneKey])
 	})
 
 	t.Run("round trip keeps the field and doesn't leak the annotation", func(t *testing.T) {
@@ -49,7 +48,7 @@ func TestOperatorManagedNetworkZoneConversion(t *testing.T) {
 		old := &DynaKube{}
 		require.NoError(t, old.ConvertFrom(&dynakubelatest.DynaKube{}))
 
-		assert.NotContains(t, old.Annotations, conversion.OperatorManagedNetworkZoneKey)
+		assert.NotContains(t, old.Annotations, dynakubelatest.OperatorManagedNetworkZoneKey)
 
 		converted := &dynakubelatest.DynaKube{}
 		require.NoError(t, old.ConvertTo(converted))

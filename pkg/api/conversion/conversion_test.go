@@ -10,91 +10,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRemovedFields(t *testing.T) {
-	rf := NewRemovedFields(map[string]string{})
-
-	rf.AutoUpdate.Set(new(true))
-	require.NotNil(t, rf.AutoUpdate.Get())
-	assert.True(t, *rf.AutoUpdate.Get())
-
-	rf.AutoUpdate.Set(new(false))
-	require.NotNil(t, rf.AutoUpdate.Get())
-	assert.False(t, *rf.AutoUpdate.Get())
-
-	rf.AutoUpdate.Set(nil)
-	assert.Nil(t, rf.AutoUpdate.Get())
-}
-
-func TestRemovedFieldsWithAnnotation(t *testing.T) {
-	t.Run("true", func(t *testing.T) {
-		rf := NewRemovedFields(map[string]string{
-			AutoUpdateKey: "true",
-		})
-
-		require.NotNil(t, rf.AutoUpdate.Get())
-		assert.True(t, *rf.AutoUpdate.Get())
-	})
-
-	t.Run("false", func(t *testing.T) {
-		rf := NewRemovedFields(map[string]string{
-			AutoUpdateKey: "false",
-		})
-
-		require.NotNil(t, rf.AutoUpdate.Get())
-		assert.False(t, *rf.AutoUpdate.Get())
-	})
-
-	t.Run("invalid bool value", func(t *testing.T) {
-		rf := NewRemovedFields(map[string]string{
-			AutoUpdateKey: "invalid-bool",
-		})
-
-		assert.Nil(t, rf.AutoUpdate.Get())
-	})
-}
-
-func TestRemovedFieldsMutability(t *testing.T) {
-	annotations := map[string]string{
-		AutoUpdateKey: "true",
-	}
-
-	rf := NewRemovedFields(annotations)
-
-	require.NotNil(t, rf.AutoUpdate.Get())
-	assert.True(t, *rf.AutoUpdate.Get())
-
-	rf.AutoUpdate.Set(new(false))
-	require.NotNil(t, rf.AutoUpdate.Get())
-	assert.False(t, *rf.AutoUpdate.Get())
-
-	value, exists := annotations[AutoUpdateKey]
-	assert.True(t, exists)
-
-	assert.Equal(t, "false", value)
-}
-
-func TestAddedFields(t *testing.T) {
+func TestField(t *testing.T) {
 	annotations := map[string]string{}
-	af := NewAddedFields(annotations)
+	field := Field[bool]{Name: Prefix + "test", Data: annotations}
 
-	assert.Nil(t, af.OperatorManagedNetworkZone.Get())
+	assert.Nil(t, field.Get())
 
-	af.OperatorManagedNetworkZone.Set(&OperatorManagedNetworkZone{ID: "zone", FallbackMode: "none"})
-	require.NotNil(t, af.OperatorManagedNetworkZone.Get())
-	assert.Equal(t, OperatorManagedNetworkZone{ID: "zone", FallbackMode: "none"}, *af.OperatorManagedNetworkZone.Get())
+	field.Set(new(true))
+	require.NotNil(t, field.Get())
+	assert.True(t, *field.Get())
 
-	af.Cleanup()
+	field.Set(nil)
+	assert.Nil(t, field.Get())
 	assert.Empty(t, annotations)
-}
 
-func TestRemovedFieldsCleanup(t *testing.T) {
-	annotations := map[string]string{"other": "annotation"}
-	rf := NewRemovedFields(annotations)
-
-	rf.AutoUpdate.Set(new(true))
-	rf.DefaultOTelColImage.Set(new(true))
-
-	rf.Cleanup()
-
-	assert.Equal(t, map[string]string{"other": "annotation"}, annotations)
+	annotations[field.Name] = "invalid-bool"
+	assert.Nil(t, field.Get())
 }

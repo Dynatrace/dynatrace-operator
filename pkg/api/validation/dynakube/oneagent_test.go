@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/oneagent"
@@ -730,21 +729,21 @@ func TestDeprecatedOneAgentAutoUpdate(t *testing.T) {
 			"classic fullstack",
 			oneagent.Spec{ClassicFullStack: &oneagent.HostInjectSpec{}},
 			map[string]string{
-				conversion.AutoUpdateKey: "true",
+				dynakube.AutoUpdateKey: "true",
 			},
 		},
 		{
 			"host monitoring",
 			oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
 			map[string]string{
-				conversion.AutoUpdateKey: "true",
+				dynakube.AutoUpdateKey: "true",
 			},
 		},
 		{
 			"cloudnative fullstack",
 			oneagent.Spec{CloudNativeFullStack: &oneagent.CloudNativeFullStackSpec{}},
 			map[string]string{
-				conversion.AutoUpdateKey: "true",
+				dynakube.AutoUpdateKey: "true",
 			},
 		},
 	}
