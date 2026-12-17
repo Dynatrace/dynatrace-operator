@@ -186,9 +186,15 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
-	if err != nil {
+	// CA content is hashed too, so CA rotation rolls the pods.
+	trustedCAs, err := s.DynaKube.TrustedCAs(ctx, r.apiReader)
+	if err != nil && !k8serrors.IsNotFound(err) {
 		return err
+	}
+
+	s.ConfigMapHash, err = hasher.GenerateSecureHash([]any{rendered, trustedCAs})
+	if err != nil {
+		return fmt.Errorf("hash self-monitoring config: %w", err)
 	}
 
 	return nil
