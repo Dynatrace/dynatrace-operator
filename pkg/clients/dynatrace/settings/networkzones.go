@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/core"
 )
 
@@ -36,6 +37,20 @@ type NetworkZone struct {
 	FallbackMode     string   `json:"fallbackMode"`
 	Description      string   `json:"description,omitempty"`
 	AlternativeZones []string `json:"alternativeZones"`
+}
+
+// NetworkZoneFallbackMode maps the given API NZ fallback mode to the string that the Dynatrace API can understand.
+func NetworkZoneFallbackMode(mode dynakube.NZFallbackMode) string {
+	switch mode {
+	case dynakube.NZFallbackModeAny:
+		return FallbackModeAnyActiveGate
+	case dynakube.NZFallbackModeDefault:
+		return FallbackModeOnlyDefaultZone
+	case dynakube.NZFallbackModeNone:
+		return FallbackModeNone
+	default:
+		return ""
+	}
 }
 
 type getNetworkZonesResponse struct {
