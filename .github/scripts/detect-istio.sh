@@ -63,19 +63,18 @@ if [[ -z "$version" ]]; then
 fi
 version="${version:-unknown}"
 
-# Flavor: the managed-by: sail-operator label alone doesn't prove Red Hat (community Sail sets it too),
-# the registry.redhat.io image and the servicemeshoperator CSV do.
-managed_by=$(deployment_field '{.metadata.labels.app\.kubernetes\.io/managed-by}')
-if [[ "$managed_by" != "sail-operator" ]]; then
-  write_output "$version"
-fi
-
+# Flavor: a registry.redhat.io image means OSSM. The sail-operator label (app.kubernetes.io/managed-by, or plain
+# managed-by on OSSM 3, where app.kubernetes.io/managed-by is Helm) alone doesn't prove Red Hat, community Sail sets it too.
 ossm_version=$(kubectl get csv -A -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.version}{"\n"}{end}' 2> /dev/null |
   awk '$1 ~ /^servicemeshoperator/ {print $2; exit}')
-if [[ -n "$ossm_version" ]]; then
-  write_output "$version (OSSM $ossm_version)"
-elif [[ "$image" == registry.redhat.io/* ]]; then
-  write_output "$version (OSSM)"
+if [[ "$image" == registry.redhat.io/* ]]; then
+  write_output "$version (OSSM${ossm_version:+ $ossm_version})"
 fi
 
-write_output "$version (Sail)"
+if [[ "$(deployment_field '{.metadata.labels.app\.kubernetes\.io/managed-by}')" == "sail-operator" ||
+  "$(deployment_field '{.metadata.labels.managed-by}')" == "sail-operator" ]]; then
+  [[ -n "$ossm_version" ]] && write_output "$version (OSSM $ossm_version)"
+  write_output "$version (Sail)"
+fi
+
+write_output "$version"
