@@ -127,6 +127,7 @@ jobs:
         if: always()
         env:
           CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
+          ISTIO_VERSION: ${{ steps.run_e2e_test.outputs.istio_version }}
           E2E_TEST_OUTCOME: ${{ steps.run_e2e_test.outcome }}
           JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
         run: |
@@ -145,8 +146,9 @@ jobs:
 
           run_id="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/$JOB_CHECK_RUN_ID"
           emoji=$(get_emoji "$CLUSTER_STATUS" "$E2E_TEST_OUTCOME")
+          istio="${ISTIO_VERSION:-n/a}"
 
-          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\"}" >> $GITHUB_OUTPUT
+          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\", \"${PLATFORM_VERSION_CLEAN^^}_ISTIO\": \"${istio}\"}" >> $GITHUB_OUTPUT
 
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1
@@ -229,5 +231,5 @@ jobs:
           payload-templated: true
           # Note:
           # to update the payload when we add new matrix entries run:
-          # python3 hack/slack/update_e2e_ondemand.py
+          # python3 hack/slack/update_e2e_ondemand.py > hack/slack/slack-e2e-ondemand-payload.json
           payload-file-path: ./hack/slack/slack-e2e-ondemand-payload.json

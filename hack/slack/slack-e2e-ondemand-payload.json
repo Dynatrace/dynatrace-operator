@@ -47,6 +47,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "emoji",
+                    "name": "istio"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "text",
                     "text": "result",
                     "style": {
@@ -66,6 +80,20 @@
                   {
                     "type": "text",
                     "text": "environment"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "emoji",
+                    "name": "istio"
                   }
                 ]
               }
@@ -111,6 +139,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_31_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_31_RUN_ID_URL }}",
                     "text": "tests "
@@ -132,6 +174,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-16"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_16_ISTIO }}"
                   }
                 ]
               }
@@ -179,6 +235,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_32_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_32_RUN_ID_URL }}",
                     "text": "tests "
@@ -200,6 +270,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-17 (platform token)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_17_ISTIO }}"
                   }
                 ]
               }
@@ -247,6 +331,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_33_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_33_RUN_ID_URL }}",
                     "text": "tests "
@@ -268,6 +366,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-18"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_18_ISTIO }}"
                   }
                 ]
               }
@@ -315,6 +427,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_34_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_34_RUN_ID_URL }}",
                     "text": "tests "
@@ -336,6 +462,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-19 (platform token) (phase 3)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_19_ISTIO }}"
                   }
                 ]
               }
@@ -383,6 +523,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_35_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_35_RUN_ID_URL }}",
                     "text": "tests "
@@ -404,6 +558,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-20"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_20_ISTIO }}"
                   }
                 ]
               }
@@ -451,6 +619,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_36_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_36_RUN_ID_URL }}",
                     "text": "tests "
@@ -472,6 +654,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-20-olm"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_20_OLM_ISTIO }}"
                   }
                 ]
               }
@@ -519,6 +715,20 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "text",
+                    "text": "${{ env.K8S_1_37_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "link",
                     "url": "${{ env.K8S_1_37_RUN_ID_URL }}",
                     "text": "tests "
@@ -540,6 +750,20 @@
                   {
                     "type": "text",
                     "text": "ocp_4-21 (platform token)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_21_ISTIO }}"
                   }
                 ]
               }
@@ -602,7 +826,35 @@
                 "elements": [
                   {
                     "type": "text",
+                    "text": "n/a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
                     "text": "ocp_4-22"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_22_ISTIO }}"
                   }
                 ]
               }
@@ -665,7 +917,35 @@
                 "elements": [
                   {
                     "type": "text",
+                    "text": "n/a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
                     "text": "ocp_5-0 (platform token)"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_5_0_ISTIO }}"
                   }
                 ]
               }
