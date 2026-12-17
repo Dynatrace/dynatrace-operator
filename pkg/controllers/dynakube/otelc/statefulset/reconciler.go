@@ -231,7 +231,7 @@ func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *d
 	}
 
 	// only server.crt is mounted from the ActiveGate TLS secret
-	certData := tlsData[consts.TLSServerCrtDataName]
+	certData := tlsData[dynakube.TLSServerCrtDataName]
 	if len(certData) == 0 {
 		return "", nil
 	}

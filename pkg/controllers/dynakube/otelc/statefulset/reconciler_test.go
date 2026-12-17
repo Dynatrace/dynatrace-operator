@@ -13,7 +13,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	otelcconsts "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
@@ -365,7 +364,7 @@ func TestActiveGateTLSSecretHashAnnotation(t *testing.T) {
 
 	newAGSecret := func(namespace string) *corev1.Secret {
 		secret := getTLSSecret(agTLSSecretName, namespace, "crt", "key")
-		secret.Data[consts.TLSServerCrtDataName] = []byte("server-crt")
+		secret.Data[dynakube.TLSServerCrtDataName] = []byte("server-crt")
 
 		return secret
 	}
@@ -397,7 +396,7 @@ func TestActiveGateTLSSecretHashAnnotation(t *testing.T) {
 		dk := newDynakube()
 		agSecret := newAGSecret(dk.Namespace)
 
-		expectedHash, err := hasher.GenerateSecureHash(agSecret.Data[consts.TLSServerCrtDataName])
+		expectedHash, err := hasher.GenerateSecureHash(agSecret.Data[dynakube.TLSServerCrtDataName])
 		require.NoError(t, err)
 
 		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
@@ -434,7 +433,7 @@ func TestActiveGateTLSSecretHashAnnotation(t *testing.T) {
 		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
 		assert.Equal(t, originalHash, sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash])
 
-		agSecret.Data[consts.TLSServerCrtDataName] = []byte("rotated-server-crt")
+		agSecret.Data[dynakube.TLSServerCrtDataName] = []byte("rotated-server-crt")
 		require.NoError(t, clt.Update(t.Context(), agSecret))
 
 		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
