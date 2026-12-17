@@ -58,6 +58,18 @@ table_header = [
         "elements": [
             {
                 "type": "rich_text_section",
+                "elements": [
+                    {"type": "emoji", "name": "istio"},
+                    {"type": "text", "text": " istio", "style": {"bold": True}},
+                ],
+            }
+        ],
+    },
+    {
+        "type": "rich_text",
+        "elements": [
+            {
+                "type": "rich_text_section",
                 "elements": [{"type": "text", "text": "environment"}],
             }
         ],
@@ -69,6 +81,18 @@ table_header = [
                 "type": "rich_text_section",
                 "elements": [
                     {"type": "text", "text": "result", "style": {"bold": True}}
+                ],
+            }
+        ],
+    },
+    {
+        "type": "rich_text",
+        "elements": [
+            {
+                "type": "rich_text_section",
+                "elements": [
+                    {"type": "emoji", "name": "istio"},
+                    {"type": "text", "text": " istio", "style": {"bold": True}},
                 ],
             }
         ],
@@ -138,14 +162,19 @@ def format_platform_version(platform_version):
 
 
 def env_elements(env, env_clean):
-    """Environment name, followed by ":istio: <version | no istio | n/a>"."""
+    """Environment name."""
     if env == "n/a":
         return [{"type": "text", "text": env}]
-    return [
-        {"type": "text", "text": format_platform_version(env) + " "},
-        {"type": "emoji", "name": "istio"},
-        {"type": "text", "text": " ${{{{ env.{}_ISTIO }}}}".format(env_clean)},
-    ]
+    return [{"type": "text", "text": format_platform_version(env)}]
+
+
+def istio_cell(env, env_clean):
+    """Istio column: "<version>", "no istio" or "n/a", as written by .github/scripts/detect-istio.sh."""
+    text = "n/a" if env == "n/a" else "${{{{ env.{}_ISTIO }}}}".format(env_clean)
+    return {
+        "type": "rich_text",
+        "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": text}]}],
+    }
 
 
 # In case we have different number of supported k8s and ocp environments
@@ -204,6 +233,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
+        istio_cell(k8s_env, k8s_env_clean),
         {
             "type": "rich_text",
             "elements": [
@@ -222,6 +252,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
+        istio_cell(ocp_env, ocp_env_clean),
     ]
 
     rows.append(row)

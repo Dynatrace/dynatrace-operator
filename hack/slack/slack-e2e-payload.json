@@ -56,6 +56,27 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " istio",
+                    "style": {
+                      "bold": true
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -67,15 +88,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s-latest "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_ISTIO }}"
+                    "text": "k8s-latest"
                   }
                 ]
               }
@@ -99,6 +112,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.K8S_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -110,15 +137,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s-latest (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
+                    "text": "k8s-latest (platform token)"
                   }
                 ]
               }
@@ -142,6 +161,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -153,15 +186,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s-latest (platform token) (phase 3) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_PHASE3_ISTIO }}"
+                    "text": "k8s-latest (platform token) (phase 3)"
                   }
                 ]
               }
@@ -185,6 +210,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.K8S_PHASE3_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -196,15 +235,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp-latest "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.OCP_ISTIO }}"
+                    "text": "ocp-latest"
                   }
                 ]
               }
@@ -228,6 +259,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -239,15 +284,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp-latest (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
+                    "text": "ocp-latest (platform token)"
                   }
                 ]
               }
@@ -271,6 +308,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -282,15 +333,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp-fips "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.OCP_FIPS_ISTIO }}"
+                    "text": "ocp-fips"
                   }
                 ]
               }
@@ -314,6 +357,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_FIPS_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -325,15 +382,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp-olm "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.OCP_OLM_ISTIO }}"
+                    "text": "ocp-olm"
                   }
                 ]
               }
@@ -357,6 +406,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_OLM_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -368,15 +431,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp-olm (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
+                    "text": "ocp-olm (platform token)"
                   }
                 ]
               }
@@ -396,6 +451,20 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_OLM_PLATFORM_TOKEN_STATUS }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }

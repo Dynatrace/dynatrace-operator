@@ -64,6 +64,27 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " istio",
+                    "style": {
+                      "bold": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
                     "type": "text",
                     "text": "environment"
                   }
@@ -87,6 +108,27 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "emoji",
+                    "name": "istio"
+                  },
+                  {
+                    "type": "text",
+                    "text": " istio",
+                    "style": {
+                      "bold": true
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -98,15 +140,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-31 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_31_ISTIO }}"
+                    "text": "k8s_1-31"
                   }
                 ]
               }
@@ -139,15 +173,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-16 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_31_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_16_ISTIO }}"
+                    "text": "ocp_4-16"
                   }
                 ]
               }
@@ -171,6 +211,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_16_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -182,15 +236,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-32 (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_32_ISTIO }}"
+                    "text": "k8s_1-32 (platform token)"
                   }
                 ]
               }
@@ -223,15 +269,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-17 (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_32_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_17_ISTIO }}"
+                    "text": "ocp_4-17 (platform token)"
                   }
                 ]
               }
@@ -255,6 +307,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_17_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -266,15 +332,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-33 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_33_ISTIO }}"
+                    "text": "k8s_1-33"
                   }
                 ]
               }
@@ -307,15 +365,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-18 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_33_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_18_ISTIO }}"
+                    "text": "ocp_4-18"
                   }
                 ]
               }
@@ -339,6 +403,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_18_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -350,15 +428,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-34 (platform token) (phase 3) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_34_ISTIO }}"
+                    "text": "k8s_1-34 (platform token) (phase 3)"
                   }
                 ]
               }
@@ -391,15 +461,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-19 (platform token) (phase 3) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_34_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_19_ISTIO }}"
+                    "text": "ocp_4-19 (platform token) (phase 3)"
                   }
                 ]
               }
@@ -423,6 +499,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_19_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -434,15 +524,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-35 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_35_ISTIO }}"
+                    "text": "k8s_1-35"
                   }
                 ]
               }
@@ -475,15 +557,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-20 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_35_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_20_ISTIO }}"
+                    "text": "ocp_4-20"
                   }
                 ]
               }
@@ -507,6 +595,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_20_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -518,15 +620,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-36 (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_36_ISTIO }}"
+                    "text": "k8s_1-36 (platform token)"
                   }
                 ]
               }
@@ -559,15 +653,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-20-olm "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_36_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_20_OLM_ISTIO }}"
+                    "text": "ocp_4-20-olm"
                   }
                 ]
               }
@@ -591,6 +691,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_20_OLM_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -602,15 +716,7 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "k8s_1-37 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
-                    "type": "text",
-                    "text": " ${{ env.K8S_1_37_ISTIO }}"
+                    "text": "k8s_1-37"
                   }
                 ]
               }
@@ -643,15 +749,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-21 (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "${{ env.K8S_1_37_ISTIO }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_21_ISTIO }}"
+                    "text": "ocp_4-21 (platform token)"
                   }
                 ]
               }
@@ -675,6 +787,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_21_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -714,15 +840,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_4-22 "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "n/a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_4_22_ISTIO }}"
+                    "text": "ocp_4-22"
                   }
                 ]
               }
@@ -746,6 +878,20 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_4_22_ISTIO }}"
+                  }
+                ]
+              }
+            ]
           }
         ],
         [
@@ -785,15 +931,21 @@
                 "elements": [
                   {
                     "type": "text",
-                    "text": "ocp_5-0 (platform token) "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
+                    "text": "n/a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
                   {
                     "type": "text",
-                    "text": " ${{ env.OCP_5_0_ISTIO }}"
+                    "text": "ocp_5-0 (platform token)"
                   }
                 ]
               }
@@ -813,6 +965,20 @@
                   {
                     "type": "emoji",
                     "name": "${{ env.OCP_5_0_EMOJI }}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "rich_text",
+            "elements": [
+              {
+                "type": "rich_text_section",
+                "elements": [
+                  {
+                    "type": "text",
+                    "text": "${{ env.OCP_5_0_ISTIO }}"
                   }
                 ]
               }
