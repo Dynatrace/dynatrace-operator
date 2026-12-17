@@ -37,8 +37,9 @@ fi
 # Upstream Istio and OSSM 3 (what the e2e tests check): deployment istiod in istio-system.
 # Sail / OSSM 3 may use another namespace or a revisioned name (istiod-<rev>), so fall back to the app=istiod label.
 namespace="istio-system"
-istiod=$(kubectl get deployment istiod -n "$namespace" -o name 2> /dev/null | sed 's|.*/||')
-if [[ -z "$istiod" ]]; then
+if kubectl get deployment istiod -n "$namespace" &> /dev/null; then
+  istiod=istiod
+else
   read -r namespace istiod < <(kubectl get deployments -A -l app=istiod \
     -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' 2> /dev/null | head -n 1)
 fi
