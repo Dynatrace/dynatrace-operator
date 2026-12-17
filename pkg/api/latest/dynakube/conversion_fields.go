@@ -19,6 +19,7 @@ const (
 // RemovedFields are fields that existed in the older versions, but were removed from the latest (hub) version.
 // While converting to the latest version they are stored in the annotations of the latest object,
 // so they are not lost, and restored when converting back to the older version.
+// +kubebuilder:object:generate=false
 type RemovedFields struct {
 	AutoUpdate          conversion.Field[bool]
 	DefaultOTelColImage conversion.Field[bool]
@@ -42,6 +43,7 @@ func (rf *RemovedFields) Cleanup() {
 // AddedFields are fields that exist in the latest (hub) version, but not in the older versions.
 // While converting to an older version they are stored in the annotations of the older object,
 // so they are not lost, and restored when converting back to the latest version.
+// +kubebuilder:object:generate=false
 type AddedFields struct {
 	OperatorManagedNetworkZone conversion.Field[OperatorManagedNetworkZone]
 }
