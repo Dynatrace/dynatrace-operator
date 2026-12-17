@@ -17,7 +17,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -50,7 +50,7 @@ func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 
 	clt := fake.NewClient(objs...)
-	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	return clt
@@ -415,12 +415,12 @@ func TestCertHashAnnotation(t *testing.T) {
 	deploy := &appsv1.Deployment{}
 
 	require.NoError(t, mutateDeployment(deploy, s))
-	assert.Equal(t, "cert-hash", deploy.Spec.Template.Annotations[operatortls.CertHashAnnotation], "a re-issued certificate restarts the scraper, it loads it only at startup")
+	assert.Equal(t, "cert-hash", deploy.Spec.Template.Annotations[tls.CertHashAnnotation], "a re-issued certificate restarts the scraper, it loads it only at startup")
 
 	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
 
 	require.NoError(t, mutateDeployment(deploy, s))
-	assert.NotContains(t, deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
+	assert.NotContains(t, deploy.Spec.Template.Annotations, tls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
 }
 
 func TestReconcileTLSSecret(t *testing.T) {
@@ -438,23 +438,23 @@ func TestReconcileTLSSecret(t *testing.T) {
 		require.NoError(t, c.Get(t.Context(), secretKey, secret))
 		assert.Equal(t, corev1.SecretTypeTLS, secret.Type)
 		assert.True(t, metav1.IsControlledBy(secret, pm), "owned by the PrometheusMonitoring, so it is deleted with it")
-		assert.Equal(t, secret.Annotations[operatortls.CertHashAnnotation], s.TLSCertHash)
+		assert.Equal(t, secret.Annotations[tls.CertHashAnnotation], s.TLSCertHash)
 
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage)
 
 		caSecret := &corev1.Secret{}
-		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: operatortls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
-		assert.Equal(t, caSecret.Data[operatortls.CACertKey], secret.Data[operatortls.CACertKey], "the CA verifies the servers' certificates")
-		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
+		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey], "the CA verifies the servers' certificates")
+		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
 		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
-		assert.True(t, operatortls.IsCAUnavailable(err))
+		assert.True(t, tls.IsCAUnavailable(err))
 	})
 
 	t.Run("tls off removes the client certificate", func(t *testing.T) {

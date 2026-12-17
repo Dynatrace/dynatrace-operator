@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/pkg/errors"
@@ -24,12 +25,6 @@ import (
 const intSerialNumberLimit = 128
 
 var serialNumberLimit = new(big.Int).Lsh(big.NewInt(1), intSerialNumberLimit)
-
-const (
-	RootKey     = "ca.key"
-	RootCert    = "ca.crt"
-	RootCertOld = "ca.crt.old"
-)
 
 // Certs handles creation and renewal of CA and SSL/TLS server certificates.
 type Certs struct {
@@ -75,14 +70,14 @@ func (cs *Certs) ValidateCerts(ctx context.Context) error {
 func (cs *Certs) validateRootCerts(ctx context.Context, now time.Time) bool {
 	log := logd.FromContext(ctx)
 
-	if cs.Data[RootKey] == nil || cs.Data[RootCert] == nil {
+	if cs.Data[tls.CAPrivateKeyKey] == nil || cs.Data[tls.CAKey] == nil {
 		log.Info("no root certificates found, creating")
 
 		return true
 	}
 
 	var err error
-	if block, _ := pem.Decode(cs.Data[RootCert]); block == nil {
+	if block, _ := pem.Decode(cs.Data[tls.CAKey]); block == nil {
 		log.Info("failed to parse root certificates, renewing", "error", "can't decode PEM file")
 
 		return true
@@ -96,7 +91,7 @@ func (cs *Certs) validateRootCerts(ctx context.Context, now time.Time) bool {
 		return true
 	}
 
-	if block, _ := pem.Decode(cs.Data[RootKey]); block == nil {
+	if block, _ := pem.Decode(cs.Data[tls.CAPrivateKeyKey]); block == nil {
 		log.Info("failed to parse root key, renewing", "error", "can't decode PEM file")
 
 		return true
@@ -134,7 +129,7 @@ func (cs *Certs) generateRootCerts(ctx context.Context, domain string, now time.
 	// Generate CA root keys
 	log.Info("generating root certificate")
 
-	privateKey, err := cs.generatePrivateKey(RootKey)
+	privateKey, err := cs.generatePrivateKey(tls.CAPrivateKeyKey)
 	if err != nil {
 		return err
 	}
@@ -179,8 +174,8 @@ func (cs *Certs) generateRootCerts(ctx context.Context, domain string, now time.
 		return errors.WithMessage(err, "failed to generate root certificate")
 	}
 
-	cs.Data[RootCertOld] = cs.Data[RootCert]
-	cs.Data[RootCert] = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootPublicCertDER})
+	cs.Data[tls.CAOldKey] = cs.Data[tls.CAKey]
+	cs.Data[tls.CAKey] = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootPublicCertDER})
 
 	log.Info("root certificate generated")
 

@@ -68,7 +68,7 @@ func TestLoadCA(t *testing.T) {
 		require.NoError(t, err)
 
 		secret := getSecret(t, clt)
-		secret.Data[CAKeyKey] = []byte("garbage")
+		secret.Data[CAPrivateKeyKey] = []byte("garbage")
 		require.NoError(t, clt.Update(t.Context(), secret))
 
 		_, err = loadCA(t.Context(), clt, testNamespace, time.Now())
@@ -87,14 +87,14 @@ func TestReconcile(t *testing.T) {
 		require.NotNil(t, secret.Immutable)
 		assert.True(t, *secret.Immutable)
 		assert.Len(t, secret.Data, 2)
-		assert.Contains(t, secret.Data, CACertKey)
-		assert.Contains(t, secret.Data, CAKeyKey)
+		assert.Contains(t, secret.Data, CAKey)
+		assert.Contains(t, secret.Data, CAPrivateKeyKey)
 		assert.Equal(t, k8slabel.OperatorComponentLabel, secret.Labels[k8slabel.AppNameLabel])
 		assert.Empty(t, secret.OwnerReferences, "there is no operator deployment to own the secret")
 
 		cm := getConfigMap(t, clt)
 		assert.Len(t, cm.Data, 1)
-		assert.Equal(t, string(secret.Data[CACertKey]), cm.Data[CACertKey])
+		assert.Equal(t, string(secret.Data[CAKey]), cm.Data[CAKey])
 		assert.Equal(t, k8slabel.OperatorComponentLabel, cm.Labels[k8slabel.AppNameLabel])
 		require.NotNil(t, cm.Immutable)
 		assert.True(t, *cm.Immutable)
@@ -131,16 +131,16 @@ func TestReconcile(t *testing.T) {
 
 		reconcileOnce(t, c)
 
-		oldCert := getSecret(t, clt).Data[CACertKey]
+		oldCert := getSecret(t, clt).Data[CAKey]
 
 		require.NoError(t, clt.Delete(t.Context(), getSecret(t, clt)))
 		reconcileOnce(t, c)
 
-		newCert := getSecret(t, clt).Data[CACertKey]
+		newCert := getSecret(t, clt).Data[CAKey]
 		require.NotEqual(t, oldCert, newCert)
 
 		cm := getConfigMap(t, clt)
-		assert.Equal(t, string(newCert), cm.Data[CACertKey])
+		assert.Equal(t, string(newCert), cm.Data[CAKey])
 		assert.True(t, *cm.Immutable)
 	})
 
@@ -170,12 +170,12 @@ func TestReconcile(t *testing.T) {
 				reconcileOnce(t, c)
 
 				secret := getSecret(t, clt)
-				oldCert := secret.Data[CACertKey]
+				oldCert := secret.Data[CAKey]
 
 				if key == nil {
-					delete(secret.Data, CAKeyKey)
+					delete(secret.Data, CAPrivateKeyKey)
 				} else {
-					secret.Data[CAKeyKey] = key
+					secret.Data[CAPrivateKeyKey] = key
 				}
 
 				require.NoError(t, clt.Update(t.Context(), secret))
@@ -183,11 +183,11 @@ func TestReconcile(t *testing.T) {
 				reconcileOnce(t, c)
 
 				newSecret := getSecret(t, clt)
-				assert.NotEqual(t, oldCert, newSecret.Data[CACertKey])
+				assert.NotEqual(t, oldCert, newSecret.Data[CAKey])
 
 				_, err := loadCA(t.Context(), clt, testNamespace, time.Now())
 				require.NoError(t, err)
-				assert.Equal(t, string(newSecret.Data[CACertKey]), getConfigMap(t, clt).Data[CACertKey])
+				assert.Equal(t, string(newSecret.Data[CAKey]), getConfigMap(t, clt).Data[CAKey])
 			})
 		}
 	})
@@ -207,11 +207,11 @@ func TestReconcile(t *testing.T) {
 			reconcileOnce(t, c)
 
 			newSecret := getSecret(t, clt)
-			assert.NotEqual(t, old.Data[CACertKey], newSecret.Data[CACertKey])
+			assert.NotEqual(t, old.Data[CAKey], newSecret.Data[CAKey])
 
 			_, err = loadCA(t.Context(), clt, testNamespace, time.Now())
 			require.NoError(t, err)
-			assert.Equal(t, string(newSecret.Data[CACertKey]), getConfigMap(t, clt).Data[CACertKey])
+			assert.Equal(t, string(newSecret.Data[CAKey]), getConfigMap(t, clt).Data[CAKey])
 		})
 	})
 
@@ -220,14 +220,14 @@ func TestReconcile(t *testing.T) {
 		c := NewController(clt, testNamespace)
 		reconcileOnce(t, c)
 
-		oldCert := getSecret(t, clt).Data[CACertKey]
+		oldCert := getSecret(t, clt).Data[CAKey]
 
 		require.NoError(t, clt.Delete(t.Context(), getSecret(t, clt)))
 		reconcileOnce(t, c)
 
 		newSecret := getSecret(t, clt)
-		assert.NotEqual(t, oldCert, newSecret.Data[CACertKey])
-		assert.Equal(t, string(newSecret.Data[CACertKey]), getConfigMap(t, clt).Data[CACertKey])
+		assert.NotEqual(t, oldCert, newSecret.Data[CAKey])
+		assert.Equal(t, string(newSecret.Data[CAKey]), getConfigMap(t, clt).Data[CAKey])
 	})
 
 	t.Run("tampered bundle is repaired and never contains the key", func(t *testing.T) {
@@ -238,16 +238,16 @@ func TestReconcile(t *testing.T) {
 		secretRV := getSecret(t, clt).ResourceVersion
 
 		cm := getConfigMap(t, clt)
-		cm.Data[CAKeyKey] = "secret"
-		cm.Data[CACertKey] = "wrong"
+		cm.Data[CAPrivateKeyKey] = "secret"
+		cm.Data[CAKey] = "wrong"
 		require.NoError(t, clt.Update(t.Context(), cm))
 
 		reconcileOnce(t, c)
 
 		cm = getConfigMap(t, clt)
 		assert.Len(t, cm.Data, 1)
-		assert.NotContains(t, cm.Data, CAKeyKey)
-		assert.Equal(t, string(getSecret(t, clt).Data[CACertKey]), cm.Data[CACertKey])
+		assert.NotContains(t, cm.Data, CAPrivateKeyKey)
+		assert.Equal(t, string(getSecret(t, clt).Data[CAKey]), cm.Data[CAKey])
 		assert.Equal(t, secretRV, getSecret(t, clt).ResourceVersion)
 	})
 

@@ -36,7 +36,7 @@ func TestDynaKubeReconcile(t *testing.T) {
 		assert.Equal(t, metav1.ConditionTrue, cond.Status)
 		assert.Equal(t, ReasonCAReady, cond.Reason)
 
-		expectedHash, err := hasher.GenerateSecureHash(string(getSecret(t, clt).Data[CACertKey]))
+		expectedHash, err := hasher.GenerateSecureHash(string(getSecret(t, clt).Data[CAKey]))
 		require.NoError(t, err)
 		assert.NotEmpty(t, dk.Status.CA.PublicHash)
 		assert.Equal(t, expectedHash, dk.Status.CA.PublicHash)
@@ -88,7 +88,7 @@ func TestDynaKubeReconcile(t *testing.T) {
 		require.NoError(t, err)
 
 		secret := getSecret(t, clt)
-		secret.Data[CAKeyKey] = []byte("garbage")
+		secret.Data[CAPrivateKeyKey] = []byte("garbage")
 		require.NoError(t, clt.Update(t.Context(), secret))
 		before := getSecret(t, clt)
 

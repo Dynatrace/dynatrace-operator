@@ -3,7 +3,10 @@
 
 package consts
 
-import "github.com/Dynatrace/dynatrace-operator/pkg/api"
+import (
+	"github.com/Dynatrace/dynatrace-operator/pkg/api"
+	corev1 "k8s.io/api/core/v1"
+)
 
 const (
 	EdgeConnectAnnotationSecretHash    = api.InternalFlagPrefix + "secret-hash"
@@ -17,8 +20,7 @@ const (
 	EdgeConnectConfigPath              = "/" + EdgeConnectConfigFileName
 	EdgeConnectConfigVolumeMountName   = "ec-vm"
 	EdgeConnectSecretSuffix            = "ec-yaml"
-	EdgeConnectCAConfigMapKey          = "certs"
-	EdgeConnectServiceAccountCAPath    = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	EdgeConnectServiceAccountCAPath    = "/var/run/secrets/kubernetes.io/serviceaccount/" + corev1.ServiceAccountRootCAKey
 
 	KeyEdgeConnectOauthClientID     = "oauth-client-id"
 	KeyEdgeConnectOauthClientSecret = "oauth-client-secret"

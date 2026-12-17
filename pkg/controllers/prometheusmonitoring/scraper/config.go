@@ -6,7 +6,7 @@ package scraper
 import (
 	"path/filepath"
 
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
@@ -44,7 +44,7 @@ type scraperConfigData struct {
 
 func buildClientTLS(dir string) map[string]any {
 	return map[string]any{
-		"ca_file":   filepath.Join(dir, operatortls.CACertKey),
+		"ca_file":   filepath.Join(dir, tls.CAKey),
 		"cert_file": filepath.Join(dir, corev1.TLSCertKey),
 		"key_file":  filepath.Join(dir, corev1.TLSPrivateKeyKey),
 	}
@@ -61,16 +61,16 @@ func buildConfig(data scraperConfigData) *otelcfg.Config {
 }
 
 func buildLoadBalancingExporter(data scraperConfigData) component.Config {
-	tls := map[string]any{"insecure": true}
+	tlsCfg := map[string]any{"insecure": true}
 	if data.TLSDir != "" {
-		tls = buildClientTLS(data.TLSDir)
+		tlsCfg = buildClientTLS(data.TLSDir)
 		// The resolver dials the gateway pods by IP, the certificate is issued for the Service.
-		tls["server_name_override"] = data.GatewayService
+		tlsCfg["server_name_override"] = data.GatewayService
 	}
 
 	return map[string]any{
 		"protocol": map[string]any{
-			"otlp": map[string]any{"tls": tls},
+			"otlp": map[string]any{"tls": tlsCfg},
 		},
 		"resolver": map[string]any{
 			"k8s": map[string]any{
