@@ -50,8 +50,12 @@ func (dk *DynaKube) APIURL() string {
 }
 
 // NetworkZone returns the network zone that is actually in use: the user-managed spec.networkZone if set,
-// otherwise the ID of the spec.operatorManagedNetworkZone. It is empty if neither is set.
+// otherwise the ID of the spec.operatorManagedNetworkZone. It is empty if neither is set, or if dk is nil.
 func (dk *DynaKube) NetworkZone() string {
+	if dk == nil {
+		return ""
+	}
+
 	if dk.Spec.NetworkZone != "" {
 		return dk.Spec.NetworkZone
 	}

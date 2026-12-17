@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/sanitize"
 )
 
 const (
@@ -34,7 +35,7 @@ func invalidOperatorManagedNetworkZone(_ context.Context, _ *Validator, dk *dyna
 		return errorDefaultOperatorManagedZoneID
 	}
 
-	if strings.ContainsAny(zone.ID, "\n\t\r\x00") {
+	if strings.ContainsAny(zone.ID, sanitize.InvalidCommandLineCharset) {
 		return errorInvalidOperatorManagedZoneID
 	}
 

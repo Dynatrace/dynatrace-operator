@@ -396,6 +396,12 @@ func TestHasPlatformToken(t *testing.T) {
 }
 
 func TestNetworkZone(t *testing.T) {
+	t.Run("empty for nil DynaKube", func(t *testing.T) {
+		var dk *DynaKube
+
+		assert.Empty(t, dk.NetworkZone())
+	})
+
 	t.Run("empty if nothing is set", func(t *testing.T) {
 		assert.Empty(t, (&DynaKube{}).NetworkZone())
 		assert.Empty(t, (&DynaKube{Spec: DynaKubeSpec{OperatorManagedNetworkZone: &OperatorManagedNetworkZone{}}}).NetworkZone())
