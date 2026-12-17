@@ -8,7 +8,6 @@
 package oneagent
 
 import (
-	pkgv1 "github.com/google/go-containerregistry/pkg/v1"
 	"k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -222,11 +221,6 @@ func (in *Status) DeepCopyInto(out *Status) {
 	if in.LastInstanceStatusUpdate != nil {
 		in, out := &in.LastInstanceStatusUpdate, &out.LastInstanceStatusUpdate
 		*out = (*in).DeepCopy()
-	}
-	if in.Healthcheck != nil {
-		in, out := &in.Healthcheck, &out.Healthcheck
-		*out = new(pkgv1.HealthConfig)
-		(*in).DeepCopyInto(*out)
 	}
 	in.ConnectionInfo.DeepCopyInto(&out.ConnectionInfo)
 }

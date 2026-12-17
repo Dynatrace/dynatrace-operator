@@ -16,19 +16,17 @@ import (
 )
 
 func IsRolloutComplete(deploy *appsv1.Deployment) bool {
-	if deploy == nil {
-		return false
-	}
-
-	if deploy.Generation != deploy.Status.ObservedGeneration {
-		return false
-	}
-
-	if ptr.Deref(deploy.Status.TerminatingReplicas, 0) > 0 {
-		return false
-	}
-
-	return deploy.Spec.Replicas != nil && *deploy.Spec.Replicas == deploy.Status.ReadyReplicas
+	return deploy != nil && deploy.Spec.Replicas != nil &&
+		// Controller did not apply changes yet
+		deploy.Generation == deploy.Status.ObservedGeneration &&
+		// New replicas pending update
+		deploy.Status.UpdatedReplicas == *deploy.Spec.Replicas &&
+		// Old replicas pending termination
+		deploy.Status.Replicas == deploy.Status.UpdatedReplicas &&
+		// Wait for replicas to be available
+		deploy.Status.AvailableReplicas == deploy.Status.UpdatedReplicas &&
+		// Old replicas still terminating
+		ptr.Deref(deploy.Status.TerminatingReplicas, 0) == 0
 }
 
 // GetDeployment returns the Deployment object who is the owner of this pod.

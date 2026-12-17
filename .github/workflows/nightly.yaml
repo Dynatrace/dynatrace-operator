@@ -51,7 +51,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build image
         id: build-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -78,7 +78,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build FIPS image
         id: build-fips-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.FIPS_PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -103,7 +103,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: nightly-image
@@ -127,7 +127,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           artifact-name: nightly-image-fips
@@ -140,7 +140,7 @@ jobs:
     needs: [copy-image-to-artifact]
     permissions:
       actions: write
-    uses: ./.github/workflows/create-sbom.yaml
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name:  nightly-sbom
       image-artifact-name: nightly-image
@@ -150,7 +150,7 @@ jobs:
     needs: [copy-image-to-artifact-fips]
     permissions:
       actions: write
-    uses: ./.github/workflows/create-sbom.yaml
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name:  nightly-sbom-fips
       image-artifact-name: nightly-image-fips
@@ -178,7 +178,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Sign image
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -188,19 +188,19 @@ jobs:
         with:
           name: nightly-sbom
       - name: Upload SBOM
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add build provenance attestation
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ needs.build-push.outputs.digest }}
       - name: Sign FIPS image
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -210,14 +210,14 @@ jobs:
         with:
           name: nightly-sbom-fips
       - name: Upload FIPS SBOM
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add FIPS build provenance attestation
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ needs.build-push-fips.outputs.fips-digest }}
@@ -249,7 +249,7 @@ jobs:
           go-version: ${{ steps.go-version.outputs.go_version }}
           cache: false
       - name: Build helm packages
-        uses: ./.github/actions/build-helm
+        uses: $/.github/actions/build-helm
         with:
           version_without_prefix: ${{ env.HELM_PACKAGE_VERSION }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -267,7 +267,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload and sign helm package
-        uses: ./.github/actions/upload-nightly-helm
+        uses: $/.github/actions/upload-nightly-helm
         with:
           version: ${{ needs.prepare.outputs.version }}
           cosign-private-key: ${{ secrets.COSIGN_PRIVATE_KEY }}

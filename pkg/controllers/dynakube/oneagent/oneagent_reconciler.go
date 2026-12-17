@@ -17,7 +17,6 @@ import (
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	oaclient "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/oneagent"
 	dtversion "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/version"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/connectioninfo"
 	oaconnectioninfo "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/connectioninfo/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/deploymentmetadata"
@@ -411,7 +410,7 @@ func (r *Reconciler) getActiveGateTLSCertHash(ctx context.Context, dk *dynakube.
 	}
 
 	// only server.crt is mounted from the ActiveGate TLS secret
-	certData := tlsData[consts.TLSServerCrtDataName]
+	certData := tlsData[dynakube.TLSServerCrtDataName]
 	if len(certData) == 0 {
 		return "", nil
 	}

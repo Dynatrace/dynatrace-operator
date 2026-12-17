@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Clean up dynatrace-operator
-        uses: ./.github/actions/cleanup-ghcr
+        uses: $/.github/actions/cleanup-ghcr
         with:
           org: ${{ github.repository_owner }}
           package: "dynatrace-operator"
@@ -40,7 +40,7 @@ jobs:
           tags-to-keep: "^snapshot$,^snapshot-release-[0-9.-]+$"
 
       - name: Clean up dynatrace-operator-bundle
-        uses: ./.github/actions/cleanup-ghcr
+        uses: $/.github/actions/cleanup-ghcr
         with:
           org: ${{ github.repository_owner }}
           package: "dynatrace-operator-bundle"

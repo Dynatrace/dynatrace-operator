@@ -56,7 +56,7 @@ const (
 	// Env variable values
 	envExtensionsModuleExecPath = "/opt/dynatrace/remotepluginmodule/agent/lib64/extensionsmodule"
 	envDsInstallDir             = "/opt/dynatrace/remotepluginmodule/agent/datasources"
-	envActiveGateTrustedCert    = activeGateTrustedCertMountPath + "/" + consts.TLSServerCrtDataName
+	envActiveGateTrustedCert    = activeGateTrustedCertMountPath + "/" + dynakube.TLSServerCrtDataName
 	envEECHTTPSCertPathPem      = httpsCertMountPath + "/" + corev1.TLSCertKey
 	envEECHTTPSPrivKeyPathPem   = httpsCertMountPath + "/" + corev1.TLSPrivateKeyKey
 	// Volume names and paths
@@ -167,7 +167,7 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 
 	// only server.crt is mounted from the ActiveGate TLS secret
 	// the EEC copies the custom config and custom certificates once on startup, so it has to be restarted when they change
-	configurationHash, err := hasher.GenerateSecureHash([]any{tlsSecret.Data, agTLSData[consts.TLSServerCrtDataName], customConfig, customCertificates})
+	configurationHash, err := hasher.GenerateSecureHash([]any{tlsSecret.Data, agTLSData[dynakube.TLSServerCrtDataName], customConfig, customCertificates})
 	if err != nil {
 		return nil, err
 	}
@@ -458,8 +458,8 @@ func setVolumes(dk *dynakube.DynaKube) func(o *appsv1.StatefulSet) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},

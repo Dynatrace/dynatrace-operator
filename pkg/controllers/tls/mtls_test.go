@@ -71,7 +71,7 @@ func loadKeyPair(t *testing.T, clt client.Client, name string) (cryptotls.Certif
 	require.NoError(t, err)
 
 	pool := x509.NewCertPool()
-	assert.True(t, pool.AppendCertsFromPEM(secret.Data[CACertKey]))
+	assert.True(t, pool.AppendCertsFromPEM(secret.Data[CAKey]))
 
 	return cert, pool
 }

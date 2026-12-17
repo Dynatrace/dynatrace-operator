@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
@@ -17,7 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -45,7 +46,7 @@ func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 
 	clt := fake.NewClient(objs...)
-	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	return clt
@@ -267,16 +268,16 @@ func TestReconcileTLSSecret(t *testing.T) {
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
 
 		caSecret := &corev1.Secret{}
-		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: operatortls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
-		assert.Equal(t, caSecret.Data[operatortls.CACertKey], secret.Data[operatortls.CACertKey])
-		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
+		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey])
+		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
 		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
-		assert.True(t, operatortls.IsCAUnavailable(err))
+		assert.True(t, tls.IsCAUnavailable(err))
 	})
 
 	t.Run("tls off removes the server certificate", func(t *testing.T) {
@@ -480,6 +481,29 @@ func TestNoProxyEnvVar(t *testing.T) {
 		noProxy := k8senv.Find(envVars, "NO_PROXY")
 		require.NotNil(t, noProxy)
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default", noProxy.Value)
+	})
+
+	t.Run("proxy enabled with self-monitoring", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Name:      "dynakube",
+			Namespace: "dynatrace",
+			Spec: dynakube.DynaKubeSpec{
+				Proxy:          &apitypes.ValueSource{Value: "http://proxy:8080"},
+				SelfMonitoring: &dynakube.SelfMonitoringSpec{},
+			},
+		}
+
+		rs := &reconcileScope{
+			Spec: &prometheusmonitoring.Gateway{
+				GatewaySpec: &prometheusmonitoring.GatewaySpec{},
+			},
+			DynaKube: dk,
+		}
+
+		envVars := buildEnv(rs)
+		noProxy := k8senv.Find(envVars, "NO_PROXY")
+		require.NotNil(t, noProxy)
+		assert.Contains(t, strings.Split(noProxy.Value, ","), "dynakube-self-monitoring")
 	})
 
 	t.Run("proxy disabled", func(t *testing.T) {

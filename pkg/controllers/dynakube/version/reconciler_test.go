@@ -112,7 +112,7 @@ func TestUpdateVersionStatuses(t *testing.T) {
 		}
 		updater := newFailingUpdater(t)
 		updater.EXPECT().Target().Return(&status.VersionStatus{}).Times(2)
-		err := versionReconciler.updateVersionStatuses(ctx, updater, &dynakube.DynaKube{})
+		err := versionReconciler.updateVersionStatuses(ctx, updater)
 		require.Error(t, err)
 	})
 
@@ -122,7 +122,7 @@ func TestUpdateVersionStatuses(t *testing.T) {
 		}
 		updater := newFailingUpdater(t)
 		updater.EXPECT().Target().Return(&status.VersionStatus{Version: "1.2.3"}).Times(2)
-		err := versionReconciler.updateVersionStatuses(ctx, updater, &dynakube.DynaKube{})
+		err := versionReconciler.updateVersionStatuses(ctx, updater)
 		require.NoError(t, err)
 	})
 
@@ -132,7 +132,7 @@ func TestUpdateVersionStatuses(t *testing.T) {
 		}
 		updater := newFailingUpdater(t)
 		updater.EXPECT().Target().Return(&status.VersionStatus{ImageID: "some-image"}).Once()
-		err := versionReconciler.updateVersionStatuses(ctx, updater, &dynakube.DynaKube{})
+		err := versionReconciler.updateVersionStatuses(ctx, updater)
 		require.NoError(t, err)
 	})
 }

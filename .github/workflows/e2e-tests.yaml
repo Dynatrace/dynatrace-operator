@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-flc
@@ -148,7 +148,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-pt-flc
@@ -212,7 +212,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-p3-flc
@@ -277,7 +277,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-latest-flc
@@ -340,7 +340,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-ltst-pt-flc
@@ -404,7 +404,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-flc
@@ -467,7 +467,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-pt-flc
@@ -531,7 +531,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-fips

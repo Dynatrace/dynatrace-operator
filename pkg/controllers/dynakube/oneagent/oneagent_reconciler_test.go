@@ -16,7 +16,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace"
 	oaclient "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/oneagent"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/connectioninfo"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/deploymentmetadata"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/oneagent/daemonset"
@@ -880,7 +879,7 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 
 	t.Run("secret found returns hash of server.crt", func(t *testing.T) {
 		certData := []byte("some-tls-cert")
-		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{consts.TLSServerCrtDataName: certData}))}
+		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{dynakube.TLSServerCrtDataName: certData}))}
 
 		hash, err := r.getActiveGateTLSCertHash(t.Context(), dk)
 		require.NoError(t, err)
@@ -892,14 +891,14 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 
 	t.Run("hash only depends on server.crt", func(t *testing.T) {
 		r1 := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{
-			consts.TLSServerCrtDataName: []byte("cert"),
-			corev1.TLSCertKey:           []byte("cert-1"),
-			corev1.TLSPrivateKeyKey:     []byte("key-1"),
+			dynakube.TLSServerCrtDataName: []byte("cert"),
+			corev1.TLSCertKey:             []byte("cert-1"),
+			corev1.TLSPrivateKeyKey:       []byte("key-1"),
 		}))}
 		r2 := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{
-			consts.TLSServerCrtDataName: []byte("cert"),
-			corev1.TLSCertKey:           []byte("cert-2"),
-			corev1.TLSPrivateKeyKey:     []byte("key-2"),
+			dynakube.TLSServerCrtDataName: []byte("cert"),
+			corev1.TLSCertKey:             []byte("cert-2"),
+			corev1.TLSPrivateKeyKey:       []byte("key-2"),
 		}))}
 
 		hash1, err := r1.getActiveGateTLSCertHash(t.Context(), dk)
@@ -926,7 +925,7 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 				ActiveGate: activegate.Spec{Capabilities: []activegate.CapabilityDisplayName{activegate.KubeMonCapability.DisplayName}},
 			},
 		}
-		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{consts.TLSServerCrtDataName: []byte("cert")}))}
+		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{dynakube.TLSServerCrtDataName: []byte("cert")}))}
 
 		hash, err := r.getActiveGateTLSCertHash(t.Context(), kubeMonDK)
 		require.NoError(t, err)
@@ -1043,7 +1042,7 @@ func TestBuildDesiredDaemonSet_CertHashes(t *testing.T) {
 		secret := &corev1.Secret{
 			Name:      dk.ActiveGate().GetTLSSecretName(),
 			Namespace: dk.Namespace,
-			Data:      map[string][]byte{consts.TLSServerCrtDataName: []byte(cert)},
+			Data:      map[string][]byte{dynakube.TLSServerCrtDataName: []byte(cert)},
 		}
 		configMap := &corev1.ConfigMap{
 			Name:      trustedCAsName,
@@ -1098,8 +1097,8 @@ func TestBuildDesiredDaemonSet_CertHashes(t *testing.T) {
 				Name:      dk.ActiveGate().GetTLSSecretName(),
 				Namespace: dk.Namespace,
 				Data: map[string][]byte{
-					corev1.TLSCertKey:           []byte(tlsCrt),
-					consts.TLSServerCrtDataName: []byte(serverCrt),
+					corev1.TLSCertKey:             []byte(tlsCrt),
+					dynakube.TLSServerCrtDataName: []byte(serverCrt),
 				},
 			}
 			r := Reconciler{apiReader: fake.NewClient(secret)}

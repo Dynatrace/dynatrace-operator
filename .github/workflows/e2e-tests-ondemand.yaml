@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: ${{ format('dto-{0}-{1}',  matrix.platform, matrix.version ) }}
