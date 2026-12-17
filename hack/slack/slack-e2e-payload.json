@@ -47,11 +47,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "result",
-                    "style": {
-                      "bold": true
-                    }
+                    "type": "emoji",
+                    "name": "istio"
                   }
                 ]
               }
@@ -64,12 +61,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "emoji",
-                    "name": "istio"
-                  },
-                  {
                     "type": "text",
-                    "text": " istio",
+                    "text": "result",
                     "style": {
                       "bold": true
                     }
@@ -101,13 +94,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.K8S_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.K8S_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.K8S_ISTIO }}"
                   }
                 ]
               }
@@ -120,8 +108,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.K8S_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.K8S_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.K8S_STATUS }}"
                   }
                 ]
               }
@@ -150,13 +143,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.K8S_PLATFORM_TOKEN_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.K8S_PLATFORM_TOKEN_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }
@@ -169,8 +157,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.K8S_PLATFORM_TOKEN_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.K8S_PLATFORM_TOKEN_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.K8S_PLATFORM_TOKEN_STATUS }}"
                   }
                 ]
               }
@@ -199,13 +192,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.K8S_PHASE3_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.K8S_PHASE3_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.K8S_PHASE3_ISTIO }}"
                   }
                 ]
               }
@@ -218,8 +206,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.K8S_PHASE3_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.K8S_PHASE3_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.K8S_PHASE3_STATUS }}"
                   }
                 ]
               }
@@ -248,13 +241,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.OCP_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.OCP_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.OCP_ISTIO }}"
                   }
                 ]
               }
@@ -267,8 +255,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.OCP_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.OCP_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.OCP_STATUS }}"
                   }
                 ]
               }
@@ -297,13 +290,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.OCP_PLATFORM_TOKEN_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.OCP_PLATFORM_TOKEN_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }
@@ -316,8 +304,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.OCP_PLATFORM_TOKEN_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.OCP_PLATFORM_TOKEN_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.OCP_PLATFORM_TOKEN_STATUS }}"
                   }
                 ]
               }
@@ -346,13 +339,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.OCP_FIPS_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.OCP_FIPS_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.OCP_FIPS_ISTIO }}"
                   }
                 ]
               }
@@ -365,8 +353,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.OCP_FIPS_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.OCP_FIPS_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.OCP_FIPS_STATUS }}"
                   }
                 ]
               }
@@ -395,13 +388,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.OCP_OLM_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.OCP_OLM_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.OCP_OLM_ISTIO }}"
                   }
                 ]
               }
@@ -414,8 +402,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.OCP_OLM_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.OCP_OLM_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.OCP_OLM_STATUS }}"
                   }
                 ]
               }
@@ -444,13 +437,8 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "link",
-                    "url": "${{ env.OCP_OLM_PLATFORM_TOKEN_JOB_ID }}",
-                    "text": "tests "
-                  },
-                  {
-                    "type": "emoji",
-                    "name": "${{ env.OCP_OLM_PLATFORM_TOKEN_STATUS }}"
+                    "type": "text",
+                    "text": "${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
                   }
                 ]
               }
@@ -463,8 +451,13 @@
                 "type": "rich_text_section",
                 "elements": [
                   {
-                    "type": "text",
-                    "text": "${{ env.OCP_OLM_PLATFORM_TOKEN_ISTIO }}"
+                    "type": "link",
+                    "url": "${{ env.OCP_OLM_PLATFORM_TOKEN_JOB_ID }}",
+                    "text": "tests "
+                  },
+                  {
+                    "type": "emoji",
+                    "name": "${{ env.OCP_OLM_PLATFORM_TOKEN_STATUS }}"
                   }
                 ]
               }

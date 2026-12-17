@@ -47,9 +47,7 @@ table_header = [
         "elements": [
             {
                 "type": "rich_text_section",
-                "elements": [
-                    {"type": "text", "text": "result", "style": {"bold": True}}
-                ],
+                "elements": [{"type": "emoji", "name": "istio"}],
             }
         ],
     },
@@ -59,8 +57,7 @@ table_header = [
             {
                 "type": "rich_text_section",
                 "elements": [
-                    {"type": "emoji", "name": "istio"},
-                    {"type": "text", "text": " istio", "style": {"bold": True}},
+                    {"type": "text", "text": "result", "style": {"bold": True}}
                 ],
             }
         ],
@@ -79,9 +76,7 @@ table_header = [
         "elements": [
             {
                 "type": "rich_text_section",
-                "elements": [
-                    {"type": "text", "text": "result", "style": {"bold": True}}
-                ],
+                "elements": [{"type": "emoji", "name": "istio"}],
             }
         ],
     },
@@ -91,8 +86,7 @@ table_header = [
             {
                 "type": "rich_text_section",
                 "elements": [
-                    {"type": "emoji", "name": "istio"},
-                    {"type": "text", "text": " istio", "style": {"bold": True}},
+                    {"type": "text", "text": "result", "style": {"bold": True}}
                 ],
             }
         ],
@@ -224,6 +218,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
+        istio_cell(k8s_env, k8s_env_clean),
         {
             "type": "rich_text",
             "elements": [
@@ -233,7 +228,6 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
-        istio_cell(k8s_env, k8s_env_clean),
         {
             "type": "rich_text",
             "elements": [
@@ -243,6 +237,7 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
+        istio_cell(ocp_env, ocp_env_clean),
         {
             "type": "rich_text",
             "elements": [
@@ -252,7 +247,6 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
                 }
             ],
         },
-        istio_cell(ocp_env, ocp_env_clean),
     ]
 
     rows.append(row)
