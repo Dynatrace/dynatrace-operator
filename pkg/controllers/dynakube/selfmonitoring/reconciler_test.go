@@ -15,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
@@ -267,7 +268,8 @@ func TestCleanup(t *testing.T) {
 
 func TestReconcileConfigMap(t *testing.T) {
 	t.Run("default config", func(t *testing.T) {
-		s := newTestScope(newTestDynaKube())
+		dk := newTestDynaKube()
+		s := newTestScope(dk)
 		r, c := newTestReconciler()
 
 		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
@@ -275,7 +277,11 @@ func TestReconcileConfigMap(t *testing.T) {
 		cm := getObject(t, c, &corev1.ConfigMap{})
 		helpers.AssertGolden(t, "testdata/configmap.yaml", cm)
 
-		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], []byte(nil)})
+		trustedCAs, err := dk.TrustedCAs(t.Context(), c)
+		require.NoError(t, err)
+		require.Nil(t, trustedCAs)
+
+		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], trustedCAs})
 		require.NoError(t, err)
 		assert.Equal(t, expected, s.ConfigMapHash)
 	})
@@ -502,7 +508,7 @@ func TestBuildVolumes(t *testing.T) {
 		assert.Equal(t, prometheusmonitoring.CACertsVolumeName, volumes[2].Name)
 		require.NotNil(t, volumes[2].ConfigMap)
 		assert.Equal(t, "my-cas", volumes[2].ConfigMap.Name)
-		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: trustedCAFile}}, volumes[2].ConfigMap.Items)
+		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}}, volumes[2].ConfigMap.Items)
 		assert.Equal(t, userVolume, volumes[3])
 		assert.Contains(t, mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
 		assert.Contains(t, mounts, userMount)
