@@ -71,6 +71,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -135,6 +136,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -199,6 +201,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -264,6 +267,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -327,6 +331,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -391,6 +396,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -454,6 +460,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
@@ -518,6 +525,7 @@ jobs:
     permissions:
       contents: read
       checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
