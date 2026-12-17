@@ -34,10 +34,11 @@ const (
 
 	DTClientConnectionTimeoutEnvVar = "DT_CLIENT_CONNECTION_TIMEOUT"
 	// DefaultCSIDriverDTClientConnectionTimeout enough time to download an OneAgent package of about 1GB in size
-	DefaultCSIDriverDTClientConnectionTimeout = maxDTClientConnectionTimeout
+	DefaultCSIDriverDTClientConnectionTimeout = 15 * time.Minute
 	DefaultOperatorDTClientConnectionTimeout  = minDTClientConnectionTimeout
 	minDTClientConnectionTimeout              = 30 * time.Second
-	maxDTClientConnectionTimeout              = 15 * time.Minute
+	// This seems excessively high, but we have precedence to at least give users the option for this.
+	maxDTClientConnectionTimeout = 1 * time.Hour
 
 	DefaultRequeueAfterEnvVar = "DT_DEFAULT_REQUEUE_AFTER"
 	defaultRequeueInterval    = 15 * time.Minute

@@ -490,7 +490,15 @@ func TestBuildDtcForConnectionTimeout(t *testing.T) {
 				timeout:  15 * time.Minute,
 			},
 			{
-				envValue: "901s",
+				envValue: "invalid",
+				timeout:  15 * time.Minute,
+			},
+			{
+				envValue: "1h",
+				timeout:  time.Hour,
+			},
+			{
+				envValue: "3601s",
 				timeout:  15 * time.Minute,
 			},
 		}

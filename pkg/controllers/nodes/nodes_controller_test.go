@@ -483,7 +483,15 @@ func TestSendMarkedForTerminationForDTConnectionTimeout(t *testing.T) {
 				timeout:  15 * time.Minute,
 			},
 			{
-				envValue: "901s",
+				envValue: "invalid",
+				timeout:  30 * time.Second,
+			},
+			{
+				envValue: "1h",
+				timeout:  time.Hour,
+			},
+			{
+				envValue: "3601s",
 				timeout:  30 * time.Second,
 			},
 		}
