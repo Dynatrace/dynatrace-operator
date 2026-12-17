@@ -219,7 +219,7 @@ runs:
       if: always() && steps.check_cluster_status.outputs.skip_tests != 'true'
       continue-on-error: true
       shell: bash
-      run: ref/.github/scripts/detect-istio.sh || true
+      run: ref/.github/scripts/detect-istio.sh
     - name: Destroy cluster
       shell: bash
       run: ref/.github/scripts/destroy-cluster.sh
