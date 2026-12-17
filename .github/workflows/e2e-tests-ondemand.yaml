@@ -144,18 +144,9 @@ jobs:
             fi
           }
 
-          # Shown as ":istio: <value>" next to the environment name: "<version>", "no istio" or "n/a"
-          get_istio() {
-            case "$1" in
-              ""|"n/a") echo "n/a" ;;
-              none) echo "no istio" ;;
-              *) echo "$1" ;;
-            esac
-          }
-
           run_id="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/$JOB_CHECK_RUN_ID"
           emoji=$(get_emoji "$CLUSTER_STATUS" "$E2E_TEST_OUTCOME")
-          istio=$(get_istio "$ISTIO_VERSION")
+          istio="${ISTIO_VERSION:-n/a}"
 
           echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\", \"${PLATFORM_VERSION_CLEAN^^}_ISTIO\": \"${istio}\"}" >> $GITHUB_OUTPUT
 

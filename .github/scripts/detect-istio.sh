@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Detects Istio on the e2e test cluster for the Slack notification, written to $GITHUB_OUTPUT as istio_version:
-#   1.27.1 | 1.31.1 (OSSM 3.5.0) | 1.31.1 (Sail) | none | n/a
+#   1.27.1 | 1.31.1 (OSSM 3.5.0) | 1.31.1 (Sail) | no istio | n/a
 # Never fails the job.
 
 set -u -o pipefail
@@ -45,7 +45,7 @@ else
 fi
 
 if [[ -z "${istiod:-}" ]]; then
-  write_output "none"
+  write_output "no istio"
 fi
 
 echo "Found istiod deployment '$istiod' in namespace '$namespace'"

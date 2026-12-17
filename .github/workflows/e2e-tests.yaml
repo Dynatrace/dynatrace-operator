@@ -683,14 +683,6 @@ jobs:
               echo "red_circle"
             fi
           }
-          # Shown as ":istio: <value>" next to the environment name: "<version>", "no istio" or "n/a"
-          get_istio() {
-            case "$1" in
-              ""|"n/a") echo "n/a" ;;
-              none) echo "no istio" ;;
-              *) echo "$1" ;;
-            esac
-          }
           K8S_STATUS=$(get_emoji "${K8S_CLUSTER_STATUS}" "${K8S_RESULT}")
           K8S_PLATFORM_TOKEN_STATUS=$(get_emoji "${K8S_PLATFORM_TOKEN_CLUSTER_STATUS}" "${K8S_PLATFORM_TOKEN_RESULT}")
           K8S_PHASE3_STATUS=$(get_emoji "${K8S_PHASE3_CLUSTER_STATUS}" "${K8S_PHASE3_RESULT}")
@@ -701,35 +693,35 @@ jobs:
           OCP_OLM_PLATFORM_TOKEN_STATUS=$(get_emoji "${OCP_OLM_PLATFORM_TOKEN_CLUSTER_STATUS}" "${OCP_OLM_PLATFORM_TOKEN_RESULT}")
 
           echo "K8S_STATUS=$K8S_STATUS" >> $GITHUB_ENV
-          echo "K8S_ISTIO=$(get_istio "${K8S_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "K8S_ISTIO=${K8S_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_JOB_ID}" >> $GITHUB_ENV
 
           echo "K8S_PLATFORM_TOKEN_STATUS=$K8S_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
-          echo "K8S_PLATFORM_TOKEN_ISTIO=$(get_istio "${K8S_PLATFORM_TOKEN_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "K8S_PLATFORM_TOKEN_ISTIO=${K8S_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           echo "K8S_PHASE3_STATUS=$K8S_PHASE3_STATUS" >> $GITHUB_ENV
-          echo "K8S_PHASE3_ISTIO=$(get_istio "${K8S_PHASE3_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "K8S_PHASE3_ISTIO=${K8S_PHASE3_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_PHASE3_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_PHASE3_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_STATUS=$OCP_STATUS" >> $GITHUB_ENV
-          echo "OCP_ISTIO=$(get_istio "${OCP_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "OCP_ISTIO=${OCP_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_PLATFORM_TOKEN_STATUS=$OCP_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
-          echo "OCP_PLATFORM_TOKEN_ISTIO=$(get_istio "${OCP_PLATFORM_TOKEN_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "OCP_PLATFORM_TOKEN_ISTIO=${OCP_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_FIPS_STATUS=$OCP_FIPS_STATUS" >> $GITHUB_ENV
-          echo "OCP_FIPS_ISTIO=$(get_istio "${OCP_FIPS_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "OCP_FIPS_ISTIO=${OCP_FIPS_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_FIPS_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_FIPS_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_OLM_STATUS=$OCP_OLM_STATUS" >> $GITHUB_ENV
-          echo "OCP_OLM_ISTIO=$(get_istio "${OCP_OLM_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "OCP_OLM_ISTIO=${OCP_OLM_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_OLM_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_OLM_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_OLM_PLATFORM_TOKEN_STATUS=$OCP_OLM_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
-          echo "OCP_OLM_PLATFORM_TOKEN_ISTIO=$(get_istio "${OCP_OLM_PLATFORM_TOKEN_ISTIO_VERSION}")" >> $GITHUB_ENV
+          echo "OCP_OLM_PLATFORM_TOKEN_ISTIO=${OCP_OLM_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_OLM_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_OLM_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
