@@ -24,8 +24,8 @@ const (
 	annotationNameSegmentMaxLen = 63
 
 	// resourceAttributeValueMaxLen is the maximum length of a resource attribute value.
-	// The Dynatrace documentation defines no limit for dimension values, so the former label value limit is kept.
-	resourceAttributeValueMaxLen = 63
+	// It is the default maximum length of a dimension value in Dynatrace (OTLP metrics ingest); longer values would be truncated.
+	resourceAttributeValueMaxLen = 255
 
 	// minPrintableASCII and maxPrintableASCII delimit the characters allowed in resource attribute values (' ' to '~').
 	minPrintableASCII = 0x20
@@ -68,7 +68,7 @@ func validateResourceAttributeMap(attrs map[string]string) string {
 
 // validateResourceAttributeValue checks a resource attribute value against the rules for Dynatrace dimension values,
 // further restricted so that the value can be passed on safely to all consumers:
-//   - at most 63 characters,
+//   - at most 255 characters,
 //   - printable ASCII characters only (no control characters, no non-ASCII characters),
 //   - no ',' and no '=', as these separate attributes and key/value pairs in the formats used by the consumers.
 func validateResourceAttributeValue(value string) []string {

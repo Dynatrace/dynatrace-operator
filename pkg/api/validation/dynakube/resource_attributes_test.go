@@ -234,8 +234,8 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 			expectEmpty: true,
 		},
 		{
-			name:        "value with exactly 63 chars is valid",
-			attrs:       map[string]string{"team": strings.Repeat("a", 63)},
+			name:        "value with exactly 255 chars is valid",
+			attrs:       map[string]string{"team": strings.Repeat("a", 255)},
 			expectEmpty: true,
 		},
 		{
@@ -264,8 +264,8 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 			expectEmpty: false,
 		},
 		{
-			name:        "value longer than 63 chars is invalid",
-			attrs:       map[string]string{"team": strings.Repeat("a", 64)},
+			name:        "value longer than 255 chars is invalid",
+			attrs:       map[string]string{"team": strings.Repeat("a", 256)},
 			expectEmpty: false,
 		},
 		{
@@ -294,16 +294,16 @@ func TestValidateResourceAttributeValue(t *testing.T) {
 		expected []string
 	}{
 		{name: "valid value", value: `v2\test "x"`, expected: nil},
-		{name: "too long", value: strings.Repeat("a", 64), expected: []string{"must be no more than 63 characters"}},
+		{name: "too long", value: strings.Repeat("a", 256), expected: []string{"must be no more than 255 characters"}},
 		{name: "comma", value: "a,b", expected: []string{`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`}},
 		{name: "each invalid char reported once", value: "a=b=c\n", expected: []string{`must not contain '=' '\n' (allowed are printable ASCII characters except ',' and '=')`}},
 		{name: "non-ASCII", value: "ä", expected: []string{`must not contain 'ä' (allowed are printable ASCII characters except ',' and '=')`}},
 		{name: "null byte", value: "a\x00", expected: []string{`must not contain '\x00' (allowed are printable ASCII characters except ',' and '=')`}},
 		{
 			name:  "length and characters are both reported",
-			value: strings.Repeat("a", 63) + ",",
+			value: strings.Repeat("a", 255) + ",",
 			expected: []string{
-				"must be no more than 63 characters",
+				"must be no more than 255 characters",
 				`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`,
 			},
 		},
