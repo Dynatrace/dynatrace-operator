@@ -8,7 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/validation/volumes"
+	dtvalidation "github.com/Dynatrace/dynatrace-operator/pkg/api/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -25,7 +25,7 @@ func conflictingVolumes(_ context.Context, _ client.Reader, pm *prometheusmonito
 	}
 
 	for _, c := range components {
-		msg := volumes.Conflicts(volumes.Reserved{
+		msg := dtvalidation.VolumeConflicts(dtvalidation.ReservedVolumes{
 			Subject:      fmt.Sprintf("The PrometheusMonitoring's %s specification", c.name),
 			Volumes:      c.spec.Volumes,
 			VolumeMounts: c.spec.VolumeMounts,

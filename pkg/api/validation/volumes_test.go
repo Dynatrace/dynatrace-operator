@@ -1,7 +1,7 @@
 // Copyright Dynatrace LLC
 // SPDX-License-Identifier: Apache-2.0
 
-package volumes
+package validation
 
 import (
 	"testing"
@@ -11,8 +11,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 )
 
-func TestConflicts(t *testing.T) {
-	base := Reserved{
+func TestVolumeConflicts(t *testing.T) {
+	base := ReservedVolumes{
 		Subject:    "The subject",
 		Names:      []string{"reserved"},
 		MountPaths: []string{"/reserved"},
@@ -23,7 +23,7 @@ func TestConflicts(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		reserved     *Reserved
+		reserved     *ReservedVolumes
 		volumes      types.Volumes
 		mounts       []corev1.VolumeMount
 		wantContains []string
@@ -115,7 +115,7 @@ func TestConflicts(t *testing.T) {
 			r.Volumes = tt.volumes
 			r.VolumeMounts = tt.mounts
 
-			msg := Conflicts(r)
+			msg := VolumeConflicts(r)
 
 			if len(tt.wantContains) == 0 {
 				assert.Empty(t, msg)
@@ -134,16 +134,16 @@ func TestConflicts(t *testing.T) {
 		r.Volumes = types.Volumes{testVolume("reserved")}
 		r.VolumeMounts = []corev1.VolumeMount{{Name: "missing", MountPath: "/reserved"}}
 
-		assert.Contains(t, Conflicts(r), "volume name")
+		assert.Contains(t, VolumeConflicts(r), "volume name")
 	})
 
 	t.Run("no reserved values", func(t *testing.T) {
-		r := Reserved{
+		r := ReservedVolumes{
 			Volumes:      types.Volumes{testVolume("anything")},
 			VolumeMounts: []corev1.VolumeMount{{Name: "anything", MountPath: "/anything"}},
 		}
 
-		assert.Empty(t, Conflicts(r))
+		assert.Empty(t, VolumeConflicts(r))
 	})
 }
 

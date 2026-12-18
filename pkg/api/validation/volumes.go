@@ -1,7 +1,7 @@
 // Copyright Dynatrace LLC
 // SPDX-License-Identifier: Apache-2.0
 
-package volumes
+package validation
 
 import (
 	"fmt"
@@ -20,8 +20,8 @@ const (
 	errorConflictingVolumeMountPath = `%s uses a volume mount path that conflicts with an internally managed volume: %s. Please use a different path.`
 )
 
-// Reserved describes the user provided volumes of a pod and the names and mount paths the operator manages itself.
-type Reserved struct {
+// ReservedVolumes describes the user provided volumes of a pod and the names and mount paths the operator manages itself.
+type ReservedVolumes struct {
 	// Subject starts every error message, e.g. "The DynaKube's selfMonitoring specification".
 	Subject string
 	// Volumes and VolumeMounts are the user provided ones.
@@ -32,10 +32,10 @@ type Reserved struct {
 	MountPaths []string
 }
 
-// Conflicts returns an error message for the first user provided volume or mount that conflicts with the reserved ones, or an empty string.
+// VolumeConflicts returns an error message for the first user provided volume or mount that conflicts with the reserved ones, or an empty string.
 // It only checks for name and path clashes. The allowed volume types are restricted by types.AllowedVolumeSource (e.g. no hostPath),
 // and enforced by the CRD schema: unsupported volume sources are either rejected or dropped by the API server, depending on the client.
-func Conflicts(r Reserved) string {
+func VolumeConflicts(r ReservedVolumes) string {
 	if msg := conflictingNames(r); msg != "" {
 		return msg
 	}
@@ -43,7 +43,7 @@ func Conflicts(r Reserved) string {
 	return conflictingMounts(r)
 }
 
-func conflictingNames(r Reserved) string {
+func conflictingNames(r ReservedVolumes) string {
 	for _, volume := range r.Volumes {
 		if slices.Contains(r.Names, volume.Name) {
 			return fmt.Sprintf(errorConflictingVolumeName, r.Subject, volume.Name)
@@ -53,7 +53,7 @@ func conflictingNames(r Reserved) string {
 	return ""
 }
 
-func conflictingMounts(r Reserved) string {
+func conflictingMounts(r ReservedVolumes) string {
 	for _, mount := range r.VolumeMounts {
 		if !slices.ContainsFunc(r.Volumes, func(volume types.Volume) bool { return volume.Name == mount.Name }) {
 			return fmt.Sprintf(errorInvalidVolumeMount, r.Subject, mount.Name)
