@@ -259,20 +259,6 @@ func TestInitContainerArguments(t *testing.T) {
 		assert.Contains(t, attributes, "env=production")
 	})
 
-	t.Run("escapes '$' in value for the kubelet", func(t *testing.T) {
-		dk := &dynakube.DynaKube{
-			Spec: dynakube.DynaKubeSpec{
-				ResourceAttributes: map[string]string{"env": "a$(FOO)b"},
-				OneAgent:           oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
-			},
-			Status: baseStatus,
-		}
-		dsBuilder := builder{dk: dk}
-		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
-		assert.Contains(t, attributes, "env=a$$(FOO)b")
-		assert.Contains(t, attributes, "k8s.node.name=$(DT_K8S_NODE_NAME)")
-	})
-
 	t.Run("keeps key case", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Spec: dynakube.DynaKubeSpec{

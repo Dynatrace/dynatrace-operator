@@ -12,7 +12,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
-	"github.com/Dynatrace/dynatrace-operator/pkg/util/sanitize"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
 	"go.opentelemetry.io/collector/service/extensions"
@@ -122,7 +121,6 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 // buildResourceAttributesProcessor adds the DynaKube's resource attributes with action "insert" as
 // the last processor, so they only fill gaps and never overwrite attributes set by the sender,
 // the k8s_attributes processor or the metadata annotations.
-// Values are escaped, as the collector expands ${...} references and unescapes "$$" in its config.
 func buildResourceAttributesProcessor(attrs map[string]string) component.Config {
 	attributes := make([]map[string]any, 0, len(attrs))
 
@@ -130,7 +128,7 @@ func buildResourceAttributesProcessor(attrs map[string]string) component.Config 
 	for _, key := range slices.Sorted(maps.Keys(attrs)) {
 		attributes = append(attributes, map[string]any{
 			"key":    key,
-			"value":  sanitize.OTelConfigValue(attrs[key]),
+			"value":  attrs[key],
 			"action": "insert",
 		})
 	}

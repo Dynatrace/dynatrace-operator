@@ -225,7 +225,7 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 		},
 		{
 			name:        "value with special printable ASCII characters is valid",
-			attrs:       map[string]string{"team": ` !"#$%&'()*+-./:;<>?@[\]^_{|}~`},
+			attrs:       map[string]string{"team": ` !"#%&'()*+-./:;<>?@[\]^_{|}~`},
 			expectEmpty: true,
 		},
 		{
@@ -246,6 +246,21 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 		{
 			name:        "value with equals sign is invalid",
 			attrs:       map[string]string{"team": "a=b"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with kubelet env var reference is invalid",
+			attrs:       map[string]string{"team": "n-$(K8S_NODE_NAME)"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with collector env var reference is invalid",
+			attrs:       map[string]string{"team": "h-${env:HOSTNAME}"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with plain dollar sign is invalid",
+			attrs:       map[string]string{"team": "price-$5"},
 			expectEmpty: false,
 		},
 		{
@@ -295,16 +310,17 @@ func TestValidateResourceAttributeValue(t *testing.T) {
 	}{
 		{name: "valid value", value: `v2\test "x"`, expected: nil},
 		{name: "too long", value: strings.Repeat("a", 256), expected: []string{"must be no more than 255 characters"}},
-		{name: "comma", value: "a,b", expected: []string{`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`}},
-		{name: "each invalid char reported once", value: "a=b=c\n", expected: []string{`must not contain '=' '\n' (allowed are printable ASCII characters except ',' and '=')`}},
-		{name: "non-ASCII", value: "ä", expected: []string{`must not contain 'ä' (allowed are printable ASCII characters except ',' and '=')`}},
-		{name: "null byte", value: "a\x00", expected: []string{`must not contain '\x00' (allowed are printable ASCII characters except ',' and '=')`}},
+		{name: "comma", value: "a,b", expected: []string{`must not contain ',' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "dollar", value: "a$(FOO)b$$", expected: []string{`must not contain '$' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "each invalid char reported once", value: "a=b=c\n", expected: []string{`must not contain '=' '\n' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "non-ASCII", value: "ä", expected: []string{`must not contain 'ä' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "null byte", value: "a\x00", expected: []string{`must not contain '\x00' (allowed are printable ASCII characters except ',', '=' and '$')`}},
 		{
 			name:  "length and characters are both reported",
 			value: strings.Repeat("a", 255) + ",",
 			expected: []string{
 				"must be no more than 255 characters",
-				`must not contain ',' (allowed are printable ASCII characters except ',' and '=')`,
+				`must not contain ',' (allowed are printable ASCII characters except ',', '=' and '$')`,
 			},
 		},
 	}
@@ -391,6 +407,29 @@ func TestResourceAttributesSyntaxValidation(t *testing.T) {
 			},
 		}
 		assertDenied(t, []string{"spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid entries"}, dk)
+	})
+
+	t.Run("'$' in global and component attribute values is denied", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"node": "n-$(K8S_NODE_NAME)"},
+				OneAgent: oneagent.Spec{
+					ApplicationMonitoring: &oneagent.ApplicationMonitoringSpec{
+						AdditionalResourceAttributes: map[string]string{"host": "h-${env:HOSTNAME}"},
+					},
+				},
+				OTLPExporterConfiguration: &otlp.ExporterConfigurationSpec{
+					AdditionalResourceAttributes: map[string]string{"cost": "$5"},
+				},
+			},
+		}
+		assertDenied(t, []string{
+			"spec.resourceAttributes contains invalid entries",
+			"spec.oneAgent.*.additionalResourceAttributes contains invalid entries",
+			"spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid entries",
+		}, dk)
 	})
 
 	t.Run("no component additional attributes configured - invalid global does not bleed into component error", func(t *testing.T) {

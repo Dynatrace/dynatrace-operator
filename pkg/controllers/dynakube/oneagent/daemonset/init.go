@@ -55,10 +55,9 @@ func (b *builder) initContainerArguments() []string {
 		attributes = append(attributes, "dt.entity.kubernetes_cluster="+b.dk.Status.KubernetesClusterMEID)
 	}
 
-	// User-supplied values must not be expanded by the kubelet, unlike the $(DT_K8S_NODE_NAME) reference above.
 	resourceAttrs := b.dk.OneAgent().GetResourceAttributes()
 	for _, k := range slices.Sorted(maps.Keys(resourceAttrs)) {
-		attributes = append(attributes, k+"="+sanitize.KubeletArg(resourceAttrs[k]))
+		attributes = append(attributes, k+"="+resourceAttrs[k])
 	}
 
 	initArgs := []string{

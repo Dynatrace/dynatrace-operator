@@ -542,15 +542,6 @@ func TestMutate_ResourceAttributes(t *testing.T) {
 			notWantArgs: []string{attributes.ToArg("empty-val", "")},
 		},
 		{
-			name: "'$' in values is escaped for the kubelet",
-			dkSpec: dynakube.DynaKubeSpec{
-				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},
-				ResourceAttributes: map[string]string{globalKey: "a$(FOO)b"},
-			},
-			wantArgs:    []string{attributes.ToArg(globalKey, "a$$(FOO)b")},
-			notWantArgs: []string{attributes.ToArg(globalKey, "a$(FOO)b")},
-		},
-		{
 			name: "uppercase keys keep their case",
 			dkSpec: dynakube.DynaKubeSpec{
 				MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)},

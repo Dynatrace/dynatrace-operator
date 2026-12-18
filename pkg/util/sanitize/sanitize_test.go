@@ -91,24 +91,3 @@ func Test_ResourceAttributeKey(t *testing.T) {
 		})
 	}
 }
-
-func Test_escapeDollar(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{name: "empty", input: "", expected: ""},
-		{name: "no dollar", input: `v2\test "x"`, expected: `v2\test "x"`},
-		{name: "kubelet reference", input: "a$(FOO)b", expected: "a$$(FOO)b"},
-		{name: "collector reference", input: "${env:FOO}", expected: "$${env:FOO}"},
-		{name: "already doubled", input: "$$", expected: "$$$$"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.expected, KubeletArg(tt.input))
-			assert.Equal(t, tt.expected, OTelConfigValue(tt.input))
-		})
-	}
-}

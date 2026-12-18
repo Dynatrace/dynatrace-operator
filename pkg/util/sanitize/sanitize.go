@@ -63,21 +63,3 @@ func ResourceAttributeKey(key string) string {
 
 	return key
 }
-
-// KubeletArg escapes value for use in a container's args or an env var value, where the kubelet
-// expands $(VAR) references. Every '$' is doubled, so the kubelet turns it back into the original value.
-// Must only be applied to user-supplied values, never to intended $(VAR) references.
-func KubeletArg(value string) string {
-	return escapeDollar(value)
-}
-
-// OTelConfigValue escapes value for use in an OpenTelemetry collector configuration, where ${...}
-// references are expanded and "$$" is unescaped to "$". Every '$' is doubled, so the collector
-// turns it back into the original value.
-func OTelConfigValue(value string) string {
-	return escapeDollar(value)
-}
-
-func escapeDollar(value string) string {
-	return strings.ReplaceAll(value, "$", "$$")
-}

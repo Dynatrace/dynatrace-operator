@@ -34,12 +34,9 @@ func getInitArgs(dk *dynakube.DynaKube) []string {
 		}
 	}
 
-	// User-supplied values must not be expanded by the kubelet, unlike the $(ENV) references above.
 	attrs := dk.GetResourceAttributes()
 	for _, key := range slices.Sorted(maps.Keys(attrs)) {
-		baseArgs = append(baseArgs, fmt.Sprintf("-p %s=%s",
-			sanitize.CommandLineArg(key),
-			sanitize.CommandLineArg(sanitize.KubeletArg(attrs[key]))))
+		baseArgs = append(baseArgs, fmt.Sprintf("-p %s=%s", sanitize.CommandLineArg(key), sanitize.CommandLineArg(attrs[key])))
 	}
 
 	return append(baseArgs, sanitize.CommandLineArgs(dk.LogMonitoring().Template().Args)...)

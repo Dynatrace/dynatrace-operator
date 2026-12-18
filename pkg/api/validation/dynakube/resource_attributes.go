@@ -70,7 +70,8 @@ func validateResourceAttributeMap(attrs map[string]string) string {
 // further restricted so that the value can be passed on safely to all consumers:
 //   - at most 255 characters,
 //   - printable ASCII characters only (no control characters, no non-ASCII characters),
-//   - no ',' and no '=', as these separate attributes and key/value pairs in the formats used by the consumers.
+//   - no ',' and no '=', as these separate attributes and key/value pairs in the formats used by the consumers,
+//   - no '$', so that no consumer ever evaluates $(...) or ${...} references in the value.
 func validateResourceAttributeValue(value string) []string {
 	var errs []string
 
@@ -81,7 +82,7 @@ func validateResourceAttributeValue(value string) []string {
 	var invalid []string
 
 	for _, r := range value {
-		if r == ',' || r == '=' || r < minPrintableASCII || r > maxPrintableASCII {
+		if r == ',' || r == '=' || r == '$' || r < minPrintableASCII || r > maxPrintableASCII {
 			if c := fmt.Sprintf("%q", r); !slices.Contains(invalid, c) {
 				invalid = append(invalid, c)
 			}
@@ -89,7 +90,7 @@ func validateResourceAttributeValue(value string) []string {
 	}
 
 	if len(invalid) > 0 {
-		errs = append(errs, fmt.Sprintf("must not contain %s (allowed are printable ASCII characters except ',' and '=')", strings.Join(invalid, " ")))
+		errs = append(errs, fmt.Sprintf("must not contain %s (allowed are printable ASCII characters except ',', '=' and '$')", strings.Join(invalid, " ")))
 	}
 
 	return errs

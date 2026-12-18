@@ -14,7 +14,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sresource"
 	maputils "github.com/Dynatrace/dynatrace-operator/pkg/util/map"
-	"github.com/Dynatrace/dynatrace-operator/pkg/util/sanitize"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/arg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
@@ -93,8 +92,7 @@ func (mut *Mutator) Mutate(request *dtwebhook.MutationRequest) error {
 		Value: strconv.FormatBool(request.DynaKube.FF().EnableAttributesDTKubernetes()),
 	}
 
-	// The kubelet expands $(VAR) references in container args, so '$' in DynaKube values must be escaped.
-	args := attrs.ConvertWithEscapedDynakubeValues(sanitize.KubeletArg, func(key, value string) string {
+	args := attrs.Convert(func(key, value string) string {
 		if key == "" || value == "" {
 			return ""
 		}

@@ -130,15 +130,13 @@ func Test_getInitArgs(t *testing.T) {
 			},
 		},
 		{
-			name:        "escapes '$' in values and keeps key case",
-			expectedLen: expectedBaseInitArgsLenWithoutMEID + 2,
+			name:        "keeps key case",
+			expectedLen: expectedBaseInitArgsLenWithoutMEID + 1,
 			resourceAttrs: map[string]string{
 				"My.Key": "Value",
-				"ref":    "a$(FOO)b",
 			},
 			expectedAttrArgs: []string{
 				"-p My.Key=Value",
-				"-p ref=a$$(FOO)b",
 			},
 		},
 		{
