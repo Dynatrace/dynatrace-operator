@@ -17,8 +17,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
 )
 
-// imageVolumeMinK8s is the minimum Kubernetes version that supports image volumes.
-var imageVolumeMinK8s = version.MustParseSemantic("v1.33.0")
+// imageVolumeMinK8s is the minimum Kubernetes version that supports image volumes out of the box.
+// The ImageVolume feature gate is beta since 1.33, but only enabled by default from 1.35.
+// Our e2e clusters do not set the feature gate, so 1.33 and 1.34 clusters can't run image volumes.
+var imageVolumeMinK8s = version.MustParseSemantic("v1.35.0")
 
 // imageVolumeMinRuntimes maps runtime type to minimum required version.
 var imageVolumeMinRuntimes = map[string]*version.Version{
