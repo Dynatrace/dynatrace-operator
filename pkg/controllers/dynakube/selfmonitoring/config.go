@@ -19,14 +19,10 @@ import (
 // at program start, and the string representations derive from a single source.
 var (
 	otlpID          = component.MustNewID("otlp")
-	memoryLimiterID = component.MustNewID("memory_limiter")
 	renameID        = component.MustNewIDWithName("transform", "selfmon_rename")
 	k8sAttributesID = component.MustNewID("k8s_attributes")
 	transformID     = component.MustNewID("transform")
 	resourceAttrsID = component.MustNewIDWithName("resource", "dynakube")
-	otlpHTTPID      = component.MustNewID("otlp_http")
-	healthCheckID   = component.MustNewID("health_check")
-	bearerAuthID    = component.MustNewID("bearertokenauth")
 	metricsSignalID = pipeline.NewID(pipeline.SignalMetrics)
 )
 
@@ -59,11 +55,7 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 	b := otelcfg.NewBuilder().
 		OTLPReceiver("http", dynakube.SelfMonitoringOTLPHTTPPort, data.TLS)
 
-	b.Processor(memoryLimiterID, map[string]any{
-		"check_interval":         "1s",
-		"limit_percentage":       80,
-		"spike_limit_percentage": 20,
-	}, pipeline.SignalMetrics)
+	b.MemoryLimiter(otelcfg.MemoryLimiterOpts{LimitPercentage: 80, SpikePercentage: 20})
 	b.Processor(renameID, map[string]any{
 		"metric_statements": []map[string]any{
 			{"statements": []string{`replace_all_patterns(resource.attributes, "key", "_", ".")`}},
@@ -76,15 +68,13 @@ func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Confi
 		b.Processor(resourceAttrsID, buildResourceAttributesProcessor(data.ResourceAttributes), pipeline.SignalMetrics)
 	}
 
-	b.Exporter(otlpHTTPID, buildOTLPHTTPExporter(data))
-
-	b.Extension(healthCheckID, map[string]any{
-		"endpoint": "${env:MY_POD_IP}:13133",
+	b.OTLPHTTPExporter(data.Endpoint, otelcfg.ExporterOpts{
+		CAFile:                   data.CustomCAPath,
+		IncludeSystemCACertsPool: true,
+		BearerTokenAuth:          true,
 	})
-	b.Extension(bearerAuthID, map[string]any{
-		"filename": filepath.Join(consts.OTelTokenMountPath, tokenFileName),
-		"scheme":   "Api-Token",
-	})
+	b.HealthCheck()
+	b.BearerTokenAuth(filepath.Join(consts.OTelTokenMountPath, tokenFileName))
 
 	return b.Build(pipeline.SignalMetrics)
 }
@@ -105,31 +95,6 @@ func buildResourceAttributesProcessor(attrs map[string]string) component.Config 
 	}
 
 	return map[string]any{"attributes": attributes}
-}
-
-func buildOTLPHTTPExporter(data selfMonitoringConfigData) component.Config {
-	exp := map[string]any{
-		"endpoint": data.Endpoint,
-		"auth": map[string]any{
-			"authenticator": bearerAuthID.String(),
-		},
-		"sending_queue": map[string]any{
-			"batch": map[string]any{
-				"flush_timeout": "10s",
-				"max_size":      5000,
-				"min_size":      500,
-			},
-		},
-	}
-
-	if data.CustomCAPath != "" {
-		exp["tls"] = map[string]any{
-			"ca_file":                      data.CustomCAPath,
-			"include_system_ca_certs_pool": true,
-		}
-	}
-
-	return exp
 }
 
 func buildK8sAttributesProcessor(data selfMonitoringConfigData) component.Config {
