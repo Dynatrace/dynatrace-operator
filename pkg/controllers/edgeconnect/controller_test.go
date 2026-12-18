@@ -32,7 +32,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -166,7 +166,7 @@ func TestReconcile(t *testing.T) {
 		ec.Spec.CaCertsRef = testCAConfigMapName
 
 		data := make(map[string]string)
-		data[consts.EdgeConnectCAConfigMapKey] = "dummy"
+		data[edgeconnect.TrustedCAKey] = "dummy"
 		customCA := newConfigMap(testCAConfigMapName, ec.Namespace, data)
 		clientSecret := createClientSecret(testOauthClientSecret, ec.Namespace)
 
@@ -783,7 +783,7 @@ func TestReconcileTrustedCAHash(t *testing.T) {
 		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -798,7 +798,7 @@ func TestReconcileTrustedCAHash(t *testing.T) {
 		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		before := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -817,7 +817,7 @@ func TestReconcileTrustedCAHash(t *testing.T) {
 		controller := createFakeClientAndReconciler(t, createImageClientMock(t), ec,
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		before := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -861,7 +861,7 @@ func TestReconcileProvisionerTrustedCAHash(t *testing.T) {
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
 			createClientSecret(ec.ClientSecretName(), ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		annotations := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -883,7 +883,7 @@ func TestReconcileProvisionerTrustedCAHash(t *testing.T) {
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
 			createClientSecret(ec.ClientSecretName(), ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		before := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -909,7 +909,7 @@ func TestReconcileProvisionerTrustedCAHash(t *testing.T) {
 			createKubeSystemNamespace(),
 			createOauthSecret(ec.Spec.OAuth.ClientSecret, ec.Namespace),
 			createClientSecret(ec.ClientSecretName(), ec.Namespace),
-			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{consts.EdgeConnectCAConfigMapKey: "ca-1"}),
+			newConfigMap(testCAConfigMapName, ec.Namespace, map[string]string{edgeconnect.TrustedCAKey: "ca-1"}),
 		)
 
 		before := reconcileAndGetPodAnnotations(t, controller, ec)
@@ -936,7 +936,7 @@ func updateCAConfigMap(t *testing.T, controller *Controller, namespace, certs st
 
 	cm := &corev1.ConfigMap{}
 	require.NoError(t, controller.apiReader.Get(t.Context(), client.ObjectKey{Name: testCAConfigMapName, Namespace: namespace}, cm))
-	cm.Data[consts.EdgeConnectCAConfigMapKey] = certs
+	cm.Data[edgeconnect.TrustedCAKey] = certs
 	require.NoError(t, controller.client.Update(t.Context(), cm))
 }
 

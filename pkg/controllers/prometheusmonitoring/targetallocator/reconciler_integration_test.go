@@ -12,7 +12,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/targetallocator"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -52,7 +52,7 @@ func TestReconcileLifecycle(t *testing.T) {
 	integrationtests.CreateNamespace(t, clt, integrationNamespace)
 
 	// The target allocator's server certificate is signed by the operator root CA, which the Operator creates at startup.
-	_, err := operatortls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	pm := &prometheusmonitoring.PrometheusMonitoring{
@@ -98,7 +98,7 @@ func runProvisionPhase(t *testing.T, deps *lifecycleDeps) {
 
 	deps.pm.Spec.TargetAllocator.Image = integrationImage
 	// Only rollingUpdate is set, no type: the apiserver defaults the type to RollingUpdate on its own.
-	maxUnavailable := intstr.FromInt(0)
+	maxUnavailable := intstr.FromInt32(0)
 	deps.pm.Spec.TargetAllocator.Strategy = appsv1.DeploymentStrategy{
 		RollingUpdate: &appsv1.RollingUpdateDeployment{MaxUnavailable: &maxUnavailable},
 	}

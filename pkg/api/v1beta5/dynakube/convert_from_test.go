@@ -26,7 +26,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube/telemetryingest"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
-	registryv1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
@@ -436,7 +435,6 @@ func compareStatus(t *testing.T, oldStatus DynaKubeStatus, newStatus dynakubelat
 	assert.Equal(t, oldStatus.OneAgent.ConnectionInfoStatus.Endpoints, newStatus.OneAgent.ConnectionInfo.Endpoints)
 	assert.Equal(t, oldStatus.OneAgent.ConnectionInfoStatus.LastRequest, newStatus.OneAgent.ConnectionInfo.LastRequest)
 	assert.Equal(t, oldStatus.OneAgent.ConnectionInfoStatus.TenantUUID, newStatus.OneAgent.ConnectionInfo.TenantUUID)
-	assert.Equal(t, oldStatus.OneAgent.Healthcheck, newStatus.OneAgent.Healthcheck)
 	assert.Equal(t, oldStatus.OneAgent.LastInstanceStatusUpdate, newStatus.OneAgent.LastInstanceStatusUpdate)
 
 	require.Equal(t, len(oldStatus.OneAgent.Instances), len(newStatus.OneAgent.Instances)) //nolint:testifylint
@@ -969,9 +967,6 @@ func getNewStatus() dynakubelatest.DynaKubeStatus {
 				},
 			},
 			LastInstanceStatusUpdate: &testTime,
-			Healthcheck: &registryv1.HealthConfig{
-				Test: []string{"oa-health-check-test"},
-			},
 			ConnectionInfo: types.ConnectionInfo{
 				LastRequest: testTime,
 				TenantUUID:  "oa-tenant-uuid",

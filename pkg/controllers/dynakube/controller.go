@@ -33,9 +33,10 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/selfmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/mapper"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/dttoken"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -135,7 +136,7 @@ func (controller *Controller) SetupWithManager(mgr ctrl.Manager) error {
 	// Owns(&istiov1beta1.ServiceEntry{}).
 	// Owns(&istiov1beta1.VirtualService{}).
 
-	return operatortls.WatchCA(builder, controller.operatorNamespace, controller.mapCAChange).
+	return tls.WatchCA(builder, controller.operatorNamespace, controller.mapCAChange).
 		Complete(controller)
 }
 
@@ -382,7 +383,7 @@ func (controller *Controller) reconcileDynaKube(ctx context.Context, dk *dynakub
 
 	log.Info("start reconciling operator root CA")
 
-	if err := operatortls.VerifyCA(ctx, controller.client, dk); err != nil {
+	if err := tls.VerifyCA(ctx, controller.client, dk); err != nil {
 		log.Info("could not reconcile operator root CA")
 
 		return err
@@ -392,6 +393,8 @@ func (controller *Controller) reconcileDynaKube(ctx context.Context, dk *dynakub
 }
 
 func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dynakube.DynaKube) (*dynatrace.Client, error) {
+	log := logd.FromContext(ctx)
+
 	tokenReader := token.NewReader(controller.apiReader, dk)
 
 	tokens, err := tokenReader.ReadAndVerifyTokens(ctx)
@@ -400,6 +403,20 @@ func (controller *Controller) setupTokensAndClient(ctx context.Context, dk *dyna
 
 		return nil, err
 	}
+
+	apiTokenID := dttoken.PublicID(tokens.APIToken().Value)
+	if apiTokenID != dk.Status.APIToken.PublicID {
+		log.Audit("apiToken changed", "previous", dk.Status.APIToken.PublicID, "current", apiTokenID)
+	}
+
+	dataIngestTokenID := dttoken.PublicID(tokens.DataIngestToken().Value)
+	if dataIngestTokenID != dk.Status.DataIngestToken.PublicID {
+		log.Audit("dataIngestToken changed", "previous", dk.Status.DataIngestToken.PublicID, "current", dataIngestTokenID)
+	}
+
+	dk.Status.APIToken.PublicID = apiTokenID
+	dk.Status.DataIngestToken.PublicID = dataIngestTokenID
+	dk.Status.DataIngestToken.Platform = new(dttoken.IsPlatform(tokens.DataIngestToken().Value))
 
 	controller.tokens = tokens
 

@@ -28,7 +28,7 @@ func (r *Reconciler) ReconcileCodeModules(ctx context.Context, dk *dynakube.Dyna
 
 	updater := newCodeModulesUpdater(dk, imageClient, versionClient)
 	if r.needsUpdate(ctx, updater) {
-		return r.updateVersionStatuses(ctx, updater, dk)
+		return r.updateVersionStatuses(ctx, updater)
 	}
 
 	return nil
@@ -39,7 +39,7 @@ func (r *Reconciler) ReconcileOneAgent(ctx context.Context, dk *dynakube.DynaKub
 
 	updater := newOneAgentUpdater(dk, r.apiReader, imageClient, versionClient)
 	if r.needsUpdate(ctx, updater) {
-		return r.updateVersionStatuses(ctx, updater, dk)
+		return r.updateVersionStatuses(ctx, updater)
 	}
 
 	return nil
@@ -50,7 +50,7 @@ func (r *Reconciler) ReconcileActiveGate(ctx context.Context, dk *dynakube.DynaK
 
 	updater := newActiveGateUpdater(dk, r.apiReader, imageClient, versionClient)
 	if r.needsUpdate(ctx, updater) {
-		err := r.updateVersionStatuses(ctx, updater, dk)
+		err := r.updateVersionStatuses(ctx, updater)
 
 		return err
 	}
@@ -58,7 +58,7 @@ func (r *Reconciler) ReconcileActiveGate(ctx context.Context, dk *dynakube.DynaK
 	return nil
 }
 
-func (r *Reconciler) updateVersionStatuses(ctx context.Context, updater StatusUpdater, dk *dynakube.DynaKube) error {
+func (r *Reconciler) updateVersionStatuses(ctx context.Context, updater StatusUpdater) error {
 	log := logd.FromContext(ctx)
 	log.Info("updating version status", "updater", updater.Name())
 
@@ -71,16 +71,6 @@ func (r *Reconciler) updateVersionStatuses(ctx context.Context, updater StatusUp
 		}
 
 		log.Error(err, "unable to refresh version info, moving on with version from previous run", "component", updater.Name())
-	}
-
-	_, ok := updater.(*oneAgentUpdater)
-	if ok {
-		healthConfig, err := getOneAgentHealthConfig(dk.OneAgent().GetVersion())
-		if err != nil {
-			log.Error(err, "could not set OneAgent healthcheck")
-		} else {
-			dk.Status.OneAgent.Healthcheck = healthConfig
-		}
 	}
 
 	return nil

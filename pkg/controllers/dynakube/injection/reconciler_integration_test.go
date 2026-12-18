@@ -67,7 +67,7 @@ func TestReconcileSecretReplicationLifecycle(t *testing.T) {
 		},
 		Status: dynakube.DynaKubeStatus{
 			KubernetesClusterMEID: lifecycleMEID,
-			APIToken:              dynakube.APITokenStatus{Platform: new(bool)},
+			APIToken:              dynakube.APITokenStatus{TokenStatus: dynakube.TokenStatus{Platform: new(bool)}},
 		},
 	}
 	*dk.Spec.MetadataEnrichment.Enabled = true

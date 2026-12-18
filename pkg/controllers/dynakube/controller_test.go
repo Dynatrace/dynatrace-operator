@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,8 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/k8sentity"
 	kubemonconnectioninfo "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/connectioninfo"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/dttoken"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -43,12 +45,13 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
@@ -705,7 +708,7 @@ type caErrorClient struct {
 }
 
 func (clt caErrorClient) Get(ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-	if key.Name == operatortls.CASecretName {
+	if key.Name == tls.CASecretName {
 		return errors.New("tls ca failure")
 	}
 
@@ -811,6 +814,130 @@ func TestGetDynakube(t *testing.T) {
 	})
 }
 
+func TestTokenIDsInStatus(t *testing.T) {
+	ctx := t.Context()
+	private := strings.Repeat("P", 64)
+	apiToken := "dt0c01.APITOKEN." + private
+	dataIngestToken := "dt0c01.INGESTTK." + private
+
+	newController := func(t *testing.T, objs ...client.Object) *Controller {
+		fakeClient := fake.NewClient(objs...)
+
+		mockedTokenClient := tokenclientmock.NewClient(t)
+		mockedTokenClient.EXPECT().GetScopes(anyCtx, mock.Anything).Return([]string{}, nil).Maybe()
+
+		return &Controller{
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: newClientFactory(&dynatrace.Client{Token: mockedTokenClient}),
+		}
+	}
+
+	t.Run("IDs are replaced on token rotation even if scope verification fails", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data: map[string][]byte{
+				token.APIKey:        []byte(apiToken),
+				token.DataIngestKey: []byte(dataIngestToken),
+			},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err) // required scopes are missing
+		assert.Equal(t, "dt0c01.APITOKEN", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.INGESTTK", dk.Status.DataIngestToken.PublicID)
+		require.NotNil(t, dk.Status.DataIngestToken.Platform)
+		assert.False(t, *dk.Status.DataIngestToken.Platform)
+	})
+
+	t.Run("data ingest token ID is cleared if it is removed from the secret", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.DataIngestToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(apiToken)},
+		})
+
+		_, _ = controller.setupTokensAndClient(ctx, dk)
+
+		assert.Equal(t, "dt0c01.APITOKEN", dk.Status.APIToken.PublicID)
+		assert.Empty(t, dk.Status.DataIngestToken.PublicID)
+	})
+
+	t.Run("status is kept if the token secret can't be read", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.PREVIOUS"
+		dk.Status.APIToken.Platform = new(true)
+		dk.Status.DataIngestToken.PublicID = "dt0c01.PREVIOUS"
+		dk.Status.DataIngestToken.Platform = new(true)
+
+		_, err := newController(t).setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.DataIngestToken.PublicID)
+		assert.True(t, dk.HasPlatformToken())
+		require.NotNil(t, dk.Status.DataIngestToken.Platform)
+		assert.True(t, *dk.Status.DataIngestToken.Platform)
+	})
+
+	t.Run("status is kept if the api token is missing from the secret", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.PREVIOUS"
+		dk.Status.APIToken.Platform = new(true)
+		dk.Status.DataIngestToken.PublicID = "dt0c01.PREVIOUS"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.DataIngestKey: []byte(dataIngestToken)},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.APIToken.PublicID)
+		assert.Equal(t, "dt0c01.PREVIOUS", dk.Status.DataIngestToken.PublicID)
+		assert.True(t, dk.HasPlatformToken())
+	})
+
+	t.Run("ID is cleared if the token has surrounding whitespace", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(apiToken + "\n")},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+		assert.Empty(t, dk.Status.APIToken.PublicID)
+	})
+
+	t.Run("ID is cleared if the token is malformed", func(t *testing.T) {
+		dk := &dynakube.DynaKube{Name: testName, Namespace: testNamespace}
+		dk.Status.APIToken.PublicID = "dt0c01.OUTDATED"
+		controller := newController(t, &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte("malformed-secret")},
+		})
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.Error(t, err)
+
+		assert.Empty(t, dk.Status.APIToken.PublicID)
+	})
+}
+
 func TestTokenConditions(t *testing.T) {
 	ctx := t.Context()
 
@@ -856,6 +983,177 @@ func TestTokenConditions(t *testing.T) {
 
 		require.Error(t, err)
 		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, dynakube.ReasonTokenError, TokenVerificationFailedConditionMessage)
+	})
+	t.Run("invalid trustedCAs is reported as TrustedCAsError with its real cause", func(t *testing.T) {
+		const caConfigMapName = "test-trusted-cas"
+
+		tests := []struct {
+			name            string
+			objects         []client.Object
+			expectedMessage string
+		}{
+			{
+				name:            "configmap is missing",
+				expectedMessage: `invalid trustedCAs: configmaps "test-trusted-cas" not found`,
+			},
+			{
+				name: "configmap has no certs key",
+				objects: []client.Object{
+					&corev1.ConfigMap{
+						Name:      caConfigMapName,
+						Namespace: testNamespace,
+						Data:      map[string]string{"unrelated": "value"},
+					},
+				},
+				expectedMessage: `invalid trustedCAs: no PEM encoded certificate found in key "certs" of configmap "test-trusted-cas"`,
+			},
+			{
+				name: "configmap has an empty certs key",
+				objects: []client.Object{
+					&corev1.ConfigMap{
+						Name:      caConfigMapName,
+						Namespace: testNamespace,
+						Data:      map[string]string{dynakube.TrustedCAKey: ""},
+					},
+				},
+				expectedMessage: `invalid trustedCAs: no PEM encoded certificate found in key "certs" of configmap "test-trusted-cas"`,
+			},
+			{
+				name: "certs key does not contain a PEM certificate",
+				objects: []client.Object{
+					&corev1.ConfigMap{
+						Name:      caConfigMapName,
+						Namespace: testNamespace,
+						Data:      map[string]string{dynakube.TrustedCAKey: "this is not a certificate"},
+					},
+				},
+				expectedMessage: `invalid trustedCAs: no PEM encoded certificate found in key "certs" of configmap "test-trusted-cas"`,
+			},
+		}
+
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				dk := &dynakube.DynaKube{
+					Name:      testName,
+					Namespace: testNamespace,
+					Spec:      dynakube.DynaKubeSpec{APIURL: "https://test.endpoint.com/api", TrustedCAs: caConfigMapName},
+				}
+				tokenSecret := &corev1.Secret{
+					Name:      testName,
+					Namespace: testNamespace,
+					Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+				}
+				fakeClient := fake.NewClient(append([]client.Object{dk, tokenSecret}, test.objects...)...)
+
+				// real factory on purpose, the error has to come from the real trustedCAs handling
+				controller := &Controller{
+					client:          fakeClient,
+					apiReader:       fakeClient,
+					dtClientFactory: dynatrace.NewClientFromDynakube,
+				}
+
+				dtClient, err := controller.setupTokensAndClient(ctx, dk)
+
+				require.ErrorIs(t, err, dynatrace.ErrInvalidTrustedCAs)
+				assert.Nil(t, dtClient)
+				assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonTrustedCAsError, test.expectedMessage)
+			})
+		}
+	})
+	t.Run("trustedCAs configmap read error is reported as TrustedCAsError without the raw error", func(t *testing.T) {
+		const caConfigMapName = "test-trusted-cas"
+
+		dk := &dynakube.DynaKube{
+			Name:      testName,
+			Namespace: testNamespace,
+			Spec:      dynakube.DynaKubeSpec{APIURL: "https://test.endpoint.com/api", TrustedCAs: caConfigMapName},
+		}
+		tokenSecret := &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+		}
+		// only the configmap read fails, the token secret is read normally
+		fakeClient := fake.NewClientWithInterceptors(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, ok := obj.(*corev1.ConfigMap); ok {
+					return errors.New(`configmaps "test-trusted-cas" is forbidden`)
+				}
+
+				return c.Get(ctx, key, obj, opts...)
+			},
+		}, dk, tokenSecret)
+
+		controller := &Controller{
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: dynatrace.NewClientFromDynakube,
+		}
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.ErrorIs(t, err, dynatrace.ErrGetTrustedCAs)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonTrustedCAsError,
+			"failed to get trustedCAs configmap")
+	})
+	t.Run("token condition recovers once the trustedCAs configmap is fixed", func(t *testing.T) {
+		const caConfigMapName = "test-trusted-cas"
+
+		ca, err := certificates.NewCA(time.Now())
+		require.NoError(t, err)
+
+		dk := &dynakube.DynaKube{
+			Name:      testName,
+			Namespace: testNamespace,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:     "https://test.endpoint.com/api",
+				TrustedCAs: caConfigMapName,
+			},
+		}
+		tokenSecret := &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+		}
+		fakeClient := fake.NewClient(dk, tokenSecret)
+
+		mockedTokenClient := tokenclientmock.NewClient(t)
+		mockedTokenClient.EXPECT().GetScopes(anyCtx, testAPIToken).Return([]string{
+			tokenclient.ScopeDataExport,
+			tokenclient.ScopeSettingsRead,
+			tokenclient.ScopeSettingsWrite,
+			tokenclient.ScopeInstallerDownload,
+			tokenclient.ScopeActiveGateTokenCreate,
+		}, nil).Once()
+
+		controller := &Controller{
+			client:    fakeClient,
+			apiReader: fakeClient,
+			// the real factory validates the trustedCAs, only the resulting client is replaced to not talk to a tenant
+			dtClientFactory: func(ctx context.Context, apiReader client.Reader, dk *dynakube.DynaKube, apiToken, userAgentSuffix string, timeout time.Duration) (*dynatrace.Client, error) {
+				if _, err := dynatrace.NewClientFromDynakube(ctx, apiReader, dk, apiToken, userAgentSuffix, timeout); err != nil {
+					return nil, err
+				}
+
+				return &dynatrace.Client{Token: mockedTokenClient}, nil
+			},
+		}
+
+		_, err = controller.setupTokensAndClient(ctx, dk)
+		require.ErrorIs(t, err, dynatrace.ErrInvalidTrustedCAs)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonTrustedCAsError,
+			`invalid trustedCAs: configmaps "test-trusted-cas" not found`)
+
+		require.NoError(t, fakeClient.Create(ctx, &corev1.ConfigMap{
+			Name:      caConfigMapName,
+			Namespace: testNamespace,
+			Data:      map[string]string{dynakube.TrustedCAKey: string(ca.CertPEM)},
+		}))
+
+		dtClient, err := controller.setupTokensAndClient(ctx, dk)
+		require.NoError(t, err)
+		assert.NotNil(t, dtClient)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionTrue, dynakube.ReasonTokenReady, TokenWithoutDataIngestConditionMessage)
 	})
 	t.Run("token condition is set if required scopes are missing", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
@@ -1286,7 +1584,16 @@ func TestSetupTokensAndClientForConnectionTimeout(t *testing.T) {
 				timeout:  15 * time.Minute,
 			},
 			{
-				envValue: "901s",
+				envValue: "invalid",
+				timeout:  30 * time.Second,
+			},
+			{
+				envValue: "1000000h",
+				timeout:  1000000 * time.Hour,
+			},
+			{
+				// exceeds the range of a time.Duration, can't be parsed
+				envValue: "10000000h",
 				timeout:  30 * time.Second,
 			},
 		}

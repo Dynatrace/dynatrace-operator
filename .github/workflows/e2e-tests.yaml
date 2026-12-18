@@ -61,7 +61,7 @@ on:
         type: boolean
 
 permissions:
-  checks: write
+  contents: read
 
 jobs:
   run-in-k8s:
@@ -69,13 +69,15 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -84,7 +86,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-flc
@@ -133,13 +135,15 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -148,7 +152,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-pt-flc
@@ -197,13 +201,15 @@ jobs:
     name: Run in Kubernetes latest (${{ github.event.inputs.target || 'main' }}) (phase 3)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -212,7 +218,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-k8s-latest-p3-flc
@@ -262,13 +268,15 @@ jobs:
     name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -277,7 +285,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-latest-flc
@@ -325,13 +333,15 @@ jobs:
     name: Run in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -340,7 +350,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-ltst-pt-flc
@@ -389,13 +399,15 @@ jobs:
     name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -404,7 +416,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-flc
@@ -452,13 +464,15 @@ jobs:
     name: Run OLM in OpenShift latest (${{ github.event.inputs.target || 'main' }}) (platform token)
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -467,7 +481,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-olm-pt-flc
@@ -516,13 +530,15 @@ jobs:
     name: Run in FIPS OpenShift (${{ github.event.inputs.target || 'main' }})
     timeout-minutes: 720 # (12h) default is 360 (6h)
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     environment: E2E
     runs-on:
       - operator-e2e
     outputs:
       cluster_status: ${{ steps.run_e2e_test.outputs.cluster_status }}
+      istio_version: ${{ steps.run_e2e_test.outputs.istio_version }}
       job_id: ${{ job.check_run_id }}
     steps:
       - name: Checkout
@@ -531,7 +547,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: dto-ocp-fips
@@ -635,27 +651,35 @@ jobs:
           K8S_CLUSTER_STATUS: ${{ needs.run-in-k8s.outputs.cluster_status }}
           K8S_JOB_ID: ${{ needs.run-in-k8s.outputs.job_id }}
           K8S_RESULT: ${{ needs.run-in-k8s.result }}
+          K8S_ISTIO_VERSION: ${{ needs.run-in-k8s.outputs.istio_version }}
           K8S_PLATFORM_TOKEN_CLUSTER_STATUS: ${{ needs.run-in-k8s-platform-token.outputs.cluster_status }}
           K8S_PLATFORM_TOKEN_JOB_ID: ${{ needs.run-in-k8s-platform-token.outputs.job_id }}
           K8S_PLATFORM_TOKEN_RESULT: ${{ needs.run-in-k8s-platform-token.result }}
+          K8S_PLATFORM_TOKEN_ISTIO_VERSION: ${{ needs.run-in-k8s-platform-token.outputs.istio_version }}
           K8S_PHASE3_CLUSTER_STATUS: ${{ needs.run-in-k8s-phase3.outputs.cluster_status }}
           K8S_PHASE3_JOB_ID: ${{ needs.run-in-k8s-phase3.outputs.job_id }}
           K8S_PHASE3_RESULT: ${{ needs.run-in-k8s-phase3.result }}
+          K8S_PHASE3_ISTIO_VERSION: ${{ needs.run-in-k8s-phase3.outputs.istio_version }}
           OCP_CLUSTER_STATUS: ${{ needs.run-in-ocp.outputs.cluster_status }}
           OCP_JOB_ID: ${{ needs.run-in-ocp.outputs.job_id }}
           OCP_RESULT: ${{ needs.run-in-ocp.result }}
+          OCP_ISTIO_VERSION: ${{ needs.run-in-ocp.outputs.istio_version }}
           OCP_PLATFORM_TOKEN_CLUSTER_STATUS: ${{ needs.run-in-ocp-platform-token.outputs.cluster_status }}
           OCP_PLATFORM_TOKEN_JOB_ID: ${{ needs.run-in-ocp-platform-token.outputs.job_id }}
           OCP_PLATFORM_TOKEN_RESULT: ${{ needs.run-in-ocp-platform-token.result }}
+          OCP_PLATFORM_TOKEN_ISTIO_VERSION: ${{ needs.run-in-ocp-platform-token.outputs.istio_version }}
           OCP_FIPS_CLUSTER_STATUS: ${{ needs.run-in-ocp-fips.outputs.cluster_status }}
           OCP_FIPS_JOB_ID: ${{ needs.run-in-ocp-fips.outputs.job_id }}
           OCP_FIPS_RESULT: ${{ needs.run-in-ocp-fips.result }}
+          OCP_FIPS_ISTIO_VERSION: ${{ needs.run-in-ocp-fips.outputs.istio_version }}
           OCP_OLM_CLUSTER_STATUS: ${{ needs.run-in-ocp-olm.outputs.cluster_status }}
           OCP_OLM_JOB_ID: ${{ needs.run-in-ocp-olm.outputs.job_id }}
           OCP_OLM_RESULT: ${{ needs.run-in-ocp-olm.result }}
+          OCP_OLM_ISTIO_VERSION: ${{ needs.run-in-ocp-olm.outputs.istio_version }}
           OCP_OLM_PLATFORM_TOKEN_CLUSTER_STATUS: ${{ needs.run-in-ocp-olm-platform-token.outputs.cluster_status }}
           OCP_OLM_PLATFORM_TOKEN_JOB_ID: ${{ needs.run-in-ocp-olm-platform-token.outputs.job_id }}
           OCP_OLM_PLATFORM_TOKEN_RESULT: ${{ needs.run-in-ocp-olm-platform-token.result }}
+          OCP_OLM_PLATFORM_TOKEN_ISTIO_VERSION: ${{ needs.run-in-ocp-olm-platform-token.outputs.istio_version }}
           REPORT_GRID_JOB_ID: ${{ needs.report.outputs.job_id }}
         run: |
           get_emoji() {
@@ -677,27 +701,35 @@ jobs:
           OCP_OLM_PLATFORM_TOKEN_STATUS=$(get_emoji "${OCP_OLM_PLATFORM_TOKEN_CLUSTER_STATUS}" "${OCP_OLM_PLATFORM_TOKEN_RESULT}")
 
           echo "K8S_STATUS=$K8S_STATUS" >> $GITHUB_ENV
+          echo "K8S_ISTIO=${K8S_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_JOB_ID}" >> $GITHUB_ENV
 
           echo "K8S_PLATFORM_TOKEN_STATUS=$K8S_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
+          echo "K8S_PLATFORM_TOKEN_ISTIO=${K8S_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           echo "K8S_PHASE3_STATUS=$K8S_PHASE3_STATUS" >> $GITHUB_ENV
+          echo "K8S_PHASE3_ISTIO=${K8S_PHASE3_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "K8S_PHASE3_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${K8S_PHASE3_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_STATUS=$OCP_STATUS" >> $GITHUB_ENV
+          echo "OCP_ISTIO=${OCP_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_PLATFORM_TOKEN_STATUS=$OCP_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
+          echo "OCP_PLATFORM_TOKEN_ISTIO=${OCP_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_FIPS_STATUS=$OCP_FIPS_STATUS" >> $GITHUB_ENV
+          echo "OCP_FIPS_ISTIO=${OCP_FIPS_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_FIPS_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_FIPS_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_OLM_STATUS=$OCP_OLM_STATUS" >> $GITHUB_ENV
+          echo "OCP_OLM_ISTIO=${OCP_OLM_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_OLM_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_OLM_JOB_ID}" >> $GITHUB_ENV
 
           echo "OCP_OLM_PLATFORM_TOKEN_STATUS=$OCP_OLM_PLATFORM_TOKEN_STATUS" >> $GITHUB_ENV
+          echo "OCP_OLM_PLATFORM_TOKEN_ISTIO=${OCP_OLM_PLATFORM_TOKEN_ISTIO_VERSION:-n/a}" >> $GITHUB_ENV
           echo "OCP_OLM_PLATFORM_TOKEN_JOB_ID=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${OCP_OLM_PLATFORM_TOKEN_JOB_ID}" >> $GITHUB_ENV
 
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

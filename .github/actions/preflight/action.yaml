@@ -31,7 +31,7 @@ runs:
   using: "composite"
   steps:
   - name: Build image metadata
-    uses: ./.github/actions/metadata
+    uses: $/.github/actions/metadata
     id: meta
     with:
       platforms: ${{ inputs.platforms }}

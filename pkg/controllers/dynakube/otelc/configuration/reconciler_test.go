@@ -131,7 +131,7 @@ func TestBuildResourceStatements(t *testing.T) {
 
 		statements := buildResourceStatements(dk)
 		assert.NotContains(t, statements, entityStatement)
-		assert.Contains(t, statements, otelcfg.SetAttrFromEnv("k8s.cluster.uid", "K8S_CLUSTER_UID"))
-		assert.Contains(t, statements, otelcfg.SetAttrFromEnv("k8s.cluster.name", "K8S_CLUSTER_NAME"))
+		assert.Contains(t, statements, otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.uid", "K8S_CLUSTER_UID"))
+		assert.Contains(t, statements, otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.name", "K8S_CLUSTER_NAME"))
 	})
 }

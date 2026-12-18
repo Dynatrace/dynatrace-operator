@@ -11,7 +11,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/kspm"
 	kubemonapi "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/kubemon"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
-	tlsconsts "github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/gateway"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
 	"github.com/pkg/errors"
@@ -229,6 +228,6 @@ func TestKubemonEnabled(t *testing.T) {
 
 		assert.Contains(t, secret.Data, corev1.TLSCertKey, "secret should contain "+corev1.TLSCertKey+" field")
 		assert.Contains(t, secret.Data, corev1.TLSPrivateKeyKey, "secret should contain "+corev1.TLSPrivateKeyKey+" field")
-		assert.Contains(t, secret.Data, tlsconsts.TLSServerCrtDataName, "secret should contain "+tlsconsts.TLSServerCrtDataName+" field")
+		assert.Contains(t, secret.Data, dynakube.TLSServerCrtDataName, "secret should contain "+dynakube.TLSServerCrtDataName+" field")
 	})
 }

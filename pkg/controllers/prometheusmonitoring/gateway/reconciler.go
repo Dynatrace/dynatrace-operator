@@ -5,10 +5,9 @@ package gateway
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -19,9 +18,10 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -43,7 +43,7 @@ const (
 	gatewayConfigKey     = "relay"
 	configHashAnnotation = "internal.operator.dynatrace.com/gateway-config-hash"
 
-	trustedCAFile = "rootca.pem"
+	proxyHashAnnotation = "internal.operator.dynatrace.com/gateway-proxy-hash"
 
 	otlpPortName = "otlp"
 
@@ -125,7 +125,7 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 		return nil
 	}
 
-	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
+	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
 
 	// The hash is not needed: the gateway reloads a re-issued certificate without a restart.
 	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
@@ -164,8 +164,10 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	checksum := sha256.Sum256([]byte(rendered))
-	s.ConfigMapHash = hex.EncodeToString(checksum[:])
+	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
+	if err != nil {
+		return fmt.Errorf("hash gateway config: %w", err)
+	}
 
 	return nil
 }
@@ -192,7 +194,7 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, tls.TrustedCAsFileName)
 	}
 
 	if dk.IsTLSAutomatic() {
@@ -201,7 +203,7 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 			KeyFile:        filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
 			ReloadInterval: tlsReloadInterval,
 			// Only the scrapers, with a client certificate signed by the operator root CA, may send data.
-			ClientCAFile: filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey),
+			ClientCAFile: filepath.Join(prometheusmonitoring.TLSMountPath, tls.CAKey),
 		}
 	}
 
@@ -257,6 +259,12 @@ func mutateStatefulSet(sts *appsv1.StatefulSet, s *reconcileScope) error {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(sts.Spec.Template.Annotations, s.Spec.Annotations)
 	sts.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	if s.DynaKube.HasProxy() {
+		sts.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
+	} else {
+		delete(sts.Spec.Template.Annotations, proxyHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		sts.Spec.Replicas = s.Spec.Replicas
@@ -408,6 +416,15 @@ func proxyEnv(name string, src *types.ValueSource) corev1.EnvVar {
 func noProxyValue(dk *dynakube.DynaKube) string {
 	values := []string{"$(KUBERNETES_SERVICE_HOST)", "kubernetes.default"} //nolint:prealloc
 
+	// The gateway exports its own telemetry to the in-cluster self-monitoring collector,
+	// which an external proxy cannot reach.
+	if dk.IsSelfMonitoringEnabled() {
+		endpoint, err := url.Parse(dk.SelfMonitoringOTLPEndpoint())
+		if err == nil {
+			values = append(values, endpoint.Hostname())
+		}
+	}
+
 	noProxyHosts := dk.GetNoProxyHosts()
 	values = append(values, noProxyHosts...)
 
@@ -456,7 +473,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			Name: prometheusmonitoring.CACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
-				Items:       []corev1.KeyToPath{{Key: "certs", Path: trustedCAFile}},
+				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}},
 				DefaultMode: defaultMode,
 			},
 		})

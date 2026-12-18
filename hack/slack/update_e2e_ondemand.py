@@ -47,6 +47,15 @@ table_header = [
         "elements": [
             {
                 "type": "rich_text_section",
+                "elements": [{"type": "emoji", "name": "istio"}],
+            }
+        ],
+    },
+    {
+        "type": "rich_text",
+        "elements": [
+            {
+                "type": "rich_text_section",
                 "elements": [
                     {"type": "text", "text": "result", "style": {"bold": True}}
                 ],
@@ -59,6 +68,15 @@ table_header = [
             {
                 "type": "rich_text_section",
                 "elements": [{"type": "text", "text": "environment"}],
+            }
+        ],
+    },
+    {
+        "type": "rich_text",
+        "elements": [
+            {
+                "type": "rich_text_section",
+                "elements": [{"type": "emoji", "name": "istio"}],
             }
         ],
     },
@@ -137,6 +155,22 @@ def format_platform_version(platform_version):
     return platform_version
 
 
+def env_elements(env, env_clean):
+    """Environment name."""
+    if env == "n/a":
+        return [{"type": "text", "text": env}]
+    return [{"type": "text", "text": format_platform_version(env)}]
+
+
+def istio_cell(env, env_clean):
+    """Istio column: "<version>", "no istio" or "n/a", as written by .github/scripts/detect-istio.sh."""
+    text = "n/a" if env == "n/a" else "${{{{ env.{}_ISTIO }}}}".format(env_clean)
+    return {
+        "type": "rich_text",
+        "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": text}]}],
+    }
+
+
 # In case we have different number of supported k8s and ocp environments
 for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
     k8s_env = k8s_env or "n/a"
@@ -180,10 +214,11 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
             "elements": [
                 {
                     "type": "rich_text_section",
-                    "elements": [{"type": "text", "text": format_platform_version(k8s_env)}],
+                    "elements": env_elements(k8s_env, k8s_env_clean),
                 }
             ],
         },
+        istio_cell(k8s_env, k8s_env_clean),
         {
             "type": "rich_text",
             "elements": [
@@ -198,10 +233,11 @@ for k8s_env, ocp_env in zip_longest(supported_k8s, supported_ocps):
             "elements": [
                 {
                     "type": "rich_text_section",
-                    "elements": [{"type": "text", "text": format_platform_version(ocp_env)}],
+                    "elements": env_elements(ocp_env, ocp_env_clean),
                 }
             ],
         },
+        istio_cell(ocp_env, ocp_env_clean),
         {
             "type": "rich_text",
             "elements": [

@@ -16,7 +16,7 @@ env:
   branch: release-1.11
 
 permissions:
-  checks: write
+  contents: read
 
 # based on:
 # https://docs.dynatrace.com/docs/setup-and-configuration/technology-support/support-model-for-kubernetes
@@ -25,8 +25,9 @@ jobs:
   run-matrix:
     name: Run using version/platform
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     strategy:
       # we don't want to cancel all in-progress jobs if any matrix job fails.
       fail-fast: false
@@ -51,6 +52,9 @@ jobs:
             token: platform
           - version: 1-37
             platform: k8s
+          - version: 1-38
+            platform: k8s
+            token: platform
           - version: 4-16
             platform: ocp
           - version: 4-17
@@ -87,7 +91,7 @@ jobs:
           persist-credentials: false
       - name: Run e2e test
         id: run_e2e_test
-        uses: ./.github/actions/run-e2e
+        uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
           flc-environment: ${{ format('dto-{0}-{1}',  matrix.platform, matrix.version ) }}
@@ -127,6 +131,7 @@ jobs:
         if: always()
         env:
           CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
+          ISTIO_VERSION: ${{ steps.run_e2e_test.outputs.istio_version }}
           E2E_TEST_OUTCOME: ${{ steps.run_e2e_test.outcome }}
           JOB_CHECK_RUN_ID: ${{ job.check_run_id }}
         run: |
@@ -145,13 +150,14 @@ jobs:
 
           run_id="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/$JOB_CHECK_RUN_ID"
           emoji=$(get_emoji "$CLUSTER_STATUS" "$E2E_TEST_OUTCOME")
+          istio="${ISTIO_VERSION:-n/a}"
 
-          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\"}" >> $GITHUB_OUTPUT
+          echo "matrix={\"${PLATFORM_VERSION_CLEAN^^}_EMOJI\": \"${emoji}\", \"${PLATFORM_VERSION_CLEAN^^}_RUN_ID_URL\": \"${run_id}\", \"${PLATFORM_VERSION_CLEAN^^}_ISTIO\": \"${istio}\"}" >> $GITHUB_OUTPUT
 
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1
           fi
-      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         if: always()
         with:
           value: ${{ steps.prepare_outputs.outputs.matrix }}
@@ -199,7 +205,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
         id: get-matrix-outputs
         with:
           artifact-name: run-matrix-artifact
@@ -229,5 +235,5 @@ jobs:
           payload-templated: true
           # Note:
           # to update the payload when we add new matrix entries run:
-          # python3 hack/slack/update_e2e_ondemand.py
+          # python3 hack/slack/update_e2e_ondemand.py > hack/slack/slack-e2e-ondemand-payload.json
           payload-file-path: ./hack/slack/slack-e2e-ondemand-payload.json

@@ -6,7 +6,6 @@ package daemonset
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
@@ -16,7 +15,6 @@ import (
 	k8sversion "github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/version"
 	"github.com/Dynatrace/dynatrace-operator/pkg/version"
 	webhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
-	containerv1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
@@ -605,89 +603,36 @@ func TestHostMonitoring_SecurityContext(t *testing.T) {
 }
 
 func TestPodSpecProbes(t *testing.T) {
-	expectedHealthcheck := containerv1.HealthConfig{
-		Test:        []string{"echo", "super pod"},
-		Interval:    10 * time.Second,
-		Timeout:     30 * time.Second,
-		StartPeriod: 60 * time.Second,
-		Retries:     3,
-	}
-
-	t.Run("set probes when dynakube oneagent status has healthcheck", func(t *testing.T) {
-		builder := builder{
-			dk: &dynakube.DynaKube{
-				Status: dynakube.DynaKubeStatus{
-					OneAgent: oneagent.Status{
-						Healthcheck: &expectedHealthcheck,
-					},
-				},
-			},
-			hostInjectSpec: &oneagent.HostInjectSpec{},
-		}
-		podSpec, _ := builder.podSpec(t.Context())
-
-		actualReadinessProbe := podSpec.Containers[0].ReadinessProbe
-		require.NotNil(t, actualReadinessProbe)
-		assert.Equal(t, expectedHealthcheck.Test, actualReadinessProbe.Exec.Command)
-		assert.Equal(t, int32(expectedHealthcheck.Interval.Seconds()), actualReadinessProbe.PeriodSeconds)
-		assert.Equal(t, int32(expectedHealthcheck.Timeout.Seconds()), actualReadinessProbe.TimeoutSeconds)
-		assert.Equal(t, int32(expectedHealthcheck.StartPeriod.Seconds()), actualReadinessProbe.InitialDelaySeconds)
-		assert.Equal(t, int32(expectedHealthcheck.Retries), actualReadinessProbe.FailureThreshold) //nolint:gosec
-		assert.Equal(t, probeDefaultSuccessThreshold, actualReadinessProbe.SuccessThreshold)
-
-		actualLivenessProbe := podSpec.Containers[0].LivenessProbe
-		require.NotNil(t, actualLivenessProbe)
-		assert.Equal(t, expectedHealthcheck.Test, actualLivenessProbe.Exec.Command)
-		assert.Equal(t, int32(expectedHealthcheck.Interval.Seconds()), actualLivenessProbe.PeriodSeconds)
-		assert.Equal(t, int32(expectedHealthcheck.Timeout.Seconds()), actualLivenessProbe.TimeoutSeconds)
-		assert.Equal(t, int32(expectedHealthcheck.StartPeriod.Seconds()), actualLivenessProbe.InitialDelaySeconds)
-		assert.Equal(t, int32(expectedHealthcheck.Retries), actualLivenessProbe.FailureThreshold) //nolint:gosec
-		assert.Equal(t, probeDefaultSuccessThreshold, actualLivenessProbe.SuccessThreshold)
-	})
-	t.Run("check probes with 1200s start period", func(t *testing.T) {
-		updatedHealthCheck := expectedHealthcheck.DeepCopy()
-		updatedHealthCheck.StartPeriod = 1200 * time.Second
-
-		builder := builder{
-			dk: &dynakube.DynaKube{
-				Status: dynakube.DynaKubeStatus{
-					OneAgent: oneagent.Status{
-						Healthcheck: updatedHealthCheck,
-					},
-				},
-			},
-			hostInjectSpec: &oneagent.HostInjectSpec{},
-		}
-		podSpec, _ := builder.podSpec(t.Context())
-
-		actualReadinessProbe := podSpec.Containers[0].ReadinessProbe
-		require.NotNil(t, actualReadinessProbe)
-		assert.Equal(t, probeMaxInitialDelay, actualReadinessProbe.InitialDelaySeconds)
-
-		actualLivenessProbe := podSpec.Containers[0].LivenessProbe
-		require.NotNil(t, actualLivenessProbe)
-		assert.Equal(t, int32(updatedHealthCheck.StartPeriod.Seconds()), actualLivenessProbe.InitialDelaySeconds)
-	})
-	t.Run("nil probes when dynakube oneagent status has no healthcheck", func(t *testing.T) {
+	t.Run("set readiness and liveness probes by default", func(t *testing.T) {
 		builder := builder{
 			dk:             &dynakube.DynaKube{},
 			hostInjectSpec: &oneagent.HostInjectSpec{},
 		}
 		podSpec, _ := builder.podSpec(t.Context())
 
-		assert.Nil(t, podSpec.Containers[0].ReadinessProbe)
-		assert.Nil(t, podSpec.Containers[0].LivenessProbe)
+		actualReadinessProbe := podSpec.Containers[0].ReadinessProbe
+		require.NotNil(t, actualReadinessProbe)
+		assert.Equal(t, []string{"/usr/bin/watchdog-healthcheck64"}, actualReadinessProbe.Exec.Command)
+		assert.Equal(t, int32(10), actualReadinessProbe.PeriodSeconds)
+		assert.Equal(t, int32(30), actualReadinessProbe.TimeoutSeconds)
+		assert.Equal(t, int32(90), actualReadinessProbe.InitialDelaySeconds)
+		assert.Equal(t, int32(3), actualReadinessProbe.FailureThreshold)
+		assert.Equal(t, int32(1), actualReadinessProbe.SuccessThreshold)
+
+		actualLivenessProbe := podSpec.Containers[0].LivenessProbe
+		require.NotNil(t, actualLivenessProbe)
+		assert.Equal(t, []string{"/usr/bin/watchdog-healthcheck64"}, actualLivenessProbe.Exec.Command)
+		assert.Equal(t, int32(10), actualLivenessProbe.PeriodSeconds)
+		assert.Equal(t, int32(30), actualLivenessProbe.TimeoutSeconds)
+		assert.Equal(t, int32(1200), actualLivenessProbe.InitialDelaySeconds)
+		assert.Equal(t, int32(3), actualLivenessProbe.FailureThreshold)
+		assert.Equal(t, int32(1), actualLivenessProbe.SuccessThreshold)
 	})
 	t.Run("no livenessProbe when skip featureFlag is set", func(t *testing.T) {
 		builder := builder{
 			dk: &dynakube.DynaKube{
 				Annotations: map[string]string{
 					exp.OASkipLivenessProbeKey: "true",
-				},
-				Status: dynakube.DynaKubeStatus{
-					OneAgent: oneagent.Status{
-						Healthcheck: &expectedHealthcheck,
-					},
 				},
 			},
 			hostInjectSpec: &oneagent.HostInjectSpec{},
@@ -794,7 +739,7 @@ func TestUpdateStrategy(t *testing.T) {
 		assert.Equal(t, expected, *daemonset.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable)
 	})
 	t.Run("returns update strategy", func(t *testing.T) {
-		maxUnavailable := intstr.FromInt(4)
+		maxUnavailable := intstr.FromInt32(4)
 		maxSurge := intstr.FromString("40%")
 
 		dk := &dynakube.DynaKube{

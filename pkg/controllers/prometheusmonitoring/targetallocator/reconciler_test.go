@@ -18,7 +18,7 @@ import (
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -49,7 +49,7 @@ func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 
 	clt := fake.NewClient(objs...)
-	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	return clt
@@ -60,6 +60,7 @@ func newTestPM(name, namespace string) *prometheusmonitoring.PrometheusMonitorin
 		Name: name, Namespace: namespace, UID: types.UID("pm-uid"),
 		Spec: prometheusmonitoring.PrometheusMonitoringSpec{
 			TargetAllocator: prometheusmonitoring.TargetAllocatorSpec{
+				DenyFSAccessThroughSMs: new(true),
 				Resources: corev1.ResourceRequirements{
 					Limits: corev1.ResourceList{
 						corev1.ResourceMemory: resource.MustParse("250Mi"),
@@ -159,7 +160,8 @@ func TestReconcileConfigMap(t *testing.T) {
 		existing := &corev1.ConfigMap{
 			Name:      s.Spec.GetDeploymentName(),
 			Namespace: pm.Namespace,
-			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"}}
+			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"},
+		}
 		c := fake.NewClient(existing)
 		r := &Reconciler{Client: c}
 
@@ -245,7 +247,7 @@ func TestReconcileDeployment(t *testing.T) {
 		pm.Spec.TargetAllocator.Annotations = map[string]string{"custom": "annotation"}
 		pm.Spec.TargetAllocator.Labels = map[string]string{"custom": "label"}
 		pm.Spec.TargetAllocator.Args = []string{"--foo=bar"}
-		maxUnavailable := intstr.FromInt(0)
+		maxUnavailable := intstr.FromInt32(0)
 		pm.Spec.TargetAllocator.Strategy = appsv1.DeploymentStrategy{
 			RollingUpdate: &appsv1.RollingUpdateDeployment{MaxUnavailable: &maxUnavailable},
 		}
@@ -366,7 +368,8 @@ func TestReconcileService(t *testing.T) {
 		existing := &corev1.Service{
 			Name:      s.Spec.GetDeploymentName(),
 			Namespace: pm.Namespace,
-			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"}}
+			Labels:    map[string]string{"custom": "value", k8slabel.AppInstanceLabel: "override"},
+		}
 		c := fake.NewClient(existing)
 		r := &Reconciler{Client: c}
 
@@ -404,14 +407,14 @@ func TestReconcileTLSSecret(t *testing.T) {
 		require.NoError(t, err)
 		assert.Contains(t, leaf.DNSNames, "pm-allocator.dynatrace", "the scraper connects to the Service")
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
-		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
 		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
-		assert.True(t, operatortls.IsCAUnavailable(err))
+		assert.True(t, tls.IsCAUnavailable(err))
 	})
 
 	t.Run("tls off removes the server certificate and its volume", func(t *testing.T) {

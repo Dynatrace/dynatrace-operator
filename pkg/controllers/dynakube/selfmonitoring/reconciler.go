@@ -20,6 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
@@ -49,8 +50,6 @@ const (
 
 	containerName = "self-monitoring"
 	componentName = "self-monitoring"
-
-	trustedCAFile = "rootca.pem"
 
 	otlpHTTPPortName = "otlp-http"
 
@@ -187,9 +186,15 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
-	if err != nil {
+	// CA content is hashed too, so CA rotation rolls the pods.
+	trustedCAs, err := s.DynaKube.TrustedCAs(ctx, r.apiReader)
+	if err != nil && !k8serrors.IsNotFound(err) {
 		return err
+	}
+
+	s.ConfigMapHash, err = hasher.GenerateSecureHash([]any{rendered, trustedCAs})
+	if err != nil {
+		return fmt.Errorf("hash self-monitoring config: %w", err)
 	}
 
 	return nil
@@ -203,7 +208,7 @@ func buildConfigData(dk *dynakube.DynaKube) selfMonitoringConfigData {
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, tls.TrustedCAsFileName)
 	}
 
 	return data
@@ -458,7 +463,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			Name: prometheusmonitoring.CACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
-				Items:       []corev1.KeyToPath{{Key: "certs", Path: trustedCAFile}},
+				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}},
 				DefaultMode: defaultMode,
 			},
 		})

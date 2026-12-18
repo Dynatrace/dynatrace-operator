@@ -20,7 +20,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/gateway"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/scraper"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/targetallocator"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -295,7 +295,7 @@ func testTLSModeSwitch(t *testing.T, clt client.Client) {
 // reconciled first, and its server certificate can not be issued.
 func testCAUnavailable(t *testing.T, clt client.Client) {
 	f := newFixture(t, clt, "tls-no-ca")
-	require.NoError(t, clt.Delete(t.Context(), &corev1.Secret{Name: operatortls.CASecretName, Namespace: f.ns}))
+	require.NoError(t, clt.Delete(t.Context(), &corev1.Secret{Name: tls.CASecretName, Namespace: f.ns}))
 
 	require.ErrorContains(t, f.reconcile(t), "operator root CA unavailable")
 
@@ -515,7 +515,7 @@ func newFixture(t *testing.T, clt client.Client, name string) *fixture {
 func createOperatorCA(t *testing.T, clt client.Client, namespace string) {
 	t.Helper()
 
-	_, err := operatortls.NewController(clt, namespace).Reconcile(t.Context(), ctrl.Request{})
+	_, err := tls.NewController(clt, namespace).Reconcile(t.Context(), ctrl.Request{})
 	require.NoError(t, err)
 }
 

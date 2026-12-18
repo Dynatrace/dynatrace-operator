@@ -143,7 +143,7 @@ func prepareVolumes(ec *edgeconnect.EdgeConnect) []corev1.Volume {
 				Name: ec.Spec.CaCertsRef,
 				Items: []corev1.KeyToPath{
 					{
-						Key:  consts.EdgeConnectCAConfigMapKey,
+						Key:  edgeconnect.TrustedCAKey,
 						Path: consts.EdgeConnectCustomCertificateName,
 					},
 				},

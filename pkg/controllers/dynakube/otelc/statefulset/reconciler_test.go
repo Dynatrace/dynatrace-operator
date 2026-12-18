@@ -9,6 +9,7 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	dtimage "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
@@ -343,6 +344,195 @@ func TestProxyHashAnnotation(t *testing.T) {
 		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
 
 		assert.NotContains(t, sts.Spec.Template.Annotations, annotationProxyHash)
+	})
+}
+
+func TestActiveGateTLSSecretHashAnnotation(t *testing.T) {
+	const agTLSSecretName = "test-ag-cert"
+
+	newDynakube := func() *dynakube.DynaKube {
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.ActiveGate = activegate.Spec{
+			TLSSecretName: agTLSSecretName,
+			Capabilities: []activegate.CapabilityDisplayName{
+				activegate.DynatraceAPICapability.DisplayName,
+			},
+		}
+
+		return dk
+	}
+
+	newAGSecret := func(namespace string) *corev1.Secret {
+		secret := getTLSSecret(agTLSSecretName, namespace, "crt", "key")
+		secret.Data[dynakube.TLSServerCrtDataName] = []byte("server-crt")
+
+		return secret
+	}
+
+	t.Run("no annotation without ActiveGate", func(t *testing.T) {
+		dk := getTestDynakubeWithTelemetryIngest()
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationActiveGateTLSSecretHash)
+	})
+
+	t.Run("no annotation and no error when the secret does not exist yet", func(t *testing.T) {
+		dk := newDynakube()
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationActiveGateTLSSecretHash)
+	})
+
+	t.Run("no annotation when the secret has no server.crt", func(t *testing.T) {
+		dk := newDynakube()
+		agSecret := getTLSSecret(agTLSSecretName, dk.Namespace, "crt", "key")
+
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationActiveGateTLSSecretHash)
+	})
+
+	t.Run("annotation holds the SHA hash of server.crt", func(t *testing.T) {
+		dk := newDynakube()
+		agSecret := newAGSecret(dk.Namespace)
+
+		expectedHash, err := hasher.GenerateSecureHash(agSecret.Data[dynakube.TLSServerCrtDataName])
+		require.NoError(t, err)
+
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
+
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash])
+	})
+
+	t.Run("annotation changes only when the mounted server.crt changes", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := newDynakube()
+		agSecret := newAGSecret(dk.Namespace)
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
+		reconciler := NewReconciler(clt, clt)
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		originalHash := sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash]
+		require.NotEmpty(t, originalHash)
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts = &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		assert.Equal(t, originalHash, sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash])
+
+		// keys that are not mounted must not cause a restart
+		agSecret.Data[corev1.TLSCertKey] = []byte("rotated-crt")
+		agSecret.Data[corev1.TLSPrivateKeyKey] = []byte("rotated-key")
+		require.NoError(t, clt.Update(t.Context(), agSecret))
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts = &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		assert.Equal(t, originalHash, sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash])
+
+		agSecret.Data[dynakube.TLSServerCrtDataName] = []byte("rotated-server-crt")
+		require.NoError(t, clt.Update(t.Context(), agSecret))
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts = &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		assert.NotEqual(t, originalHash, sts.Spec.Template.Annotations[annotationActiveGateTLSSecretHash])
+	})
+
+	t.Run("no annotation when ActiveGate is disabled and trustedCAs are used, as the AG TLS secret is not mounted then", func(t *testing.T) {
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.ActiveGate = activegate.Spec{TLSSecretName: agTLSSecretName} // no capabilities -> AG disabled
+		dk.Spec.TrustedCAs = "test-trusted-cas"
+		agSecret := newAGSecret(dk.Namespace)
+
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationActiveGateTLSSecretHash)
+	})
+}
+
+func TestTrustedCAsHashAnnotation(t *testing.T) {
+	const trustedCAsName = "test-trusted-cas"
+
+	newDynakube := func() *dynakube.DynaKube {
+		dk := getTestDynakubeWithTelemetryIngest()
+		dk.Spec.TrustedCAs = trustedCAsName
+
+		return dk
+	}
+
+	newTrustedCAs := func(namespace, certs string) *corev1.ConfigMap {
+		return &corev1.ConfigMap{
+			Name:      trustedCAsName,
+			Namespace: namespace,
+			Data:      map[string]string{dynakube.TrustedCAKey: certs},
+		}
+	}
+
+	t.Run("no annotation without trustedCAs", func(t *testing.T) {
+		dk := getTestDynakubeWithTelemetryIngest()
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationTrustedCAsHash)
+	})
+
+	t.Run("no annotation and no error when the configmap does not exist yet", func(t *testing.T) {
+		dk := newDynakube()
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationTrustedCAsHash)
+	})
+
+	t.Run("annotation holds the SHA hash of the trusted CAs", func(t *testing.T) {
+		dk := newDynakube()
+
+		expectedHash, err := hasher.GenerateSecureHash([]byte("ca-1"))
+		require.NoError(t, err)
+
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), newTrustedCAs(dk.Namespace, "ca-1"))
+
+		assert.Equal(t, expectedHash, sts.Spec.Template.Annotations[annotationTrustedCAsHash])
+	})
+
+	t.Run("annotation changes only when the trusted CAs change", func(t *testing.T) {
+		t.Cleanup(version.DisableCacheForTest(123))
+
+		dk := newDynakube()
+		trustedCAs := newTrustedCAs(dk.Namespace, "ca-1")
+		clt := fake.NewClient(dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), trustedCAs)
+		reconciler := NewReconciler(clt, clt)
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		originalHash := sts.Spec.Template.Annotations[annotationTrustedCAsHash]
+		require.NotEmpty(t, originalHash)
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts = &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		assert.Equal(t, originalHash, sts.Spec.Template.Annotations[annotationTrustedCAsHash])
+
+		trustedCAs.Data[dynakube.TrustedCAKey] = "ca-2"
+		require.NoError(t, clt.Update(t.Context(), trustedCAs))
+
+		require.NoError(t, reconciler.Reconcile(t.Context(), imageclientmock.NewClient(t), dk))
+		sts = &appsv1.StatefulSet{}
+		require.NoError(t, clt.Get(t.Context(), client.ObjectKey{Name: dk.OTelCollectorStatefulsetName(), Namespace: dk.Namespace}, sts))
+		assert.NotEqual(t, originalHash, sts.Spec.Template.Annotations[annotationTrustedCAsHash])
+	})
+
+	t.Run("no annotation when ActiveGate is enabled, as trustedCAs are not mounted then", func(t *testing.T) {
+		dk := newDynakube()
+		dk.Spec.ActiveGate = activegate.Spec{
+			Capabilities: []activegate.CapabilityDisplayName{activegate.DynatraceAPICapability.DisplayName},
+		}
+		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), newTrustedCAs(dk.Namespace, "ca-1"))
+
+		assert.NotContains(t, sts.Spec.Template.Annotations, annotationTrustedCAsHash)
 	})
 }
 

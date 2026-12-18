@@ -11,6 +11,9 @@ env:
   PLATFORMS: linux/amd64,linux/arm64,linux/ppc64le,linux/s390x
   FIPS_PLATFORMS: linux/amd64,linux/arm64
 
+permissions:
+  contents: read
+
 jobs:
   prepare:
     if: github.repository_owner == 'Dynatrace'
@@ -37,7 +40,8 @@ jobs:
     needs: [prepare]
     runs-on: ubuntu-26.04
     permissions:
-      packages: write
+      contents: read
+      packages: write # push operator image to ghcr.io
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,7 +55,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build image
         id: build-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -64,7 +68,8 @@ jobs:
     needs: [prepare]
     runs-on: ubuntu-26.04
     permissions:
-      packages: write
+      contents: read
+      packages: write # push operator image to ghcr.io
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +83,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build FIPS image
         id: build-fips-image
-        uses: ./.github/actions/build-push-image
+        uses: $/.github/actions/build-push-image
         with:
           platforms: ${{ env.FIPS_PLATFORMS }}
           images: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -94,8 +99,7 @@ jobs:
     needs: [prepare, build-push]
     permissions:
       contents: read
-      actions: write
-      packages: read
+      packages: read # pull the built image from ghcr.io
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
@@ -103,7 +107,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           artifact-name: nightly-image
@@ -118,8 +122,7 @@ jobs:
     needs: [prepare, build-push-fips]
     permissions:
       contents: read
-      actions: write
-      packages: read
+      packages: read # pull the built image from ghcr.io
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
@@ -127,7 +130,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Copy image to artifact
-        uses: ./.github/actions/copy-image-to-artifact
+        uses: $/.github/actions/copy-image-to-artifact
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           artifact-name: nightly-image-fips
@@ -139,8 +142,8 @@ jobs:
     if: github.repository_owner == 'Dynatrace'
     needs: [copy-image-to-artifact]
     permissions:
-      actions: write
-    uses: ./.github/workflows/create-sbom.yaml
+      contents: read
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name:  nightly-sbom
       image-artifact-name: nightly-image
@@ -149,8 +152,8 @@ jobs:
     if: github.repository_owner == 'Dynatrace'
     needs: [copy-image-to-artifact-fips]
     permissions:
-      actions: write
-    uses: ./.github/workflows/create-sbom.yaml
+      contents: read
+    uses: $/.github/workflows/create-sbom.yaml
     with:
       sbom-artifact-name:  nightly-sbom-fips
       image-artifact-name: nightly-image-fips
@@ -162,10 +165,11 @@ jobs:
     needs: [prepare, build-push, build-push-fips, create-sbom, create-sbom-fips]
     runs-on: ubuntu-26.04
     permissions:
-      id-token: write
-      packages: write
-      attestations: write
-      artifact-metadata: write
+      contents: read
+      id-token: write # keyless cosign signing and attest-artifact OIDC
+      packages: write # push signatures, SBOM attestations and provenance to ghcr.io
+      attestations: write # actions/attest stores the provenance attestation
+      artifact-metadata: write # actions/attest creates the artifact storage record
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -178,7 +182,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Sign image
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -188,19 +192,19 @@ jobs:
         with:
           name: nightly-sbom
       - name: Upload SBOM
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}@${{ needs.build-push.outputs.digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add build provenance attestation
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ needs.build-push.outputs.digest }}
       - name: Sign FIPS image
-        uses: ./.github/actions/sign-image
+        uses: $/.github/actions/sign-image
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
@@ -210,14 +214,14 @@ jobs:
         with:
           name: nightly-sbom-fips
       - name: Upload FIPS SBOM
-        uses: ./.github/actions/upload-sbom
+        uses: $/.github/actions/upload-sbom
         with:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.version }}-fips@${{ needs.build-push-fips.outputs.fips-digest }}
           sbom: 'result.json'
           signing-key: ${{ secrets.COSIGN_PRIVATE_KEY }}
           signing-password: ${{ secrets.COSIGN_PASSWORD }}
       - name: Add FIPS build provenance attestation
-        uses: ./.github/actions/attest-artifact
+        uses: $/.github/actions/attest-artifact
         with:
           subject-name: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ needs.build-push-fips.outputs.fips-digest }}
@@ -228,10 +232,11 @@ jobs:
     needs: [prepare, build-push, build-push-fips, signing]
     environment: Release
     permissions:
-      id-token: write
-      packages: write
-      attestations: write
-      artifact-metadata: write
+      contents: read
+      id-token: write # keyless cosign signing of the helm chart and attest-artifact OIDC
+      packages: write # push helm chart and mutable nightly tag to ghcr.io
+      attestations: write # actions/attest stores the provenance attestation
+      artifact-metadata: write # actions/attest creates the artifact storage record
     runs-on: ubuntu-26.04
     env:
       HELM_PACKAGE_VERSION: 0.0.0-${{ needs.prepare.outputs.version_without_prefix }}
@@ -249,7 +254,7 @@ jobs:
           go-version: ${{ steps.go-version.outputs.go_version }}
           cache: false
       - name: Build helm packages
-        uses: ./.github/actions/build-helm
+        uses: $/.github/actions/build-helm
         with:
           version_without_prefix: ${{ env.HELM_PACKAGE_VERSION }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -267,7 +272,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload and sign helm package
-        uses: ./.github/actions/upload-nightly-helm
+        uses: $/.github/actions/upload-nightly-helm
         with:
           version: ${{ needs.prepare.outputs.version }}
           cosign-private-key: ${{ secrets.COSIGN_PRIVATE_KEY }}

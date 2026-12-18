@@ -5,9 +5,9 @@ package statefulset
 
 import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc/configuration"
 	otelcconsts "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc/consts"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 )
@@ -34,8 +34,8 @@ func setVolumes(dk *dynakube.DynaKube) func(o *appsv1.StatefulSet) {
 				Name: dk.Spec.TrustedCAs,
 				Items: []corev1.KeyToPath{
 					{
-						Key:  "certs",
-						Path: otelcconsts.TrustedCAsFile,
+						Key:  dynakube.TrustedCAKey,
+						Path: tls.TrustedCAsFileName,
 					},
 				},
 			},
@@ -49,7 +49,7 @@ func setVolumes(dk *dynakube.DynaKube) func(o *appsv1.StatefulSet) {
 				SecretName: dk.ActiveGate().GetTLSSecretName(),
 				Items: []corev1.KeyToPath{
 					{
-						Key:  consts.TLSServerCrtDataName,
+						Key:  dynakube.TLSServerCrtDataName,
 						Path: otelcconsts.ActiveGateCertFile,
 					},
 				},

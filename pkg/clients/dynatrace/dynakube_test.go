@@ -4,6 +4,8 @@
 package dynatrace
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -15,6 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 const (
@@ -163,8 +167,8 @@ func Test_optionsFromDynakube(t *testing.T) {
 		dk.Spec.TrustedCAs = testCertsCMName
 
 		_, err := optionsFromDynakube(t.Context(), fake.NewClient(), dk, testAPIToken, "", testConnectionTimeout)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to get certificate configmap")
+		require.ErrorIs(t, err, ErrInvalidTrustedCAs)
+		assert.Contains(t, err.Error(), "not found")
 	})
 
 	t.Run("returns error when trusted CA configmap has no certs field", func(t *testing.T) {
@@ -176,8 +180,36 @@ func Test_optionsFromDynakube(t *testing.T) {
 			Data: map[string]string{},
 		})
 		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "missing field certs")
+		require.ErrorIs(t, err, ErrInvalidTrustedCAs)
+		assert.Contains(t, err.Error(), `no PEM encoded certificate found in key "certs" of configmap "test-certs-cm"`)
+	})
+
+	t.Run("returns read error when trusted CA configmap cannot be read", func(t *testing.T) {
+		dk := getDynakube()
+		dk.Spec.TrustedCAs = testCertsCMName
+
+		fakeClient := fake.NewClientWithInterceptors(interceptor.Funcs{
+			Get: func(_ context.Context, _ client.WithWatch, _ client.ObjectKey, _ client.Object, _ ...client.GetOption) error {
+				return errors.New("api server unavailable")
+			},
+		})
+		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
+		require.ErrorIs(t, err, ErrGetTrustedCAs)
+		require.NotErrorIs(t, err, ErrInvalidTrustedCAs)
+		assert.Contains(t, err.Error(), `failed to get trustedCAs configmap "test-certs-cm": api server unavailable`)
+	})
+
+	t.Run("returns error when trusted CA configmap has no PEM certificate", func(t *testing.T) {
+		dk := getDynakube()
+		dk.Spec.TrustedCAs = testCertsCMName
+
+		fakeClient := fake.NewClient(&corev1.ConfigMap{
+			Name: testCertsCMName, Namespace: testNamespace,
+			Data: map[string]string{dynakube.TrustedCAKey: "this is not a certificate"},
+		})
+		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
+		require.ErrorIs(t, err, ErrInvalidTrustedCAs)
+		assert.Contains(t, err.Error(), `no PEM encoded certificate found in key "certs" of configmap "test-certs-cm"`)
 	})
 
 	t.Run("sets proxy when proxy is defined via inline value (value:)", func(t *testing.T) {

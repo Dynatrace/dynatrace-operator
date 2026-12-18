@@ -66,7 +66,7 @@ func buildConfig(data gatewayConfigData) *otelcfg.Config {
 }
 
 // clusterNameFallback sets the cluster name from the environment for telemetry that does not carry it.
-var clusterNameFallback = otelcfg.SetAttrFromEnv("k8s.cluster.name", "K8S_CLUSTER_NAME")
+var clusterNameFallback = otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.name", "K8S_CLUSTER_NAME")
 
 // prometheusLabelsToSemconv renames the attributes that Prometheus exposes with underscores to the names of the
 // semantic conventions. These only exist on scraped metrics.

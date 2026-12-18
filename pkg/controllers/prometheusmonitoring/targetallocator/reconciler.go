@@ -16,7 +16,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -103,7 +103,7 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 		return nil
 	}
 
-	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelTargetAllocatorAppName, s.Spec.GetDeploymentName())
+	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelTargetAllocatorAppName, s.Spec.GetDeploymentName())
 
 	// The hash is not needed: the target allocator reloads a re-issued certificate and CA without a restart.
 	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
@@ -146,7 +146,8 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 			ScrapeConfigNamespaceSelector:   s.Spec.CustomResourceNamespaceSelector,
 			ProbeSelector:                   s.Spec.CustomResourceSelector,
 			ProbeNamespaceSelector:          s.Spec.CustomResourceNamespaceSelector,
-			DenyFSAccessThroughSMs:          s.Spec.IsFSAccessDenied(),
+			// Protect against the unlikely case that a user did not upgrade their CRD and doesn't have this field.
+			DenyFSAccessThroughSMs: ptr.Deref(s.Spec.DenyFSAccessThroughSMs, true),
 		},
 		Telemetry: buildTelemetry(s.DynaKube),
 	}
@@ -187,7 +188,7 @@ func buildHTTPSConfig(dk *dynakube.DynaKube) *HTTPSConfig {
 		ListenAddr:      ":8443",
 		TLSCertFilePath: filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
 		TLSKeyFilePath:  filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
-		CAFilePath:      filepath.Join(prometheusmonitoring.TLSMountPath, operatortls.CACertKey),
+		CAFilePath:      filepath.Join(prometheusmonitoring.TLSMountPath, tls.CAKey),
 	}
 }
 

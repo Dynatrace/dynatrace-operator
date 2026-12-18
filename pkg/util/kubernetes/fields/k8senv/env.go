@@ -6,6 +6,7 @@ package k8senv
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -34,10 +35,11 @@ const (
 
 	DTClientConnectionTimeoutEnvVar = "DT_CLIENT_CONNECTION_TIMEOUT"
 	// DefaultCSIDriverDTClientConnectionTimeout enough time to download an OneAgent package of about 1GB in size
-	DefaultCSIDriverDTClientConnectionTimeout = maxDTClientConnectionTimeout
+	DefaultCSIDriverDTClientConnectionTimeout = 15 * time.Minute
 	DefaultOperatorDTClientConnectionTimeout  = minDTClientConnectionTimeout
 	minDTClientConnectionTimeout              = 30 * time.Second
-	maxDTClientConnectionTimeout              = 15 * time.Minute
+	// In order to reuse the duration lookup we need a max, but the timeout should be unbounded. Use max int64 to signal this
+	maxDTClientConnectionTimeout = math.MaxInt64
 
 	DefaultRequeueAfterEnvVar = "DT_DEFAULT_REQUEUE_AFTER"
 	defaultRequeueInterval    = 15 * time.Minute

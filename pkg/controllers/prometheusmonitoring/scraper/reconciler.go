@@ -18,7 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
@@ -126,7 +126,7 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 		return nil
 	}
 
-	issuer := operatortls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelScraperAppName, s.Spec.GetDeploymentName())
+	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelScraperAppName, s.Spec.GetDeploymentName())
 
 	hash, err := issuer.EnsureClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
 	if err != nil {
@@ -261,9 +261,9 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 
 	// The collector loads its certificate and CA only at startup, so the pods have to be restarted when they are re-issued.
 	if s.DynaKube.IsTLSAutomatic() {
-		deploy.Spec.Template.Annotations[operatortls.CertHashAnnotation] = s.TLSCertHash
+		deploy.Spec.Template.Annotations[tls.CertHashAnnotation] = s.TLSCertHash
 	} else {
-		delete(deploy.Spec.Template.Annotations, operatortls.CertHashAnnotation)
+		delete(deploy.Spec.Template.Annotations, tls.CertHashAnnotation)
 	}
 
 	if s.Spec.Replicas != nil {

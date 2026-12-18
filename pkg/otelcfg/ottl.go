@@ -25,11 +25,21 @@ func RenameAttr(target, source string) []string {
 	}
 }
 
-// SetAttrFromEnv emits OTTL that copies the value from the env to the attribute key
-// if the env is defined and the key is not set.
+// SetAttrFromEnv emits OTTL that copies the value from the env to the attribute key without any checks.
 func SetAttrFromEnv(attrKey, envName string) string {
+	return fmt.Sprintf(`set(%s, %q)`, attrRef(attrKey), fmt.Sprintf("${env:%s}", envName))
+}
+
+// SetAttrFromEnvIfAbsent emits OTTL that copies the value from the env to the attribute key
+// if the env is defined and the key is not set.
+func SetAttrFromEnvIfAbsent(attrKey, envName string) string {
 	return fmt.Sprintf(`set(%[1]s, %[2]q) where %[1]s == nil and Len(%[2]q) > 0`,
 		attrRef(attrKey), fmt.Sprintf("${env:%s}", envName))
+}
+
+// SetAttr emits OTTL that copies the value from one attribute to another without any checks.
+func SetAttr(target, source string) string {
+	return fmt.Sprintf("set(%s, %s)", attrRef(target), attrRef(source))
 }
 
 // SetAttrIfAbsent emits OTTL that copies the value from one attribute to another if the target is not defined.

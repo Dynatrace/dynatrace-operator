@@ -115,7 +115,7 @@ func TestImagePullSecretReferences(t *testing.T) {
 		t.Setenv(k8senv.DTOperatorPullSecretEnvName, "")
 		dk := DynaKube{
 			Name:   testDKName,
-			Status: DynaKubeStatus{APIToken: APITokenStatus{Platform: new(true)}},
+			Status: DynaKubeStatus{APIToken: APITokenStatus{TokenStatus: TokenStatus{Platform: new(true)}}},
 		}
 		refs := dk.ImagePullSecretReferences()
 		assert.Empty(t, refs)
@@ -125,7 +125,7 @@ func TestImagePullSecretReferences(t *testing.T) {
 		dk := DynaKube{
 			Name:   testDKName,
 			Spec:   DynaKubeSpec{CustomPullSecret: testCustomPullSecret},
-			Status: DynaKubeStatus{APIToken: APITokenStatus{Platform: new(true)}},
+			Status: DynaKubeStatus{APIToken: APITokenStatus{TokenStatus: TokenStatus{Platform: new(true)}}},
 		}
 		refs := dk.ImagePullSecretReferences()
 		assert.Len(t, refs, 1)
@@ -136,7 +136,7 @@ func TestImagePullSecretReferences(t *testing.T) {
 		dk := DynaKube{
 			Name:        testDKName,
 			Annotations: map[string]string{exp.UsePublicRegistryKey: "true"},
-			Status:      DynaKubeStatus{APIToken: APITokenStatus{Platform: new(true)}},
+			Status:      DynaKubeStatus{APIToken: APITokenStatus{TokenStatus: TokenStatus{Platform: new(true)}}},
 		}
 		refs := dk.ImagePullSecretReferences()
 		assert.Empty(t, refs)
@@ -162,7 +162,7 @@ func TestPullSecretNames(t *testing.T) {
 		t.Setenv(k8senv.DTOperatorPullSecretEnvName, "")
 		dk := DynaKube{
 			Name:   testDKName,
-			Status: DynaKubeStatus{APIToken: APITokenStatus{Platform: new(true)}},
+			Status: DynaKubeStatus{APIToken: APITokenStatus{TokenStatus: TokenStatus{Platform: new(true)}}},
 		}
 		names := dk.PullSecretNames()
 		assert.Empty(t, names)
@@ -172,7 +172,7 @@ func TestPullSecretNames(t *testing.T) {
 		dk := DynaKube{
 			Name:   testDKName,
 			Spec:   DynaKubeSpec{CustomPullSecret: testCustomPullSecret},
-			Status: DynaKubeStatus{APIToken: APITokenStatus{Platform: new(true)}},
+			Status: DynaKubeStatus{APIToken: APITokenStatus{TokenStatus: TokenStatus{Platform: new(true)}}},
 		}
 		names := dk.PullSecretNames()
 		assert.Len(t, names, 1)

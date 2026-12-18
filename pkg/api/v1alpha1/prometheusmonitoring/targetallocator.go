@@ -102,9 +102,3 @@ func (ta *TargetAllocator) GetDeploymentName() string {
 func (ta *TargetAllocator) GetTLSSecretName() string {
 	return ta.GetDeploymentName() + "-tls"
 }
-
-// IsFSAccessDenied returns whether Prometheus monitors are denied access to the scraper's
-// file system. Defaults to true when unset.
-func (spec *TargetAllocatorSpec) IsFSAccessDenied() bool {
-	return spec.DenyFSAccessThroughSMs == nil || *spec.DenyFSAccessThroughSMs
-}

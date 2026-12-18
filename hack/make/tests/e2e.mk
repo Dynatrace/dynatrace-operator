@@ -67,7 +67,7 @@ test/e2e/istio:
 
 ## Run no-csi e2e test only
 test/e2e/no-csi:
-	$(GOTESTCMD) -timeout 200m ./test/e2e/scenarios/nocsi $(SKIPCLEANUP)
+	PROMETHEUS_CRDS=true $(GOTESTCMD) -timeout 200m ./test/e2e/scenarios/nocsi $(SKIPCLEANUP)
 
 ## Run release e2e test only
 test/e2e/release:

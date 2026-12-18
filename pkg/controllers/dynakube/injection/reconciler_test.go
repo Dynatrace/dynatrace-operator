@@ -939,7 +939,7 @@ func testDynaKubeWithSelectors(oneAgent, metadataEnrichment, otlpExporter metav1
 		},
 		Status: dynakube.DynaKubeStatus{
 			KubernetesClusterMEID: testKubernetesMEID,
-			APIToken:              dynakube.APITokenStatus{Platform: new(true)},
+			APIToken:              dynakube.APITokenStatus{TokenStatus: dynakube.TokenStatus{Platform: new(true)}},
 		},
 	}
 }

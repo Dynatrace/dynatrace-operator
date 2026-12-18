@@ -218,21 +218,22 @@ func buildTransformPodIP() map[string]any {
 
 func buildResourceStatements(dk *dynakube.DynaKube) []string {
 	statements := []string{
-		otelcfg.SetAttrFromEnv("k8s.cluster.uid", "K8S_CLUSTER_UID"),
-		otelcfg.SetAttrFromEnv("k8s.cluster.name", "K8S_CLUSTER_NAME"),
+		otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.uid", "K8S_CLUSTER_UID"),
+		otelcfg.SetAttrFromEnvIfAbsent("k8s.cluster.name", "K8S_CLUSTER_NAME"),
 	}
 
 	// deprecated attributes, opt-in
 	if dk.FF().EnableAttributesDTKubernetes() {
-		statements = append(statements,
-			`set(attributes["dt.kubernetes.workload.name"], attributes["k8s.workload.name"])`,
-			`set(attributes["dt.kubernetes.workload.kind"], attributes["k8s.workload.kind"])`,
+		statements = append(
+			statements,
+			otelcfg.SetAttr("dt.kubernetes.workload.name", "k8s.workload.name"),
+			otelcfg.SetAttr("dt.kubernetes.workload.kind", "k8s.workload.kind"),
 		)
 	}
 
 	// dt.entity.kubernetes_cluster is not supported when a platform token is used
 	if !dk.HasPlatformToken() {
-		statements = append(statements, `set(attributes["dt.entity.kubernetes_cluster"], "${env:DT_ENTITY_KUBERNETES_CLUSTER}")`)
+		statements = append(statements, otelcfg.SetAttrFromEnv("dt.entity.kubernetes_cluster", "DT_ENTITY_KUBERNETES_CLUSTER"))
 	}
 
 	return statements

@@ -26,6 +26,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -364,7 +365,7 @@ func tokensConditionChanged(oldDK, newDK *dynakube.DynaKube) bool {
 }
 
 func dynaKubeProxyChanged(oldDK, newDK *dynakube.DynaKube) bool {
-	if (oldDK.Spec.Proxy != nil) != (newDK.Spec.Proxy != nil) {
+	if oldDK.Status.ProxyURLHash != newDK.Status.ProxyURLHash {
 		return true
 	}
 
@@ -373,9 +374,6 @@ func dynaKubeProxyChanged(oldDK, newDK *dynakube.DynaKube) bool {
 		return true
 	}
 
-	if oldDK.Spec.Proxy != nil {
-		return *oldDK.Spec.Proxy != *newDK.Spec.Proxy
-	}
-
-	return false
+	// gateway env references spec.proxy directly via secret name, so a rename with the same URL needs a reconcile
+	return !ptr.Equal(oldDK.Spec.Proxy, newDK.Spec.Proxy)
 }

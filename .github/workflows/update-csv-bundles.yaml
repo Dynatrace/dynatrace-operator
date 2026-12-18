@@ -76,7 +76,7 @@ jobs:
             --field "tag_name=${TAG}" \
             --field "previous_tag_name=${PREV_TAG}" \
             --jq '.body' | sed 's/^### /\n### /' > CHANGELOG.md
-      - uses: ./.github/actions/update-csv-bundles
+      - uses: $/.github/actions/update-csv-bundles
         with:
           digest: ${{ steps.digest.outputs.digest }}
           version: ${{ steps.vars.outputs.version }}

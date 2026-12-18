@@ -175,7 +175,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 		secret.Data = map[string][]byte{
 			corev1.TLSCertKey:       chain,
 			corev1.TLSPrivateKeyKey: keyPEM,
-			CACertKey:               ca.CertPEM,
+			CAKey:                   ca.CertPEM,
 		}
 
 		reissued = true
@@ -196,7 +196,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 }
 
 func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) bool {
-	if !bytes.Equal(existing.Data[CACertKey], ca.CertPEM) {
+	if !bytes.Equal(existing.Data[CAKey], ca.CertPEM) {
 		return true
 	}
 
@@ -225,6 +225,6 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []strin
 func computeHash(data map[string][]byte) (string, error) {
 	return hasher.GenerateSecureHash(map[string]string{
 		corev1.TLSCertKey: string(data[corev1.TLSCertKey]),
-		CACertKey:         string(data[CACertKey]),
+		CAKey:             string(data[CAKey]),
 	})
 }
