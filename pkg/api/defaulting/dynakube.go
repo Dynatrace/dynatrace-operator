@@ -6,19 +6,21 @@ package defaulting
 import (
 	"cmp"
 	"context"
-	"fmt"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
-	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/system"
-	"sigs.k8s.io/controller-runtime/pkg/client"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
 const networkZonePrefix = "k8s-"
 
 type dkDefaulter struct {
-	apiReader client.Reader
+	clusterUID string
+}
+
+func newDKDefaulter(clusterUID types.UID) *dkDefaulter {
+	return &dkDefaulter{clusterUID: string(clusterUID)}
 }
 
 var _ admission.Defaulter[*dynakube.DynaKube] = &dkDefaulter{}
@@ -58,12 +60,7 @@ func (d *dkDefaulter) defaultNetworkZone(ctx context.Context, dk *dynakube.DynaK
 	zone := cmp.Or(dk.Spec.OperatorManagedNetworkZone, &dynakube.OperatorManagedNetworkZone{})
 
 	if zone.ID == "" {
-		uid, err := system.GetUID(ctx, d.apiReader)
-		if err != nil {
-			return fmt.Errorf("failed to determine cluster UID for network zone defaulting: %w", err)
-		}
-
-		zone.ID = networkZonePrefix + string(uid)
+		zone.ID = networkZonePrefix + d.clusterUID
 	}
 
 	zone.FallbackMode = cmp.Or(zone.FallbackMode, dynakube.NZFallbackModeDefault)
