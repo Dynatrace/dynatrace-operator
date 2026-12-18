@@ -1,0 +1,60 @@
+{{- if .Values.webhook.validatingAdmissionPolicy.enabled }}
+{{- if .Values.olm }}
+{{- fail "webhook.validatingAdmissionPolicy.enabled is not supported with OLM, use webhook.validatingWebhook.requireClusterAccess instead" }}
+{{- end }}
+# Copyright Dynatrace LLC
+# SPDX-License-Identifier: Apache-2.0
+
+# Requires a cluster-wide permission to create or update the Dynatrace custom resources.
+# Permissions that only exist in a namespace, e.g. the ones OLM v0 role aggregation grants to namespace admins and editors, are not sufficient.
+# Equivalent to webhook.validatingWebhook.requireClusterAccess, but evaluated by the API server. Requires Kubernetes 1.30+ (OpenShift 4.17+).
+# See https://access.redhat.com/kb/7151302
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: dynatrace-require-cluster-access
+  labels:
+    {{- include "dynatrace-operator.webhookLabels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - dynatrace.com
+        apiVersions:
+          - "*"
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - dynakubes
+          - edgeconnects
+          - prometheusmonitorings
+  matchConditions:
+    # the operator itself has to be able to update the custom resources
+    - name: exclude-operator-service-accounts
+      expression: >-
+        !(request.userInfo.username in [
+        'system:serviceaccount:{{ .Release.Namespace }}:dynatrace-operator',
+        'system:serviceaccount:{{ .Release.Namespace }}:dynatrace-crd-storage-migration'])
+  validations:
+    # the namespace is intentionally not set on the check, so only a cluster-wide permission is accepted
+    - expression: >-
+        authorizer.group('dynatrace.com').resource(request.resource.resource).check(request.operation.lowerAscii()).allowed()
+      reason: Forbidden
+      messageExpression: >-
+        'user ' + request.userInfo.username + ' is not allowed to ' + request.operation.lowerAscii() + ' ' + request.resource.resource +
+        '.dynatrace.com: cluster-wide permission is required, for example by binding the ClusterRole dynatrace-' +
+        request.resource.resource + '-manage with a ClusterRoleBinding'
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: dynatrace-require-cluster-access
+  labels:
+    {{- include "dynatrace-operator.webhookLabels" . | nindent 4 }}
+spec:
+  policyName: dynatrace-require-cluster-access
+  validationActions:
+    - Deny
+{{- end }}

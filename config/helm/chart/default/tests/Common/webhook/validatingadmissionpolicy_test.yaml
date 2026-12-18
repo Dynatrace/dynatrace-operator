@@ -1,0 +1,82 @@
+# Copyright Dynatrace LLC
+# SPDX-License-Identifier: Apache-2.0
+
+suite: test validating admission policy requiring cluster-wide access
+templates:
+  - Common/webhook/validatingadmissionpolicy.yaml
+release:
+  namespace: dynatrace
+tests:
+  - it: should not exist by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should render a policy and a binding if enabled
+    set:
+      platform: kubernetes
+      webhook.validatingAdmissionPolicy.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: ValidatingAdmissionPolicy
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: dynatrace-require-cluster-access
+        documentIndex: 0
+      - equal:
+          path: spec.failurePolicy
+          value: Fail
+        documentIndex: 0
+      - equal:
+          path: spec.matchConstraints.resourceRules[0].resources
+          value:
+            - dynakubes
+            - edgeconnects
+            - prometheusmonitorings
+        documentIndex: 0
+      - equal:
+          path: spec.matchConstraints.resourceRules[0].operations
+          value:
+            - CREATE
+            - UPDATE
+        documentIndex: 0
+      - matchRegex:
+          path: spec.matchConditions[0].expression
+          pattern: "system:serviceaccount:dynatrace:dynatrace-operator"
+        documentIndex: 0
+      - matchRegex:
+          path: spec.matchConditions[0].expression
+          pattern: "system:serviceaccount:dynatrace:dynatrace-crd-storage-migration"
+        documentIndex: 0
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "authorizer.group\\('dynatrace.com'\\).resource\\(request.resource.resource\\).check\\(request.operation.lowerAscii\\(\\)\\).allowed\\(\\)"
+        documentIndex: 0
+      # a namespace on the check would also accept permissions that are only granted in a namespace
+      - notMatchRegex:
+          path: spec.validations[0].expression
+          pattern: "namespace\\("
+        documentIndex: 0
+      - isKind:
+          of: ValidatingAdmissionPolicyBinding
+        documentIndex: 1
+      - equal:
+          path: spec.policyName
+          value: dynatrace-require-cluster-access
+        documentIndex: 1
+      - equal:
+          path: spec.validationActions
+          value:
+            - Deny
+        documentIndex: 1
+
+  - it: should fail with OLM
+    set:
+      olm: true
+      webhook.validatingAdmissionPolicy.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "not supported with OLM"

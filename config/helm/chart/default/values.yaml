@@ -120,6 +120,10 @@ webhook:
     # Always enabled when installed with OLM, because OLM v0 role aggregation otherwise grants namespace admins and editors access to these resources.
     # Grant access with a ClusterRoleBinding to the dynatrace-<resource>-manage ClusterRoles.
     requireClusterAccess: false
+  validatingAdmissionPolicy:
+    # -- Same restriction as `webhook.validatingWebhook.requireClusterAccess`, but enforced by the API server with a ValidatingAdmissionPolicy (Kubernetes 1.30+ / OpenShift 4.17+).
+    # Not supported with OLM, as OLM bundles can not contain admission policies. Use `webhook.validatingWebhook.requireClusterAccess` there.
+    enabled: false
   mutatingWebhook:
     failurePolicy: Ignore
     timeoutSeconds: 10
