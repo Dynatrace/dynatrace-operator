@@ -9,7 +9,6 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
@@ -19,8 +18,8 @@ type dkDefaulter struct {
 	clusterUID string
 }
 
-func newDKDefaulter(clusterUID types.UID) *dkDefaulter {
-	return &dkDefaulter{clusterUID: string(clusterUID)}
+func newDKDefaulter(clusterUID string) *dkDefaulter {
+	return &dkDefaulter{clusterUID: clusterUID}
 }
 
 var _ admission.Defaulter[*dynakube.DynaKube] = &dkDefaulter{}
