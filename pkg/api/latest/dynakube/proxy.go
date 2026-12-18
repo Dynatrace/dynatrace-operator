@@ -18,6 +18,9 @@ const (
 	NoProxyKey = "noProxy"
 )
 
+// ErrMissingProxyKey is returned when the secret referenced by spec.proxy.valueFrom has no proxy key.
+var ErrMissingProxyKey = errors.New("missing proxy key")
+
 func (dk *DynaKube) Proxy(ctx context.Context, kubeReader client.Reader) (string, error) {
 	if dk.Spec.Proxy == nil {
 		return "", nil
@@ -74,9 +77,7 @@ func (dk *DynaKube) proxyURLFromUserSecret(ctx context.Context, kubeReader clien
 
 	proxy, hasKey := proxySecret.Data[ProxyKey]
 	if !hasKey {
-		err := errors.Errorf("missing token %s in proxy secret %s", ProxyKey, secretName)
-
-		return "", err
+		return "", fmt.Errorf("%w %q in secret %q", ErrMissingProxyKey, ProxyKey, secretName)
 	}
 
 	return string(proxy), nil

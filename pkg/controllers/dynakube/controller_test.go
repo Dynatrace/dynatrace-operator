@@ -19,6 +19,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
+	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/core"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
@@ -1095,6 +1096,102 @@ func TestTokenConditions(t *testing.T) {
 		require.ErrorIs(t, err, dynatrace.ErrGetTrustedCAs)
 		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonTrustedCAsError,
 			"failed to get trustedCAs configmap")
+	})
+	t.Run("invalid proxy secret is reported as ProxyError with its real cause", func(t *testing.T) {
+		const proxySecretName = "test-proxy"
+
+		tests := []struct {
+			name            string
+			objects         []client.Object
+			expectedMessage string
+		}{
+			{
+				name:            "secret is missing",
+				expectedMessage: `invalid proxy: failed to get proxy from test-proxy secret: secrets "test-proxy" not found`,
+			},
+			{
+				name: "secret has no proxy key",
+				objects: []client.Object{
+					&corev1.Secret{
+						Name:      proxySecretName,
+						Namespace: testNamespace,
+						Data:      map[string][]byte{"unrelated": []byte("value")},
+					},
+				},
+				expectedMessage: `invalid proxy: missing proxy key "proxy" in secret "test-proxy"`,
+			},
+		}
+
+		for _, test := range tests {
+			t.Run(test.name, func(t *testing.T) {
+				dk := &dynakube.DynaKube{
+					Name:      testName,
+					Namespace: testNamespace,
+					Spec: dynakube.DynaKubeSpec{
+						APIURL: "https://test.endpoint.com/api",
+						Proxy:  &apitypes.ValueSource{ValueFrom: proxySecretName},
+					},
+				}
+				tokenSecret := &corev1.Secret{
+					Name:      testName,
+					Namespace: testNamespace,
+					Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+				}
+				fakeClient := fake.NewClient(append([]client.Object{dk, tokenSecret}, test.objects...)...)
+
+				// real factory on purpose, the error has to come from the real proxy handling
+				controller := &Controller{
+					client:          fakeClient,
+					apiReader:       fakeClient,
+					dtClientFactory: dynatrace.NewClientFromDynakube,
+				}
+
+				dtClient, err := controller.setupTokensAndClient(ctx, dk)
+
+				require.ErrorIs(t, err, dynatrace.ErrInvalidProxy)
+				assert.Nil(t, dtClient)
+				assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonProxyError, test.expectedMessage)
+			})
+		}
+	})
+	t.Run("proxy secret read error is reported as ProxyError without the raw error", func(t *testing.T) {
+		const proxySecretName = "test-proxy"
+
+		dk := &dynakube.DynaKube{
+			Name:      testName,
+			Namespace: testNamespace,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL: "https://test.endpoint.com/api",
+				Proxy:  &apitypes.ValueSource{ValueFrom: proxySecretName},
+			},
+		}
+		tokenSecret := &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+		}
+		// only the proxy secret read fails, the token secret is read normally
+		fakeClient := fake.NewClientWithInterceptors(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if key.Name == proxySecretName {
+					return errors.New(`secrets "test-proxy" is forbidden`)
+				}
+
+				return c.Get(ctx, key, obj, opts...)
+			},
+		}, dk, tokenSecret)
+
+		controller := &Controller{
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: dynatrace.NewClientFromDynakube,
+		}
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+
+		require.ErrorIs(t, err, dynatrace.ErrGetProxy)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonProxyError,
+			"failed to get proxy secret")
 	})
 	t.Run("token condition recovers once the trustedCAs configmap is fixed", func(t *testing.T) {
 		const caConfigMapName = "test-trusted-cas"
