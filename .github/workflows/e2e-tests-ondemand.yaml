@@ -36,64 +36,47 @@ jobs:
         include:
           - version: 1-31
             platform: k8s
-            flc-environment: dto-k8s-1-31
           - version: 1-32
             platform: k8s
-            flc-environment: dto-k8s-1-32
             token: platform
           - version: 1-33
             platform: k8s
-            flc-environment: dto-k8s-1-33
           - version: 1-34
             platform: k8s
-            flc-environment: dto-k8s-1-34
             token: platform
             tenantPhase: 3
           - version: 1-35
             platform: k8s
-            flc-environment: dto-k8s-1-35
           - version: 1-36
             platform: k8s
-            flc-environment: dto-k8s-1-36
             token: platform
           - version: 1-37
             platform: k8s
-            flc-environment: dto-k8s-1-37
           - version: 1-38
             platform: k8s
-            flc-environment: dto-k8s-1-38
             token: platform
           - version: 4-16
             platform: ocp
-            flc-environment: dto-ocp-4-16
           - version: 4-17
             platform: ocp
-            flc-environment: dto-ocp-4-17
             token: platform
           - version: 4-18
             platform: ocp
-            flc-environment: dto-ocp-4-18
           - version: 4-19
             platform: ocp
-            flc-environment: dto-ocp-4-19
             token: platform
             tenantPhase: 3
           - version: 4-20
             platform: ocp
-            flc-environment: dto-ocp-4-20
           - version: 4-20-olm
             platform: ocp
-            flc-environment: dto-ocp-4-20-olm
           - version: 4-21
             platform: ocp
-            flc-environment: dto-ocp-4-21
             token: platform
           - version: 4-22
             platform: ocp
-            flc-environment: dto-ocp-4-22
           - version: 5-0
             platform: ocp
-            flc-environment: dto-ocp-5-0
             token: platform
     environment: E2E
     runs-on:
@@ -104,12 +87,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Compute flc environment
+        # dto-<platform>-<version>, also the name of the e2e-test-logs-* artifact read by the report job
+        id: flc_environment
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ matrix.version }}
+        run: echo "name=dto-${PLATFORM}-${VERSION}" >> "$GITHUB_OUTPUT"
       - name: Run e2e test
         id: run_e2e_test
         uses: $/.github/actions/run-e2e
         with:
           flc-namespace: dto
-          flc-environment: ${{ matrix.flc-environment }}
+          flc-environment: ${{ steps.flc_environment.outputs.name }}
           platform: ${{ matrix.platform }}
           platform-version: ${{ matrix.version }}
           target-branch: ${{ inputs.target || env.branch }}
@@ -146,7 +136,7 @@ jobs:
         id: prepare_outputs
         if: always()
         env:
-          FLC_ENVIRONMENT: ${{ matrix.flc-environment }}
+          FLC_ENVIRONMENT: ${{ steps.flc_environment.outputs.name }}
           LABEL: ${{ steps.run_e2e_test.outputs.label }}
           CLUSTER_STATUS: ${{ steps.run_e2e_test.outputs.cluster_status }}
           ISTIO_VERSION: ${{ steps.run_e2e_test.outputs.istio_version }}
@@ -189,9 +179,9 @@ jobs:
       - name: Write report
         # One column per entry of the run-matrix matrix, read from this file.
         # Environments without an artifact still get a column, without results.
-        # The directories are named after the flc-environment of each matrix entry.
+        # The directories are named after the flc-environment of each matrix entry: dto-<platform>-<version>.
         run: |
-          python3 hack/e2e/report_grid.py $(yq '.jobs["run-matrix"].strategy.matrix.include[] | "e2e-results/e2e-test-logs-" + .["flc-environment"]' .github/workflows/e2e-tests-ondemand.yaml) > e2e-report.md
+          python3 hack/e2e/report_grid.py $(yq '.jobs["run-matrix"].strategy.matrix.include[] | "e2e-results/e2e-test-logs-dto-" + .platform + "-" + .version' .github/workflows/e2e-tests-ondemand.yaml) > e2e-report.md
           cat e2e-report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -227,7 +217,7 @@ jobs:
             --title "E2E ondemand test results for \`${TARGET_BRANCH}\` \`${GITHUB_SHA}\`" \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --run-number "${{ github.run_number }}" \
-            --environments "$(yq -o=json -I=0 '.jobs["run-matrix"].strategy.matrix.include' .github/workflows/e2e-tests-ondemand.yaml)" \
+            --environments "$(yq -o=json -I=0 '.jobs["run-matrix"].strategy.matrix.include | map(.["flc-environment"] = "dto-" + .platform + "-" + .version)' .github/workflows/e2e-tests-ondemand.yaml)" \
             --results "$RESULTS" \
             --report-grid-job-id "$REPORT_GRID_JOB_ID" \
             > slack-e2e-payload.json
