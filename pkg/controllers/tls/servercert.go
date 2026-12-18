@@ -219,12 +219,17 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []strin
 	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
 	if leaf.Subject.CommonName != dnsNames[0] ||
 		!slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want) ||
-		slices.ContainsFunc(usages, func(u x509.ExtKeyUsage) bool { return !slices.Contains(leaf.ExtKeyUsage, u) }) {
+		!slices.Equal(sortedUsages(leaf.ExtKeyUsage), sortedUsages(usages)) {
 		return true
 	}
 
 	// a leaf that is clamped to the CA validity can not be renewed any longer than it is
 	return now.Add(certificates.ServerCertRenewalThreshold).After(leaf.NotAfter) && leaf.NotAfter.Before(ca.Cert.NotAfter)
+}
+
+// sortedUsages is compared exactly, so a certificate does not keep a usage that is no longer requested.
+func sortedUsages(usages []x509.ExtKeyUsage) []x509.ExtKeyUsage {
+	return slices.Compact(slices.Sorted(slices.Values(usages)))
 }
 
 // computeHash computes the hash of the tls.crt and ca.crt entries of the given Secret data.
