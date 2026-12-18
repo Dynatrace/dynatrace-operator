@@ -7,6 +7,7 @@ package telemetryingest
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,10 +16,16 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
+	dynakubev1beta5 "github.com/Dynatrace/dynatrace-operator/pkg/api/v1beta5/dynakube"
 	otelcconsts "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc/consts"
+	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/consts"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
 	componentActiveGate "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/activegate"
 	componentDynakube "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/operator"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/curl"
+	k8sobject "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8spod"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8ssecret"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8sstatefulset"
@@ -31,6 +38,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	apimachinerywait "k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
@@ -40,6 +48,19 @@ import (
 const (
 	TelemetryIngestTLSCrt = "custom-cas/tls-telemetry-ingest.crt"
 	TelemetryIngestTLSKey = "custom-cas/tls-telemetry-ingest.key"
+
+	collectorContainerName = "collector"
+	otlpIngestPodName      = "otlp-ingest"
+
+	// collectorReadyMessage is logged by the collector once all pipelines are built and running.
+	collectorReadyMessage = "Everything is ready. Begin running and processing data."
+	collectorStartTimeout = 2 * time.Minute
+
+	// exportWindow covers the batch processor timeout (60s), so the OTLP data is flushed to the ActiveGate within it.
+	exportWindow = 90 * time.Second
+
+	// otlpLogsPayload is a minimal OTLP/HTTP JSON logs request.
+	otlpLogsPayload = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"e2e-release-telemetryingest"}}]},"scopeLogs":[{"logRecords":[{"severityText":"INFO","body":{"stringValue":"e2e release telemetryIngest"}}]}]}]}`
 )
 
 // Rollout of OTel collector when no ActiveGate is configured in the Dynakube
@@ -61,6 +82,45 @@ func WithPublicActiveGate(t *testing.T) features.Feature {
 	builder.Assess("otel collector started", k8sstatefulset.IsReady(testDynakube.OTelCollectorStatefulsetName(), testDynakube.Namespace))
 	builder.Assess("otel collector config created", checkOTelCollectorConfig(testDynakube))
 	builder.Assess("otel collector service created", checkOTelCollectorService(testDynakube))
+
+	return builder.Feature()
+}
+
+// Fresh install of a released operator with telemetryIngest enabled and the latest OTel collector image from the public registry.
+func WithReleasedOperator(t *testing.T, releaseTag string) features.Feature {
+	builder := features.New("telemetryingest-with-released-operator-" + releaseTag)
+
+	builder.Assess("install operator "+releaseTag, helpers.ToFeatureFunc(operator.Install(releaseTag, false), true))
+
+	secretConfig := tenant.GetSingleTenantSecret(t)
+
+	collectorImage := componentDynakube.GetLatestOTelCollectorImageTagURI(t)
+	t.Logf("operator %s, otel-collector image %s", releaseTag, collectorImage)
+
+	options := []componentDynakube.Option{
+		componentDynakube.WithName("telemetryingest-" + strings.ReplaceAll(releaseTag, ".", "-")),
+		componentDynakube.WithAPIURL(secretConfig.APIURL),
+		componentDynakube.WithTelemetryIngestEnabled(true),
+		componentDynakube.WithOTelCollectorImageRef(t, collectorImage),
+	}
+
+	testDynakube := componentDynakube.New(options...)
+
+	// v1beta5 is served by all operator releases since 1.6
+	previousVersionDynakube := &dynakubev1beta5.DynaKube{}
+	require.NoError(t, previousVersionDynakube.ConvertFrom(testDynakube))
+	componentDynakube.InstallPreviousVersion(builder, helpers.LevelAssess, secretConfig, previousVersionDynakube)
+
+	// Operator < 1.10 reports the DynaKube Running before the collector is ready, so wait for it.
+	// TODO: use k8sstatefulset.IsReady once operator releases < 1.10 are no longer tested.
+	builder.Assess("otel collector started", k8sstatefulset.WaitFor(testDynakube.OTelCollectorStatefulsetName(), testDynakube.Namespace))
+	builder.Assess("otel collector config created", checkOTelCollectorConfig(testDynakube))
+	builder.Assess("otel collector service created", checkOTelCollectorService(testDynakube))
+
+	assessOTLPIngest(builder, testDynakube)
+
+	componentDynakube.CleanupPreviousVersion(builder, previousVersionDynakube)
+	builder.WithTeardown("uninstall operator", helpers.SkipOnFailFast(helpers.ToFeatureFunc(operator.Uninstall(false), false)))
 
 	return builder.Feature()
 }
@@ -283,6 +343,87 @@ func checkOTelCollectorService(dk *dynakube.DynaKube) features.Func {
 		otelCollectorService, err := getOTelCollectorService(dk, ctx, envConfig)
 		require.NoError(t, err)
 		require.NotEmpty(t, otelCollectorService.Spec.Ports)
+
+		return ctx
+	}
+}
+
+// assessOTLPIngest sends OTLP logs to the collector and checks that the collector exports them without errors.
+func assessOTLPIngest(builder *features.FeatureBuilder, dk *dynakube.DynaKube) {
+	url := fmt.Sprintf("http://%s.%s:%d/v1/logs", dk.TelemetryIngest().GetServiceName(), dk.Namespace, otelcfg.OTLPReceiverHTTPPort)
+	// Collectors of operator < 1.10 have no readiness probe, so the receiver may not listen yet when the pod is Ready.
+	// TODO: drop the curl retries once operator releases < 1.10 are no longer tested.
+	pod := curl.NewPod(otlpIngestPodName, dk.Namespace, url,
+		curl.WithArgs([]string{url, "--fail", "--verbose", "--max-time", "10",
+			"--retry", "12", "--retry-delay", "5", "--retry-connrefused",
+			"-H", "Content-Type: application/json", "--data", otlpLogsPayload}),
+		curl.WithRestartPolicy(corev1.RestartPolicyNever),
+	)
+
+	builder.Assess("otel collector running without config errors", checkOTelCollectorRunning(dk))
+	builder.Assess("send OTLP logs to the collector", k8sobject.Create(pod))
+	builder.Assess("collector accepted OTLP logs", k8sobject.Eventually(pod.Name, pod.Namespace, func(p *corev1.Pod) bool {
+		return p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed
+	}))
+	builder.Assess("OTLP request succeeded", k8sobject.Expect(pod.Name, pod.Namespace, func(p *corev1.Pod) bool {
+		return p.Status.Phase == corev1.PodSucceeded
+	}))
+	builder.Assess("collector exported without errors", checkOTelCollectorExport(dk))
+	builder.WithTeardown("delete OTLP ingest pod", k8sobject.Delete(pod))
+}
+
+func otelCollectorPodName(dk *dynakube.DynaKube) string {
+	return dk.OTelCollectorStatefulsetName() + "-0"
+}
+
+// checkOTelCollectorRunning waits until the collector reports its pipelines as running and fails early on config errors.
+func checkOTelCollectorRunning(dk *dynakube.DynaKube) features.Func {
+	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
+		podName := otelCollectorPodName(dk)
+
+		err := wait.For(func(context.Context) (bool, error) {
+			log := logs.ReadLog(ctx, t, envConfig, dk.Namespace, podName, collectorContainerName)
+
+			for _, failure := range []string{"error decoding", "failed to build pipelines"} {
+				if line := logs.FindLineContainingText(log, failure); line != "" {
+					return false, fmt.Errorf("otel collector config error: %s", line)
+				}
+			}
+
+			if logs.FindLineContainingText(log, collectorReadyMessage) != "" {
+				return true, nil
+			}
+
+			t.Logf("otel collector %s is not running yet, retrying", podName)
+
+			return false, nil
+		}, wait.WithTimeout(collectorStartTimeout))
+		require.NoError(t, err)
+
+		return ctx
+	}
+}
+
+// checkOTelCollectorExport watches the collector log for export errors while the batch is flushed to the ActiveGate.
+// The collector doesn't log successful exports, so the check passes if no error shows up within the export window.
+func checkOTelCollectorExport(dk *dynakube.DynaKube) features.Func {
+	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
+		podName := otelCollectorPodName(dk)
+
+		err := wait.For(func(context.Context) (bool, error) {
+			log := logs.ReadLog(ctx, t, envConfig, dk.Namespace, podName, collectorContainerName)
+
+			if line := logs.FindLineContainingText(log, "Exporting failed"); line != "" {
+				return false, fmt.Errorf("otel collector failed to export: %s", line)
+			}
+
+			return false, nil
+		}, wait.WithTimeout(exportWindow), wait.WithInterval(5*time.Second))
+
+		if apimachinerywait.Interrupted(err) {
+			return ctx
+		}
+		require.NoError(t, err)
 
 		return ctx
 	}

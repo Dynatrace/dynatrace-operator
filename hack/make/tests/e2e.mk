@@ -71,7 +71,7 @@ test/e2e/no-csi:
 
 ## Run release e2e test only
 test/e2e/release:
-	$(GOTESTCMD) -timeout 90m ./test/e2e/scenarios/release $(SKIPCLEANUP)
+	$(GOTESTCMD) -timeout 120m ./test/e2e/scenarios/release $(SKIPCLEANUP)
 
 ## Run deploy e2e test
 test/e2e/deploy:
