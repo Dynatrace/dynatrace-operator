@@ -251,8 +251,8 @@ func (statefulSetBuilder Builder) buildCommonEnvs() []corev1.EnvVar {
 		prioritymap.Append(statefulSetBuilder.envMap, corev1.EnvVar{Name: consts.EnvDTGroup, Value: statefulSetBuilder.capability.Properties().Group})
 	}
 
-	if statefulSetBuilder.dynakube.Spec.NetworkZone != "" {
-		prioritymap.Append(statefulSetBuilder.envMap, corev1.EnvVar{Name: consts.EnvDTNetworkZone, Value: statefulSetBuilder.dynakube.Spec.NetworkZone})
+	if nz := statefulSetBuilder.dynakube.NetworkZone(); nz != "" {
+		prioritymap.Append(statefulSetBuilder.envMap, corev1.EnvVar{Name: consts.EnvDTNetworkZone, Value: nz})
 	}
 
 	prioritymap.Append(statefulSetBuilder.envMap, statefulSetBuilder.capability.Properties().Env, prioritymap.WithPriority(customEnvPriority))

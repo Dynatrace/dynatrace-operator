@@ -394,3 +394,37 @@ func TestHasPlatformToken(t *testing.T) {
 		assert.True(t, dk.HasPlatformToken())
 	})
 }
+
+func TestNetworkZone(t *testing.T) {
+	t.Run("empty for nil DynaKube", func(t *testing.T) {
+		var dk *DynaKube
+
+		assert.Empty(t, dk.NetworkZone())
+	})
+
+	t.Run("empty if nothing is set", func(t *testing.T) {
+		assert.Empty(t, (&DynaKube{}).NetworkZone())
+		assert.Empty(t, (&DynaKube{Spec: DynaKubeSpec{OperatorManagedNetworkZone: &OperatorManagedNetworkZone{}}}).NetworkZone())
+	})
+
+	t.Run("user-managed zone", func(t *testing.T) {
+		dk := &DynaKube{Spec: DynaKubeSpec{NetworkZone: "user-zone"}}
+
+		assert.Equal(t, "user-zone", dk.NetworkZone())
+	})
+
+	t.Run("operator-managed zone", func(t *testing.T) {
+		dk := &DynaKube{Spec: DynaKubeSpec{OperatorManagedNetworkZone: &OperatorManagedNetworkZone{ID: "k8s-uid"}}}
+
+		assert.Equal(t, "k8s-uid", dk.NetworkZone())
+	})
+
+	t.Run("user-managed zone takes precedence", func(t *testing.T) {
+		dk := &DynaKube{Spec: DynaKubeSpec{
+			NetworkZone:                "user-zone",
+			OperatorManagedNetworkZone: &OperatorManagedNetworkZone{ID: "k8s-uid"},
+		}}
+
+		assert.Equal(t, "user-zone", dk.NetworkZone())
+	})
+}

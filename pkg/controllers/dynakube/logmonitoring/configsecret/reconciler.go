@@ -175,8 +175,8 @@ func (r *Reconciler) getSecretData(ctx context.Context, dk *dynakube.DynaKube) (
 		deploymentConfigContent[noProxyKey] = noProxy
 	}
 
-	if dk.Spec.NetworkZone != "" {
-		deploymentConfigContent[networkZoneKey] = dk.Spec.NetworkZone
+	if nz := dk.NetworkZone(); nz != "" {
+		deploymentConfigContent[networkZoneKey] = nz
 	}
 
 	keys := slices.Sorted(maps.Keys(deploymentConfigContent))
@@ -224,8 +224,8 @@ func AddAnnotations(source map[string]string, dk *dynakube.DynaKube) map[string]
 
 	annotation[TokenHashAnnotationKey] = dk.OneAgent().ConnectionInfo.TenantTokenHash
 
-	if dk.Spec.NetworkZone != "" {
-		annotation[NetworkZoneAnnotationKey] = dk.Spec.NetworkZone
+	if nz := dk.NetworkZone(); nz != "" {
+		annotation[NetworkZoneAnnotationKey] = nz
 	}
 
 	if dk.HasProxy() {

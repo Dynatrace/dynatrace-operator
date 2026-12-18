@@ -121,7 +121,12 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	err = defaulting.SetupWebhookWithManager(webhookManager)
+	clusterUID, err := system.GetUID(signalHandler, webhookManager.GetAPIReader())
+	if err != nil {
+		return err
+	}
+
+	err = defaulting.SetupWebhookWithManager(webhookManager, string(clusterUID))
 	if err != nil {
 		return err
 	}

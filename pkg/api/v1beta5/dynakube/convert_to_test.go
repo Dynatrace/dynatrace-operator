@@ -6,7 +6,6 @@ package dynakube
 import (
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	kspmlatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/kspm"
@@ -62,7 +61,7 @@ func TestConvertTo(t *testing.T) {
 		err := from.ConvertTo(&to)
 		require.NoError(t, err)
 
-		compareHostInjectSpec(t, *from.Spec.OneAgent.HostMonitoring, *to.Spec.OneAgent.HostMonitoring, to.RemovedFields())
+		compareHostInjectSpec(t, *from.Spec.OneAgent.HostMonitoring, *to.Spec.OneAgent.HostMonitoring, dynakubelatest.NewRemovedFields(to.Annotations))
 		compareBase(t, from, to)
 		assert.False(t, to.MetadataEnrichment().IsEnabled())
 	})
@@ -79,7 +78,7 @@ func TestConvertTo(t *testing.T) {
 		assert.Nil(t, to.Spec.OneAgent.CloudNativeFullStack)
 		assert.Nil(t, to.Spec.OneAgent.ApplicationMonitoring)
 		assert.Nil(t, to.Spec.OneAgent.HostMonitoring)
-		compareHostInjectSpec(t, *from.Spec.OneAgent.ClassicFullStack, *to.Spec.OneAgent.ClassicFullStack, to.RemovedFields())
+		compareHostInjectSpec(t, *from.Spec.OneAgent.ClassicFullStack, *to.Spec.OneAgent.ClassicFullStack, dynakubelatest.NewRemovedFields(to.Annotations))
 		compareBase(t, from, to)
 		assert.False(t, to.MetadataEnrichment().IsEnabled())
 	})
@@ -96,7 +95,7 @@ func TestConvertTo(t *testing.T) {
 		assert.Nil(t, to.Spec.OneAgent.ClassicFullStack)
 		assert.Nil(t, to.Spec.OneAgent.ApplicationMonitoring)
 		assert.Nil(t, to.Spec.OneAgent.HostMonitoring)
-		compareCloudNativeSpec(t, *from.Spec.OneAgent.CloudNativeFullStack, *to.Spec.OneAgent.CloudNativeFullStack, to.RemovedFields())
+		compareCloudNativeSpec(t, *from.Spec.OneAgent.CloudNativeFullStack, *to.Spec.OneAgent.CloudNativeFullStack, dynakubelatest.NewRemovedFields(to.Annotations))
 		compareBase(t, from, to)
 	})
 
@@ -218,7 +217,7 @@ func TestConvertTo(t *testing.T) {
 
 		assert.NotEmpty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.NotEmpty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
-		assert.Contains(t, to.Annotations, conversion.DefaultOTelColImageKey)
+		assert.Contains(t, to.Annotations, dynakubelatest.DefaultOTelColImageKey)
 
 		compareBase(t, from, to)
 	})
@@ -239,7 +238,7 @@ func TestConvertTo(t *testing.T) {
 		assert.NotEmpty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.NotEmpty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
 		assert.Equal(t, corev1.PullPolicy("Always"), to.Spec.Templates.OpenTelemetryCollector.ImageRef.PullPolicy)
-		assert.Contains(t, to.Annotations, conversion.DefaultOTelColImageKey)
+		assert.Contains(t, to.Annotations, dynakubelatest.DefaultOTelColImageKey)
 
 		compareBase(t, from, to)
 	})
@@ -259,7 +258,7 @@ func TestConvertTo(t *testing.T) {
 
 		assert.NotEqual(t, "user-supplied-repo", to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.NotEmpty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
-		assert.Contains(t, to.Annotations, conversion.DefaultOTelColImageKey)
+		assert.Contains(t, to.Annotations, dynakubelatest.DefaultOTelColImageKey)
 
 		compareBase(t, from, to)
 	})
@@ -279,7 +278,7 @@ func TestConvertTo(t *testing.T) {
 
 		assert.Equal(t, "user-supplied-repo", to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.Equal(t, "user-tag", to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
-		assert.NotContains(t, to.Annotations, conversion.DefaultOTelColImageKey)
+		assert.NotContains(t, to.Annotations, dynakubelatest.DefaultOTelColImageKey)
 
 		compareBase(t, from, to)
 	})
@@ -303,7 +302,7 @@ func TestConvertTo(t *testing.T) {
 		from.Spec.TelemetryIngest = nil
 		from.Spec.Templates.OpenTelemetryCollector.ImageRef = types.ImageRef{Repository: "user-supplied-repo", Tag: "user-tag"}
 		// Simulate a stale marker left behind by a previous conversion (e.g. from the removed prometheus path).
-		from.Annotations[conversion.DefaultOTelColImageKey] = "true"
+		from.Annotations[dynakubelatest.DefaultOTelColImageKey] = "true"
 
 		to := dynakubelatest.DynaKube{}
 
@@ -312,7 +311,7 @@ func TestConvertTo(t *testing.T) {
 
 		assert.Equal(t, "user-supplied-repo", to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.Equal(t, "user-tag", to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
-		assert.NotContains(t, to.Annotations, conversion.DefaultOTelColImageKey)
+		assert.NotContains(t, to.Annotations, dynakubelatest.DefaultOTelColImageKey)
 
 		compareBase(t, from, to)
 	})

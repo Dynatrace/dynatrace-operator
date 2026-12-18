@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
@@ -39,16 +38,6 @@ func (dk *DynaKube) HasPlatformToken() bool {
 	return ptr.Deref(dk.Status.APIToken.Platform, false)
 }
 
-func (dk *DynaKube) RemovedFields() *conversion.RemovedFields {
-	if dk.Annotations == nil {
-		// Set this value here instead of in the conversion package to prevent having to use a pointer to map.
-		// Pointer to map is the only way to initialize a nil map function argument.
-		dk.Annotations = make(map[string]string)
-	}
-
-	return conversion.NewRemovedFields(dk.Annotations)
-}
-
 // APIURL returns the API URL that the operator and its components should communicate with.
 //
 // The returned value is normalized to its 2nd gen equivalent: a 3rd gen URL (*.apps.*) is
@@ -58,6 +47,24 @@ func (dk *DynaKube) RemovedFields() *conversion.RemovedFields {
 // (e.g. validation).
 func (dk *DynaKube) APIURL() string {
 	return dtapiurl.ToSecondGen(dk.Spec.APIURL)
+}
+
+// NetworkZone returns the network zone that is actually in use: the user-managed spec.networkZone if set,
+// otherwise the ID of the spec.operatorManagedNetworkZone. It is empty if neither is set, or if dk is nil.
+func (dk *DynaKube) NetworkZone() string {
+	if dk == nil {
+		return ""
+	}
+
+	if dk.Spec.NetworkZone != "" {
+		return dk.Spec.NetworkZone
+	}
+
+	if dk.Spec.OperatorManagedNetworkZone != nil {
+		return dk.Spec.OperatorManagedNetworkZone.ID
+	}
+
+	return ""
 }
 
 func (dk *DynaKube) Conditions() *[]metav1.Condition { return &dk.Status.Conditions }

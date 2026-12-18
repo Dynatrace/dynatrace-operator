@@ -4,7 +4,6 @@
 package dynakube
 
 import (
-	dkconversion "github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	activegatelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	extensionslatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/extensions"
@@ -42,12 +41,14 @@ func (src *DynaKube) ConvertTo(dstRaw conversion.Hub) error {
 func (src *DynaKube) toBase(dst *dynakubelatest.DynaKube) {
 	// DeepCopy, so the annotation changes below don't leak into src (the maps would be shared otherwise)
 	dst.ObjectMeta = *src.ObjectMeta.DeepCopy()
+	if dst.Annotations == nil {
+		// the removed fields are stored in the annotations
+		dst.Annotations = map[string]string{}
+	}
 
 	// restore the fields that don't exist in this version from the annotations
-	addedFields := dkconversion.NewAddedFields(dst.Annotations)
-	if mode := addedFields.NetworkZoneFallbackMode.Get(); mode != nil {
-		dst.Spec.NetworkZoneFallbackMode = dynakubelatest.NZFallbackMode(*mode)
-	}
+	addedFields := dynakubelatest.NewAddedFields(dst.Annotations)
+	dst.Spec.OperatorManagedNetworkZone = addedFields.OperatorManagedNetworkZone.Get()
 
 	addedFields.Cleanup()
 
@@ -88,11 +89,11 @@ func (src *DynaKube) toOneAgentSpec(dst *dynakubelatest.DynaKube) { //nolint:dup
 	switch {
 	case src.OneAgent().IsClassicFullStackMode():
 		dst.Spec.OneAgent.ClassicFullStack = toHostInjectSpec(*src.Spec.OneAgent.ClassicFullStack)
-		dst.RemovedFields().AutoUpdate.Set(src.Spec.OneAgent.ClassicFullStack.AutoUpdate) //nolint:staticcheck
+		dynakubelatest.NewRemovedFields(dst.Annotations).AutoUpdate.Set(src.Spec.OneAgent.ClassicFullStack.AutoUpdate) //nolint:staticcheck
 	case src.OneAgent().IsCloudNativeFullstackMode():
 		dst.Spec.OneAgent.CloudNativeFullStack = &oneagentlatest.CloudNativeFullStackSpec{}
 		dst.Spec.OneAgent.CloudNativeFullStack.HostInjectSpec = *toHostInjectSpec(src.Spec.OneAgent.CloudNativeFullStack.HostInjectSpec)
-		dst.RemovedFields().AutoUpdate.Set(src.Spec.OneAgent.CloudNativeFullStack.AutoUpdate) //nolint:staticcheck
+		dynakubelatest.NewRemovedFields(dst.Annotations).AutoUpdate.Set(src.Spec.OneAgent.CloudNativeFullStack.AutoUpdate) //nolint:staticcheck
 		dst.Spec.OneAgent.CloudNativeFullStack.AppInjectionSpec = *toAppInjectSpec(src.Spec.OneAgent.CloudNativeFullStack.AppInjectionSpec)
 	case src.OneAgent().IsApplicationMonitoringMode():
 		dst.Spec.OneAgent.ApplicationMonitoring = &oneagentlatest.ApplicationMonitoringSpec{}
@@ -100,7 +101,7 @@ func (src *DynaKube) toOneAgentSpec(dst *dynakubelatest.DynaKube) { //nolint:dup
 		dst.Spec.OneAgent.ApplicationMonitoring.AppInjectionSpec = *toAppInjectSpec(src.Spec.OneAgent.ApplicationMonitoring.AppInjectionSpec)
 	case src.OneAgent().IsHostMonitoringMode():
 		dst.Spec.OneAgent.HostMonitoring = toHostInjectSpec(*src.Spec.OneAgent.HostMonitoring)
-		dst.RemovedFields().AutoUpdate.Set(src.Spec.OneAgent.HostMonitoring.AutoUpdate) //nolint:staticcheck
+		dynakubelatest.NewRemovedFields(dst.Annotations).AutoUpdate.Set(src.Spec.OneAgent.HostMonitoring.AutoUpdate) //nolint:staticcheck
 	}
 
 	dst.Spec.OneAgent.HostGroup = src.Spec.OneAgent.HostGroup
@@ -164,11 +165,11 @@ func toOpenTelemetryCollectorTemplate(dk *dynakubelatest.DynaKube, src OpenTelem
 		dst.ImageRef.Repository = "public.ecr.aws/dynatrace/dynatrace-otel-collector"
 		dst.ImageRef.Tag = "latest"
 
-		dk.RemovedFields().DefaultOTelColImage.Set(new(true))
+		dynakubelatest.NewRemovedFields(dk.Annotations).DefaultOTelColImage.Set(new(true))
 	} else {
 		// Drop any stale marker so we never signal a defaulted image when the image
 		// is user-set or telemetry is disabled; otherwise ConvertFrom would wipe it.
-		dk.RemovedFields().DefaultOTelColImage.Set(nil)
+		dynakubelatest.NewRemovedFields(dk.Annotations).DefaultOTelColImage.Set(nil)
 	}
 
 	dst.TLSRefName = src.TLSRefName //nolint:staticcheck // SA1019: deprecated field still converted to avoid data loss
