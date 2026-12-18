@@ -1514,7 +1514,7 @@ func waitAndAssertEvent(t *testing.T, clt client.Client, namespace string, reaso
 		assert.Fail(c, "expected event not found")
 	}, 15*time.Second, 100*time.Millisecond)
 
-	assert.Lessf(t, len(ev.Message), 128,
-		"event %s message is longer than 128 characters. It will not get published.", ev.Name,
+	assert.LessOrEqualf(t, len(ev.Action), 128,
+		"event %s action is longer than 128 characters. It will not get published.", ev.Name,
 	)
 }
