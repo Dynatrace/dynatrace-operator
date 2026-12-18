@@ -167,6 +167,10 @@ func TestSerialization(t *testing.T) {
 			assert.YAMLEq(t, string(wantData), string(gotData))
 		})
 	}
+
+	t.Run("self-monitoring volume types", func(t *testing.T) {
+		testSelfMonitoringVolumeTypes(t, clt)
+	})
 }
 
 // stripServerManagedFields removes the non-deterministic metadata the API server

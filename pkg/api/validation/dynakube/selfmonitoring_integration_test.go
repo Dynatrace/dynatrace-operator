@@ -6,7 +6,6 @@ package validation_test
 import (
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -14,11 +13,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// TestSelfMonitoringVolumeTypes checks against the real CRD that volume types outside of the
+// testSelfMonitoringVolumeTypes checks against the real CRD that volume types outside of the
 // Pod Security Admission "restricted" profile, like hostPath, can't end up in the self-monitoring pod.
-func TestSelfMonitoringVolumeTypes(t *testing.T) {
-	clt := integrationtests.SetupTestEnvironment(t)
-
+// It reuses the environment of TestSerialization to avoid starting another API server.
+func testSelfMonitoringVolumeTypes(t *testing.T, clt client.Client) {
 	tests := []struct {
 		name    string
 		volume  map[string]any
