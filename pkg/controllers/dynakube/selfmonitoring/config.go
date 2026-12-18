@@ -18,7 +18,6 @@ import (
 // Component and pipeline IDs are typed constants so that MustNewID validates the names
 // at program start, and the string representations derive from a single source.
 var (
-	otlpID          = component.MustNewID("otlp")
 	renameID        = component.MustNewIDWithName("transform", "selfmon_rename")
 	k8sAttributesID = component.MustNewID("k8s_attributes")
 	transformID     = component.MustNewID("transform")
