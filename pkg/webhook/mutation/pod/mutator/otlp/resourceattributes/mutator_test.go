@@ -6,7 +6,6 @@ package resourceattributes
 import (
 	"encoding/json"
 	"maps"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -379,13 +378,25 @@ func Test_Mutator_EncodesAttributeValues(t *testing.T) {
 		{
 			name:        "cluster name with special chars",
 			clusterName: "bh-eks-test1 with space=equals,comma",
-			expected:    "k8s.cluster.name=" + url.QueryEscape("bh-eks-test1 with space=equals,comma"),
+			expected:    "k8s.cluster.name=bh-eks-test1%20with%20space%3Dequals%2Ccomma",
 		},
 		{
 			name:        "env ref in pod annotation value",
 			clusterName: "cluster-name",
 			annotations: map[string]string{"metadata.dynatrace.com/booom": "$(DT_API_TOKEN)"},
-			expected:    "booom=" + url.QueryEscape("$(DT_API_TOKEN)"),
+			expected:    "booom=%24%28DT_API_TOKEN%29",
+		},
+		{
+			name:        "space and plus in pod annotation value",
+			clusterName: "cluster-name",
+			annotations: map[string]string{"metadata.dynatrace.com/quoted": `Hello my "foobar" friend +1`},
+			expected:    "quoted=Hello%20my%20%22foobar%22%20friend%20%2B1",
+		},
+		{
+			name:        "percent sequence in pod annotation value is not decoded",
+			clusterName: "cluster-name",
+			annotations: map[string]string{"metadata.dynatrace.com/percent": "a%41b%20c"},
+			expected:    "percent=a%2541b%2520c",
 		},
 	}
 
@@ -411,6 +422,70 @@ func Test_Mutator_EncodesAttributeValues(t *testing.T) {
 			assert.Contains(t, resourceAttributes, tt.expected)
 		})
 	}
+}
+
+func Test_Mutator_KeepsExistingResourceAttributes(t *testing.T) {
+	_ = appsv1.AddToScheme(scheme.Scheme)
+	_ = corev1.AddToScheme(scheme.Scheme)
+
+	dk := &latestdynakube.DynaKube{
+		Spec: latestdynakube.DynaKubeSpec{
+			ResourceAttributes: map[string]string{
+				"dk.space":   "a b",
+				"dk.percent": "a%41b",
+				"collision":  "from dynakube",
+			},
+		},
+	}
+	dk.Status.KubeSystemUUID = "cluster-uid"
+	dk.Status.KubernetesClusterName = "cluster-name"
+
+	existing := "env.plus=a+b,env.space=a%20b,env.ref=n-$(MY_VAR),collision=from%20env"
+
+	mutate := func(t *testing.T, pod *corev1.Pod) []string {
+		t.Helper()
+
+		client := fake.NewClientBuilder().WithScheme(scheme.Scheme).Build()
+		req := dtwebhook.NewMutationRequest(t.Context(), &corev1.Namespace{Name: "ns"}, nil, pod, dk)
+		require.NoError(t, New(client).Mutate(req))
+
+		env := k8senv.Find(pod.Spec.Containers[0].Env, OTelResourceAttributesEnv)
+		require.NotNil(t, env, "OTEL_RESOURCE_ATTRIBUTES must be set")
+
+		return slices.Sorted(strings.SplitSeq(env.Value, ","))
+	}
+
+	pod := &corev1.Pod{
+		Name: "pod1", Namespace: "ns",
+		Spec: corev1.PodSpec{Containers: []corev1.Container{{
+			Name: "c1",
+			Env:  []corev1.EnvVar{{Name: OTelResourceAttributesEnv, Value: existing}},
+		}}},
+	}
+
+	t.Run("existing values are passed through unchanged, dynakube values are encoded", func(t *testing.T) {
+		attrs := mutate(t, pod)
+
+		assert.Subset(t, attrs, []string{
+			"env.plus=a+b",
+			"env.space=a%20b",
+			"env.ref=n-$(MY_VAR)",
+			"collision=from%20env",
+			"dk.space=a%20b",
+			"dk.percent=a%2541b",
+		})
+		assert.NotContains(t, attrs, "collision=from%20dynakube")
+	})
+
+	t.Run("mutating the output again gives the same env value", func(t *testing.T) {
+		first := mutate(t, pod)
+		second := mutate(t, pod)
+
+		assert.Equal(t, first, second)
+		assert.Len(t, slices.DeleteFunc(slices.Clone(pod.Spec.Containers[0].Env), func(e corev1.EnvVar) bool {
+			return e.Name != OTelResourceAttributesEnv
+		}), 1)
+	})
 }
 
 // Abort mutation if owner reference cannot be resolved, be consistent with metadata mutator

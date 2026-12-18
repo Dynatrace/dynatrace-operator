@@ -30,7 +30,7 @@ func TestSanitizeValue(t *testing.T) {
 		{"K8S_NODE_NAME (allowlisted) => no changes", "$(K8S_NODE_NAME)", "$(K8S_NODE_NAME)"},
 		{"DT_API_TOKEN (not allowlisted) => encoded", "$(DT_API_TOKEN)", "%24%28DT_API_TOKEN%29"},
 		{"lowercase name (case-sensitive) => encoded", "$(k8s_podname)", "%24%28k8s_podname%29"},
-		{"whitespace inside parens => encoded", "$( K8S_PODNAME )", "%24%28+K8S_PODNAME+%29"},
+		{"whitespace inside parens => encoded", "$( K8S_PODNAME )", "%24%28%20K8S_PODNAME%20%29"},
 		{"chars before $(...) (not anchored) => encoded", "helloo$(K8S_PODNAME)", "helloo%24%28K8S_PODNAME%29"},
 		{"chars after $(...) (not anchored) => encoded", "$(K8S_PODNAME)byeee", "%24%28K8S_PODNAME%29byeee"},
 		{"nested reference => encoded", "$($(K8S_PODNAME))", "%24%28%24%28K8S_PODNAME%29%29"},
@@ -43,8 +43,12 @@ func TestSanitizeValue(t *testing.T) {
 		})
 	}
 
-	t.Run("spaces are encoded as +", func(t *testing.T) {
-		assert.Equal(t, "hello+world", sanitizeValue("hello world"))
+	t.Run("spaces are encoded as %20, not as + (+ is a literal character in OTel)", func(t *testing.T) {
+		assert.Equal(t, "hello%20world", sanitizeValue("hello world"))
+	})
+
+	t.Run("literal plus sign is encoded as %2B", func(t *testing.T) {
+		assert.Equal(t, "a%2Bb", sanitizeValue("a+b"))
 	})
 
 	t.Run("comma is encoded (would break key=value,key=value format)", func(t *testing.T) {
@@ -55,51 +59,25 @@ func TestSanitizeValue(t *testing.T) {
 		assert.Equal(t, "a%3Db", sanitizeValue("a=b"))
 	})
 
-	t.Run("already query-encoded value is idempotent", func(t *testing.T) {
-		// value that went through a previous sanitizeValue call must not be double-encoded
-		once := sanitizeValue("hello world / München")
-		twice := sanitizeValue(once)
-		assert.Equal(t, once, twice)
-	})
-
-	t.Run("value with %XX encoding is normalised and idempotent", func(t *testing.T) {
-		// %20 is a valid percent-encoded space; it gets normalised to + (QueryEscape form)
-		// and must not become %2520 on a second pass
-		normalised := sanitizeValue("hello%20world")
-		assert.Equal(t, "hello+world", normalised)
-		assert.Equal(t, normalised, sanitizeValue(normalised))
-	})
-
-	t.Run("percent sign with invalid sequence is encoded, not double-encoded", func(t *testing.T) {
-		// "100%" contains an incomplete percent sequence; url.QueryUnescape returns an error
-		// so we fall back to encoding the raw string: % becomes %25
-		assert.Equal(t, "100%25", sanitizeValue("100%"))
-	})
-
-	t.Run("percent sign mid-string with invalid sequence is encoded", func(t *testing.T) {
-		// "50%+off" - the % starts an invalid sequence (%+o is not a valid hex pair)
-		assert.Equal(t, "50%25%2Boff", sanitizeValue("50%+off"))
-	})
-
-	// Known caveat: a literal + is indistinguishable from a query-encoded space.
-	// url.QueryUnescape decodes + as space, so it gets re-encoded as + unchanged.
-	// This is acceptable because the OTEL SDK treats both + and %20 as a space anyway.
-	t.Run("literal plus sign is treated as an already-encoded space (known caveat)", func(t *testing.T) {
-		assert.Equal(t, "a+b", sanitizeValue("a+b"))
-	})
-
-	t.Run("already percent-encoded percent sign is idempotent", func(t *testing.T) {
-		// "%25" decodes to "%" which re-encodes to "%25" — stable fixed point
-		assert.Equal(t, "%25", sanitizeValue("%25"))
-		assert.Equal(t, "%25", sanitizeValue(sanitizeValue("%25")))
-	})
-
-	t.Run("unicode characters are percent-encoded", func(t *testing.T) {
-		encoded := sanitizeValue("München")
-		assert.NotEqual(t, "München", encoded)
-		// must be idempotent
-		assert.Equal(t, encoded, sanitizeValue(encoded))
-	})
+	encodeOnlyCases := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{"valid %XX sequence is not decoded", "a%41b%20c", "a%2541b%2520c"},
+		{"incomplete percent sequence", "100%", "100%25"},
+		{"invalid percent sequence followed by +", "50%+off", "50%25%2Boff"},
+		{"encoded percent sign is not decoded", "%25", "%2525"},
+		{"backslash and double quote", `C:\Program Files\agent "x"`, "C%3A%5CProgram%20Files%5Cagent%20%22x%22"},
+		{"slash", "v2/team_1", "v2%2Fteam_1"},
+		{"unreserved characters are kept", "a-b_c.d~e", "a-b_c.d~e"},
+		{"unicode characters", "München", "M%C3%BCnchen"},
+	}
+	for _, tc := range encodeOnlyCases {
+		t.Run("encode only: "+tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, sanitizeValue(tc.input))
+		})
+	}
 }
 
 func TestNewAttributesFromEnv(t *testing.T) {
