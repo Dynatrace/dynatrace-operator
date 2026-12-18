@@ -59,8 +59,9 @@ const (
 	// exportWindow covers the batch processor timeout (60s), so the OTLP data is flushed to the ActiveGate within it.
 	exportWindow = 90 * time.Second
 
-	// otlpLogsPayload is a minimal OTLP/HTTP JSON logs request.
-	otlpLogsPayload = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"e2e-release-telemetryingest"}}]},"scopeLogs":[{"logRecords":[{"severityText":"INFO","body":{"stringValue":"e2e release telemetryIngest"}}]}]}]}`
+	// otlpTracesPayload is a minimal OTLP/HTTP JSON traces request with one span.
+	// Traces are used instead of logs, because the e2e tenants have no log license.
+	otlpTracesPayload = `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"e2e-release-telemetryingest"}}]},"scopeSpans":[{"spans":[{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174","name":"e2e release telemetryIngest","kind":1,"startTimeUnixNano":"1700000000000000000","endTimeUnixNano":"1700000001000000000"}]}]}]}`
 )
 
 // Rollout of OTel collector when no ActiveGate is configured in the Dynakube
@@ -349,21 +350,21 @@ func checkOTelCollectorService(dk *dynakube.DynaKube) features.Func {
 	}
 }
 
-// assessOTLPIngest sends OTLP logs to the collector and checks that the collector exports them without errors.
+// assessOTLPIngest sends an OTLP trace to the collector and checks that the collector exports it without errors.
 func assessOTLPIngest(builder *features.FeatureBuilder, dk *dynakube.DynaKube) {
-	url := fmt.Sprintf("http://%s.%s:%d/v1/logs", dk.TelemetryIngest().GetServiceName(), dk.Namespace, otelcfg.OTLPReceiverHTTPPort)
+	url := fmt.Sprintf("http://%s.%s:%d/v1/traces", dk.TelemetryIngest().GetServiceName(), dk.Namespace, otelcfg.OTLPReceiverHTTPPort)
 	// Collectors of operator < 1.10 have no readiness probe, so the receiver may not listen yet when the pod is Ready.
 	// TODO: drop the curl retries once operator releases < 1.10 are no longer tested.
 	pod := curl.NewPod(otlpIngestPodName, dk.Namespace, url,
 		curl.WithArgs([]string{url, "--fail", "--verbose", "--max-time", "10",
 			"--retry", "12", "--retry-delay", "5", "--retry-connrefused",
-			"-H", "Content-Type: application/json", "--data", otlpLogsPayload}),
+			"-H", "Content-Type: application/json", "--data", otlpTracesPayload}),
 		curl.WithRestartPolicy(corev1.RestartPolicyNever),
 	)
 
 	builder.Assess("otel collector running without config errors", checkOTelCollectorRunning(dk))
-	builder.Assess("send OTLP logs to the collector", k8sobject.Create(pod))
-	builder.Assess("collector accepted OTLP logs", k8sobject.Eventually(pod.Name, pod.Namespace, func(p *corev1.Pod) bool {
+	builder.Assess("send OTLP trace to the collector", k8sobject.Create(pod))
+	builder.Assess("collector accepted OTLP trace", k8sobject.Eventually(pod.Name, pod.Namespace, func(p *corev1.Pod) bool {
 		return p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed
 	}))
 	builder.Assess("OTLP request succeeded", k8sobject.Expect(pod.Name, pod.Namespace, func(p *corev1.Pod) bool {
