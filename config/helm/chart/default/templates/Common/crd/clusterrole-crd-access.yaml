@@ -1,0 +1,52 @@
+# Copyright Dynatrace LLC
+# SPDX-License-Identifier: Apache-2.0
+
+# Purpose-built access roles for the Dynatrace CRDs.
+# They are intentionally NOT labeled for aggregation into the default admin/edit/view roles.
+# The CRs control privileged workloads and reference Secrets, so access must be granted explicitly by a cluster administrator,
+# for example, with a ClusterRoleBinding. See https://access.redhat.com/kb/7151302
+{{- range $crd := list "dynakubes" "edgeconnects" "prometheusmonitorings" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dynatrace-{{ $crd }}-read
+  labels:
+    {{- include "dynatrace-operator.operatorLabels" $ | nindent 4 }}
+rules:
+  - apiGroups:
+      - dynatrace.com
+    resources:
+      - {{ $crd }}
+      - {{ $crd }}/status
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dynatrace-{{ $crd }}-manage
+  labels:
+    {{- include "dynatrace-operator.operatorLabels" $ | nindent 4 }}
+rules:
+  - apiGroups:
+      - dynatrace.com
+    resources:
+      - {{ $crd }}
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - dynatrace.com
+    resources:
+      - {{ $crd }}/status
+    verbs:
+      - get
+{{- end }}

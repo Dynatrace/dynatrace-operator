@@ -127,3 +127,16 @@ The check blocks the push if the file breaks Red Hat's `release-config-schema.js
 - **A new OCP catalog from Red Hat** (e.g. `v5.1`) has to be added to `catalog_names` in the `ci.yaml` mapping of each FBC repo, usually to the template of the newest catalogs. Releases after that include it by themselves.
 - **Pipeline failures:** a pipeline task sometimes fails on the first run (1.11.0 in certified and marketplace). Comment `/pipeline restart operator-hosted-pipeline` on the PR.
 - **operatorhub.io approval gate:** a PR opened by a person hits a workflow approval gate there. Reopen it as `dt-team-kubernetes` (1.11.0: #9417, reopened as #9428).
+
+## Access to the Dynatrace CRDs (OLM v0 role aggregation)
+
+OLM v0 aggregates the permissions for the CRDs of an installed operator into the namespace `admin` and `edit` roles.
+The `DynaKube`, `EdgeConnect` and `PrometheusMonitoring` resources control privileged workloads (for example, the OneAgent DaemonSet) and reference Secrets,
+so they must only be managed by cluster administrators.
+See [CVE-2026-133354](https://access.redhat.com/kb/7151301) and the [remediation guidance](https://access.redhat.com/kb/7151302).
+
+- The chart ships purpose-built ClusterRoles (`dynatrace-<resource>-read` and `dynatrace-<resource>-manage`) in
+  [clusterrole-crd-access.yaml](../config/helm/chart/default/templates/Common/crd/clusterrole-crd-access.yaml).
+  They are deliberately not labeled for aggregation. Grant them explicitly with a (Cluster)RoleBinding.
+- The operator only watches and reconciles resources in its own namespace (see `createOptions` in [manager.go](../cmd/operator/manager.go)).
+  Resources created in other namespaces are ignored. Keep the operator namespace inaccessible to tenants.

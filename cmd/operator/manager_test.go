@@ -8,6 +8,7 @@ import (
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetControllerAddFuncs(t *testing.T) {
@@ -29,4 +30,14 @@ func TestGetControllerAddFuncs(t *testing.T) {
 
 		assert.Len(t, funcs, 4) // dk, ec, pm, tls
 	})
+}
+
+// The operator must only ever reconcile CRs in its own namespace.
+// Namespace admins and editors elsewhere must not be able to trigger reconciliation with the operator's privileges.
+// See https://access.redhat.com/kb/7151301
+func TestCreateOptionsRestrictsCacheToOperatorNamespace(t *testing.T) {
+	options := createOptions("dynatrace")
+
+	require.Len(t, options.Cache.DefaultNamespaces, 1)
+	assert.Contains(t, options.Cache.DefaultNamespaces, "dynatrace")
 }

@@ -1,0 +1,87 @@
+# Copyright Dynatrace LLC
+# SPDX-License-Identifier: Apache-2.0
+
+suite: test clusterroles for CRD access
+templates:
+  - Common/crd/clusterrole-crd-access.yaml
+tests:
+  - it: should render a read and a manage ClusterRole per CRD
+    asserts:
+      - hasDocuments:
+          count: 6
+      - equal:
+          path: metadata.name
+          value: dynatrace-dynakubes-read
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: dynatrace-dynakubes-manage
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: dynatrace-edgeconnects-read
+        documentIndex: 2
+      - equal:
+          path: metadata.name
+          value: dynatrace-edgeconnects-manage
+        documentIndex: 3
+      - equal:
+          path: metadata.name
+          value: dynatrace-prometheusmonitorings-read
+        documentIndex: 4
+      - equal:
+          path: metadata.name
+          value: dynatrace-prometheusmonitorings-manage
+        documentIndex: 5
+
+  - it: read role should only allow get, list and watch
+    documentIndex: 0
+    asserts:
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - dynatrace.com
+              resources:
+                - dynakubes
+                - dynakubes/status
+              verbs:
+                - get
+                - list
+                - watch
+
+  - it: manage role should allow writes on the CRD but not on status
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - dynatrace.com
+              resources:
+                - dynakubes
+              verbs:
+                - get
+                - list
+                - watch
+                - create
+                - update
+                - patch
+                - delete
+            - apiGroups:
+                - dynatrace.com
+              resources:
+                - dynakubes/status
+              verbs:
+                - get
+
+  - it: should never opt into role aggregation
+    asserts:
+      - notExists:
+          path: metadata.labels["rbac.authorization.k8s.io/aggregate-to-admin"]
+      - notExists:
+          path: metadata.labels["rbac.authorization.k8s.io/aggregate-to-edit"]
+      - notExists:
+          path: metadata.labels["rbac.authorization.k8s.io/aggregate-to-view"]
