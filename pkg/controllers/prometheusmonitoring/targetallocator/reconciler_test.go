@@ -247,7 +247,7 @@ func TestReconcileDeployment(t *testing.T) {
 		pm.Spec.TargetAllocator.Annotations = map[string]string{"custom": "annotation"}
 		pm.Spec.TargetAllocator.Labels = map[string]string{"custom": "label"}
 		pm.Spec.TargetAllocator.Args = []string{"--foo=bar"}
-		maxUnavailable := intstr.FromInt(0)
+		maxUnavailable := intstr.FromInt32(0)
 		pm.Spec.TargetAllocator.Strategy = appsv1.DeploymentStrategy{
 			RollingUpdate: &appsv1.RollingUpdateDeployment{MaxUnavailable: &maxUnavailable},
 		}

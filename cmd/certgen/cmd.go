@@ -4,6 +4,8 @@
 package certgen
 
 import (
+	"context"
+
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha2"
@@ -46,7 +48,7 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 
 	if crdCheck {
-		if err := checkCRDs(clt); err != nil {
+		if err := checkCRDs(cmd.Context(), clt); err != nil {
 			return err
 		}
 	} else {
@@ -56,10 +58,10 @@ func run(cmd *cobra.Command, args []string) error {
 	return certificates.InitReconcile(cmd.Context(), clt, k8senv.DefaultNamespace())
 }
 
-func checkCRDs(clt client.Client) error {
+func checkCRDs(ctx context.Context, clt client.Client) error {
 	gvk := latest.GroupVersion.WithKind("DynaKube")
 
-	_, err := clt.RESTMapper().RESTMapping(gvk.GroupKind(), gvk.Version)
+	_, err := clt.RESTMapper().RESTMappingWithContext(ctx, gvk.GroupKind(), gvk.Version)
 	if err != nil {
 		log.Info("missing expected CRD", "gvk", gvk)
 
@@ -69,7 +71,7 @@ func checkCRDs(clt client.Client) error {
 	if installconfig.GetModules().EdgeConnect {
 		gvk := v1alpha2.GroupVersion.WithKind("EdgeConnect")
 
-		_, err = clt.RESTMapper().RESTMapping(gvk.GroupKind(), gvk.Version)
+		_, err = clt.RESTMapper().RESTMappingWithContext(ctx, gvk.GroupKind(), gvk.Version)
 		if err != nil {
 			log.Info("missing expected CRD", "gvk", gvk)
 
