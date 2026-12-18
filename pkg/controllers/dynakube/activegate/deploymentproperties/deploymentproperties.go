@@ -24,6 +24,7 @@ func BuildContent(dk *dynakube.DynaKube) string {
 		sb.WriteString("[resource_attributes]\n")
 
 		for _, k := range keys {
+			// TODO(ICP-11991): escaping of '\' and '"' depends on how the ActiveGate parses this file (open question).
 			fmt.Fprintf(&sb, "%s = %s\n", k, attrs[k])
 		}
 	}

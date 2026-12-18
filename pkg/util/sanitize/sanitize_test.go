@@ -81,6 +81,8 @@ func Test_ResourceAttributeKey(t *testing.T) {
 		{input: "dots...", expected: "dots"},
 		{input: "///", expected: ""},
 		{input: "", expected: ""},
+		{input: "My.Key", expected: "My.Key"},
+		{input: "UPPER/Case", expected: "UPPER_Case"},
 	}
 
 	for _, tt := range tests {
