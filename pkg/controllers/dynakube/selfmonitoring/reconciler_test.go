@@ -82,12 +82,12 @@ func newTestTLSDynaKube() *dynakube.DynaKube {
 
 // newTestReconciler returns a Reconciler with a fake client that holds the operator root CA,
 // created the way the Operator does at startup.
-func newTestReconciler(objs ...client.Object) (*Reconciler, client.Client) {
+func newTestReconciler(t *testing.T, objs ...client.Object) (*Reconciler, client.Client) {
+	t.Helper()
+
 	c := fake.NewClient(objs...)
-	_, err := tls.NewController(c, testNamespace).Reconcile(context.Background(), reconcile.Request{})
-	if err != nil {
-		panic(err)
-	}
+	_, err := tls.NewController(c, testNamespace).Reconcile(t.Context(), reconcile.Request{})
+	require.NoError(t, err)
 
 	return NewReconciler(c, c, testNamespace), c
 }
@@ -117,7 +117,7 @@ func assertNotFound(t *testing.T, c client.Client, obj client.Object) {
 func TestReconcile(t *testing.T) {
 	t.Run("creates all managed objects owned by the DynaKube", func(t *testing.T) {
 		dk := newTestDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -137,7 +137,7 @@ func TestReconcile(t *testing.T) {
 
 	t.Run("service selects the collector pods", func(t *testing.T) {
 		dk := newTestDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -154,7 +154,7 @@ func TestReconcile(t *testing.T) {
 
 	t.Run("missing data ingest token surfaces token condition and deploys nothing", func(t *testing.T) {
 		dk := newTestDynaKube()
-		r, c := newTestReconciler(newTokenSecret(false))
+		r, c := newTestReconciler(t, newTokenSecret(false))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -173,7 +173,7 @@ func TestReconcile(t *testing.T) {
 
 	t.Run("missing token secret is an error", func(t *testing.T) {
 		dk := newTestDynaKube()
-		r, _ := newTestReconciler()
+		r, _ := newTestReconciler(t)
 
 		require.Error(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -188,7 +188,7 @@ func TestReconcile(t *testing.T) {
 		dk.Spec.SelfMonitoring.Image = ""
 		imgClient := imagemock.NewClient(t)
 		imgClient.EXPECT().GetComponentLatestInfo(mock.Anything, dtimage.OTelCollector, mock.Anything).Return(&dtimage.Info{URI: resolvedImage}, nil)
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), imgClient, dk))
 
@@ -255,7 +255,7 @@ func TestCleanup(t *testing.T) {
 
 	t.Run("removes all managed objects and the status once disabled", func(t *testing.T) {
 		dk := newTestDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 		require.NotNil(t, meta.FindStatusCondition(dk.Status.Conditions, dynakube.SelfMonitoringAvailable))
 
@@ -305,7 +305,7 @@ func TestReconcileConfigMap(t *testing.T) {
 	t.Run("default config", func(t *testing.T) {
 		dk := newTestDynaKube()
 		s := newTestScope(dk)
-		r, c := newTestReconciler()
+		r, c := newTestReconciler(t)
 
 		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
 
@@ -326,7 +326,7 @@ func TestReconcileConfigMap(t *testing.T) {
 		dk.Spec.TrustedCAs = "my-cas"
 		dk.Spec.ResourceAttributes = map[string]string{"team": "platform", "cost-center": "42"}
 		s := newTestScope(dk)
-		r, c := newTestReconciler()
+		r, c := newTestReconciler(t)
 
 		require.NoError(t, r.reconcileConfigMap(t.Context(), s))
 
@@ -338,7 +338,7 @@ func TestReconcileConfigMap(t *testing.T) {
 			dk := newTestDynaKube()
 			dk.Spec.TrustedCAs = "my-cas"
 			s := newTestScope(dk)
-			r, _ := newTestReconciler(&corev1.ConfigMap{
+			r, _ := newTestReconciler(t, &corev1.ConfigMap{
 				Name: "my-cas", Namespace: testNamespace,
 				Data: map[string]string{dynakube.TrustedCAKey: certs},
 			})
@@ -354,7 +354,7 @@ func TestReconcileConfigMap(t *testing.T) {
 
 func TestReconcileService(t *testing.T) {
 	t.Run("applies the spec", func(t *testing.T) {
-		r, c := newTestReconciler()
+		r, c := newTestReconciler(t)
 
 		require.NoError(t, r.reconcileService(t.Context(), newTestScope(newTestDynaKube())))
 
@@ -378,7 +378,7 @@ func TestReconcileDeployment(t *testing.T) {
 		dk.Status.KubernetesClusterName = "my-k8s-cluster"
 		s := newTestScope(dk)
 		s.ConfigMapHash = "deadbeef"
-		r, c := newTestReconciler()
+		r, c := newTestReconciler(t)
 
 		require.NoError(t, r.reconcileDeployment(t.Context(), s))
 
@@ -567,7 +567,7 @@ func TestTLS(t *testing.T) {
 
 	t.Run("automatic issues a server certificate owned by the DynaKube", func(t *testing.T) {
 		dk := newTestTLSDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -586,7 +586,7 @@ func TestTLS(t *testing.T) {
 
 	t.Run("config requires client certificates and the pod mounts the certificate", func(t *testing.T) {
 		dk := newTestTLSDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -602,7 +602,7 @@ func TestTLS(t *testing.T) {
 	t.Run("trusted CAs keep the exporter CA next to TLS", func(t *testing.T) {
 		dk := newTestTLSDynaKube()
 		dk.Spec.TrustedCAs = "my-cas"
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
@@ -622,7 +622,7 @@ func TestTLS(t *testing.T) {
 
 	t.Run("switching to off removes the certificate and the TLS config, switching back restores them", func(t *testing.T) {
 		dk := newTestTLSDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}))
@@ -657,7 +657,7 @@ func TestTLS(t *testing.T) {
 
 	t.Run("disabling self-monitoring removes the certificate", func(t *testing.T) {
 		dk := newTestTLSDynaKube()
-		r, c := newTestReconciler(newTokenSecret(true))
+		r, c := newTestReconciler(t, newTokenSecret(true))
 		require.NoError(t, r.Reconcile(t.Context(), nil, dk))
 
 		dk.Spec.SelfMonitoring = nil
