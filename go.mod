@@ -27,8 +27,8 @@ require (
 	golang.org/x/sys v0.51.0
 	google.golang.org/grpc v1.86.0
 	gopkg.in/yaml.v3 v3.0.1
-	istio.io/api v1.32.1
-	istio.io/client-go v1.32.1
+	istio.io/api v1.32.2
+	istio.io/client-go v1.32.2
 	k8s.io/api v0.38.0
 	k8s.io/apiextensions-api v0.38.0
 	k8s.io/apimachinery v0.38.0
