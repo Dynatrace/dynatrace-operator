@@ -13,8 +13,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
-	"go.opentelemetry.io/collector/service/extensions"
-	"go.opentelemetry.io/collector/service/pipelines"
 )
 
 // Component and pipeline IDs are typed constants so that MustNewID validates the names
@@ -58,64 +56,37 @@ type selfMonitoringConfigData struct {
 // There is no cumulative_to_delta processor on purpose: senders push delta temporality, which
 // keeps the collector stateless so any replica can receive data from any sender.
 func buildSelfMonitoringOTelConfig(data selfMonitoringConfigData) *otelcfg.Config {
-	cfg := &otelcfg.Config{
-		Receivers: map[component.ID]component.Config{
-			otlpID: map[string]any{
-				"protocols": map[string]any{
-					"http": otelcfg.ReceiverConfig(dynakube.SelfMonitoringOTLPHTTPPort, data.TLS),
-				},
-			},
+	b := otelcfg.NewBuilder().
+		OTLPReceiver("http", dynakube.SelfMonitoringOTLPHTTPPort, data.TLS)
+
+	b.Processor(memoryLimiterID, map[string]any{
+		"check_interval":         "1s",
+		"limit_percentage":       80,
+		"spike_limit_percentage": 20,
+	}, pipeline.SignalMetrics)
+	b.Processor(renameID, map[string]any{
+		"metric_statements": []map[string]any{
+			{"statements": []string{`replace_all_patterns(resource.attributes, "key", "_", ".")`}},
 		},
-		Processors: map[component.ID]component.Config{
-			memoryLimiterID: map[string]any{
-				"check_interval":         "1s",
-				"limit_percentage":       80,
-				"spike_limit_percentage": 20,
-			},
-			renameID: map[string]any{
-				"metric_statements": []map[string]any{
-					{"statements": []string{`replace_all_patterns(resource.attributes, "key", "_", ".")`}},
-				},
-			},
-			k8sAttributesID: buildK8sAttributesProcessor(data),
-			transformID:     buildTransformProcessor(),
-		},
-		Exporters: map[component.ID]component.Config{
-			otlpHTTPID: buildOTLPHTTPExporter(data),
-		},
-		Extensions: map[component.ID]component.Config{
-			healthCheckID: map[string]any{
-				"endpoint": "${env:MY_POD_IP}:13133",
-			},
-			bearerAuthID: map[string]any{
-				"filename": filepath.Join(consts.OTelTokenMountPath, tokenFileName),
-				"scheme":   "Api-Token",
-			},
-		},
-		Service: otelcfg.ServiceConfig{
-			Extensions: extensions.Config{healthCheckID, bearerAuthID},
-			Pipelines: pipelines.Config{
-				metricsSignalID: &pipelines.PipelineConfig{
-					Receivers: []component.ID{otlpID},
-					Processors: []component.ID{
-						memoryLimiterID,
-						renameID,
-						k8sAttributesID,
-						transformID,
-					},
-					Exporters: []component.ID{otlpHTTPID},
-				},
-			},
-		},
-	}
+	}, pipeline.SignalMetrics)
+	b.Processor(k8sAttributesID, buildK8sAttributesProcessor(data), pipeline.SignalMetrics)
+	b.Processor(transformID, buildTransformProcessor(), pipeline.SignalMetrics)
 
 	if len(data.ResourceAttributes) > 0 {
-		cfg.Processors[resourceAttrsID] = buildResourceAttributesProcessor(data.ResourceAttributes)
-		metrics := cfg.Service.Pipelines[metricsSignalID]
-		metrics.Processors = append(metrics.Processors, resourceAttrsID)
+		b.Processor(resourceAttrsID, buildResourceAttributesProcessor(data.ResourceAttributes), pipeline.SignalMetrics)
 	}
 
-	return cfg
+	b.Exporter(otlpHTTPID, buildOTLPHTTPExporter(data))
+
+	b.Extension(healthCheckID, map[string]any{
+		"endpoint": "${env:MY_POD_IP}:13133",
+	})
+	b.Extension(bearerAuthID, map[string]any{
+		"filename": filepath.Join(consts.OTelTokenMountPath, tokenFileName),
+		"scheme":   "Api-Token",
+	})
+
+	return b.Build(pipeline.SignalMetrics)
 }
 
 // buildResourceAttributesProcessor adds the DynaKube's resource attributes with action "insert" as
