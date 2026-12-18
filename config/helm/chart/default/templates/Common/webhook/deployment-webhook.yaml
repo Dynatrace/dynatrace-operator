@@ -61,6 +61,10 @@ spec:
             {{- include "dynatrace-operator.pull-secret-env" . | nindent 12 }}
             - name: WEBHOOK_PORT
               value: "{{ .Values.webhook.ports.server | default "8443" }}"
+            {{- if or .Values.olm .Values.webhook.validatingWebhook.requireClusterAccess }}
+            - name: DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS
+              value: "true"
+            {{- end }}
             - name: HEALTH_PROBE_BIND_ADDRESS
               value: ":{{ .Values.webhook.ports.healthProbe | default "10080" }}"
             - name: METRICS_BIND_ADDRESS

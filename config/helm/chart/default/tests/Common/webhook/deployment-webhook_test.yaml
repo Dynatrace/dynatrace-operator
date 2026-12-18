@@ -523,6 +523,8 @@ tests:
                         fieldPath: metadata.annotations['olm.operatorNamespace']
                   - name: WEBHOOK_PORT
                     value: "8443"
+                  - name: DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS
+                    value: "true"
                   - name: HEALTH_PROBE_BIND_ADDRESS
                     value: :10080
                   - name: METRICS_BIND_ADDRESS
@@ -956,3 +958,37 @@ tests:
       - isNull:
           path: spec.template.spec.dnsPolicy
 
+  - it: should require cluster-wide access to the custom resources on olm
+    set:
+      platform: openshift
+      olm: true
+      image: image-name
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS
+            value: "true"
+
+  - it: should require cluster-wide access to the custom resources if requireClusterAccess is set
+    set:
+      platform: kubernetes
+      image: image-name
+      webhook.validatingWebhook.requireClusterAccess: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS
+            value: "true"
+
+  - it: should not require cluster-wide access to the custom resources by default
+    set:
+      platform: kubernetes
+      image: image-name
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS
+            value: "true"

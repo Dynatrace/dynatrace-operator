@@ -37,6 +37,13 @@ rules:
       - list
       - watch
       - update
+  # check the permissions of the users creating or updating Dynatrace custom resources
+  - apiGroups:
+      - authorization.k8s.io
+    resources:
+      - subjectaccessreviews
+    verbs:
+      - create
   # metadata-enrichment workload owner lookup
   - apiGroups:
       - ""

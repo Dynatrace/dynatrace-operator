@@ -140,3 +140,17 @@ See [CVE-2026-133354](https://access.redhat.com/kb/7151301) and the [remediation
   They are deliberately not labeled for aggregation. Grant them explicitly with a (Cluster)RoleBinding.
 - The operator only watches and reconciles resources in its own namespace (see `createOptions` in [manager.go](../cmd/operator/manager.go)).
   Resources created in other namespaces are ignored. Keep the operator namespace inaccessible to tenants.
+- The validating webhook can additionally require a **cluster-wide** permission for creating or updating these resources
+  (see [access.go](../pkg/api/validation/access/access.go)). It sends a `SubjectAccessReview` without a namespace for the requester,
+  so permissions that only exist in a namespace, like those OLM aggregates into `admin` and `edit`, are not enough.
+  - It is always enabled when installed with OLM and can be enabled otherwise with `webhook.validatingWebhook.requireClusterAccess=true`
+    (sets `DT_WEBHOOK_REQUIRE_CLUSTER_ACCESS=true` on the webhook).
+  - Grant access with a `ClusterRoleBinding` to `dynatrace-<resource>-manage`. A `RoleBinding` is not sufficient.
+    This also applies to GitOps tooling that manages these resources.
+  - The service accounts `dynatrace-operator` and `dynatrace-crd-storage-migration` of the operator namespace are exempt.
+  - Deleting is not checked. Only the creation and update of resources is validated.
+  - This is a temporary measure until OLM stops aggregating the permissions of operators by default.
+- For non-OLM installs on Kubernetes 1.30+ (OpenShift 4.17+), the same restriction can be enforced by the API server instead of the webhook with a
+  [ValidatingAdmissionPolicy](../config/helm/chart/default/templates/Common/webhook/validatingadmissionpolicy.yaml),
+  enabled with `webhook.validatingAdmissionPolicy.enabled=true`. It uses the CEL `authorizer` without a namespace, so it has the same semantics and exemptions.
+  It is rejected together with `olm=true`, because OLM bundles can not contain admission policies. The webhook check is used for OLM.

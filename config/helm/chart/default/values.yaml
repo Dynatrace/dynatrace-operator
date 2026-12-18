@@ -116,6 +116,10 @@ webhook:
         internal.dynatrace.com/component: webhook
   validatingWebhook:
     timeoutSeconds: 10
+    # -- Only allow users with a cluster-wide permission on the Dynatrace custom resources (DynaKube, EdgeConnect, PrometheusMonitoring) to create or update them.
+    # Always enabled when installed with OLM, because OLM v0 role aggregation otherwise grants namespace admins and editors access to these resources.
+    # Grant access with a ClusterRoleBinding to the dynatrace-<resource>-manage ClusterRoles.
+    requireClusterAccess: false
   mutatingWebhook:
     failurePolicy: Ignore
     timeoutSeconds: 10

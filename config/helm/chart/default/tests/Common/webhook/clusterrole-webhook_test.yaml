@@ -58,6 +58,15 @@ tests:
           path: rules
           content:
             apiGroups:
+              - authorization.k8s.io
+            resources:
+              - subjectaccessreviews
+            verbs:
+              - create
+      - contains:
+          path: rules
+          content:
+            apiGroups:
               - ""
             resources:
               - replicationcontrollers
