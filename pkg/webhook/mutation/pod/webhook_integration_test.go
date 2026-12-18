@@ -4,11 +4,17 @@
 package pod_test
 
 import (
+	"context"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"io"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	podattr "github.com/Dynatrace/dynatrace-bootstrapper/cmd/k8sinit/configure/attributes/pod"
@@ -29,6 +35,7 @@ import (
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook"
 	podmutation "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/attributes"
+	podmutationevents "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/events"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/handler/otlp"
 	podmutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	metadatamutator "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator/metadata"
@@ -39,6 +46,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	admissionv1 "k8s.io/api/admission/v1"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -744,6 +752,8 @@ func TestWebhook(t *testing.T) { //nolint:revive // Function too long
 			)
 		})
 	})
+
+	testEvents(t, clt)
 }
 
 type metadataJSONTestCase struct {
@@ -1293,4 +1303,218 @@ func getOTLPExporterCertsSecret(namespace string) *corev1.Secret {
 			corev1.TLSCertKey: []byte("ag-cert-data"),
 		},
 	}
+}
+
+func testEvents(t *testing.T, clt client.Client) {
+	t.Run("Events", func(t *testing.T) {
+		t.Run("pod injecting event is published", func(t *testing.T) {
+			integrationtests.CreateDynakube(t, clt,
+				&dynakube.DynaKube{
+					Name: "dynakube", Namespace: testNamespace,
+					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
+				})
+			integrationtests.CreateKubernetesObject(t, clt, getBoostrapperSecret(testNamespace))
+			pod := createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.InjectEvent,
+				func(e *corev1.Event) bool {
+					return validateRelatedPodEvent(e, pod)
+				})
+		})
+		t.Run("pod updating event is published", func(t *testing.T) {
+			startReinvocationMutatingWebhook(t, t.Context(), clt)
+			integrationtests.CreateDynakube(t, clt,
+				&dynakube.DynaKube{
+					Name: "dynakube", Namespace: testNamespace,
+					Spec: dynakube.DynaKubeSpec{MetadataEnrichment: metadataenrichment.Spec{Enabled: new(true)}},
+				})
+			integrationtests.CreateKubernetesObject(t, clt, getBoostrapperSecret(testNamespace))
+
+			pod := createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.UpdatePodEvent,
+				func(e *corev1.Event) bool {
+					return validateRelatedPodEvent(e, pod)
+				},
+			)
+		})
+		t.Run("missing dynakube event is published", func(t *testing.T) {
+			createPod(t, clt, func(pod *corev1.Pod) {
+				pod.Name = fmt.Sprintf("pod-inject-test-%d", time.Now().UnixNano())
+				pod.Namespace = testNamespace
+				pod.Annotations = map[string]string{
+					"meta.v1": "some testing",
+				}
+			})
+
+			namespace := getNamespace(testNamespace)
+			waitAndAssertEvent(t, clt, testNamespace, podmutationevents.MissingDynakubeEvent,
+				func(e *corev1.Event) bool {
+					return e.InvolvedObject.Name == namespace.Labels[podmutator.InjectionInstanceLabel] &&
+						e.InvolvedObject.Namespace == testNamespace
+				},
+			)
+		})
+	})
+}
+
+// reinvocationHandler adds an extra container via admission patch to pod mutation calls.
+//
+// By adding this extra container it ensures the webhook gets called again, thus triggering the update pod event.
+func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	var review admissionv1.AdmissionReview
+	if err := json.Unmarshal(body, &review); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	if review.Request == nil {
+		http.Error(w, "missing admission request", http.StatusBadRequest)
+
+		return
+	}
+
+	var pod corev1.Pod
+	if err := json.Unmarshal(review.Request.Object.Raw, &pod); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	patch := []map[string]any{
+		{
+			"op":   "add",
+			"path": "/spec/containers/-",
+			"value": map[string]any{
+				"name":  "extra-container",
+				"image": "registry.k8s.io/pause:3.9",
+			},
+		},
+	}
+
+	patchBytes, err := json.Marshal(patch)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+
+		return
+	}
+
+	patchType := admissionv1.PatchTypeJSONPatch
+	review.Response = &admissionv1.AdmissionResponse{
+		UID:       review.Request.UID,
+		Allowed:   true,
+		Patch:     patchBytes,
+		PatchType: &patchType,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(review)
+}
+
+// startReinvocationMutatingWebhook starts the HTTP server and register as webhook to k8s API
+func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client client.Client) {
+	reinvocationWebhookName := "reinvocation-mutator.test.example.com"
+
+	server := httptest.NewTLSServer(http.HandlerFunc(reinvocationHandler))
+	t.Cleanup(server.Close)
+
+	caPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	})
+
+	cfg := &admissionregistrationv1.MutatingWebhookConfiguration{
+		Name: reinvocationWebhookName,
+		Webhooks: []admissionregistrationv1.MutatingWebhook{{
+			Name:                    reinvocationWebhookName,
+			AdmissionReviewVersions: []string{"v1"},
+			SideEffects:             new(admissionregistrationv1.SideEffectClassNone),
+			FailurePolicy:           new(admissionregistrationv1.Fail),
+			ReinvocationPolicy:      new(admissionregistrationv1.NeverReinvocationPolicy), // Ensures this webhook doesn't get called again and avoid an admission webhook call loop
+			TimeoutSeconds:          new(int32(5)),
+			ClientConfig: admissionregistrationv1.WebhookClientConfig{
+				URL:      new(server.URL + "/mutate"),
+				CABundle: caPEM,
+			},
+			Rules: []admissionregistrationv1.RuleWithOperations{{
+				Operations: []admissionregistrationv1.OperationType{
+					admissionregistrationv1.Create,
+				},
+				APIGroups:   []string{""},
+				APIVersions: []string{"v1"},
+				Resources:   []string{"pods"},
+				Scope:       new(admissionregistrationv1.NamespacedScope),
+			}},
+			NamespaceSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"kubernetes.io/metadata.name": testNamespace,
+				},
+			},
+		}},
+	}
+
+	if err := client.Create(ctx, cfg); err != nil {
+		t.Fatalf("registration of reinvocation mutating webhook failed: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = client.Delete(context.Background(), cfg)
+	})
+}
+
+func validateRelatedPodEvent(e *corev1.Event, pod *corev1.Pod) bool {
+	return e.Related != nil &&
+		e.Related.Name == pod.Name &&
+		e.Related.Namespace == pod.Namespace
+}
+
+func waitAndAssertEvent(t *testing.T, clt client.Client, namespace string, reason string, validateFn func(e *corev1.Event) bool) {
+	t.Helper()
+	var ev corev1.Event
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		events := &corev1.EventList{}
+
+		require.NoError(
+			c,
+			clt.List(
+				t.Context(),
+				events,
+				client.InNamespace(namespace),
+				client.MatchingFields{"reason": reason},
+			),
+		)
+
+		for i := range events.Items {
+			if validateFn(&events.Items[i]) {
+				ev = events.Items[i]
+
+				return // no errors -> assert passes
+			}
+		}
+		assert.Fail(c, "expected event not found")
+	}, 15*time.Second, 100*time.Millisecond)
+
+	assert.LessOrEqualf(t, len(ev.Action), 128,
+		"event %s action is longer than 128 characters. It will not get published.", ev.Name,
+	)
 }
