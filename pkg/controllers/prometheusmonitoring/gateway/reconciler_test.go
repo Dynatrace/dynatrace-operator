@@ -18,6 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
@@ -247,6 +248,18 @@ func TestReconcileConfigMap(t *testing.T) {
 	})
 }
 
+func getLeafUsages(t *testing.T, c client.Client, key client.ObjectKey) []x509.ExtKeyUsage {
+	t.Helper()
+
+	secret := &corev1.Secret{}
+	require.NoError(t, c.Get(t.Context(), key, secret))
+
+	leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
+	require.NoError(t, err)
+
+	return leaf.ExtKeyUsage
+}
+
 func TestReconcileTLSSecret(t *testing.T) {
 	secretKey := client.ObjectKey{Name: "pm-gateway-tls", Namespace: "dynatrace"}
 
@@ -265,12 +278,34 @@ func TestReconcileTLSSecret(t *testing.T) {
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{"pm-gateway", "pm-gateway.dynatrace", "pm-gateway.dynatrace.svc", "pm-gateway.dynatrace.svc.cluster.local"}, leaf.DNSNames)
-		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage, "the client usage is only needed to send telemetry to the self-monitoring collector")
 
 		caSecret := &corev1.Secret{}
 		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
 		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey])
 		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
+	})
+
+	t.Run("self-monitoring adds the client usage, toggling it re-issues the certificate", func(t *testing.T) {
+		pm := newTestPM("pm", "dynatrace")
+		c := newClientWithCA(t)
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
+		s := newTestScope(pm)
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, getLeafUsages(t, c, secretKey))
+		serverOnlyHash := s.TLSCertHash
+
+		s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, getLeafUsages(t, c, secretKey))
+		assert.NotEqual(t, serverOnlyHash, s.TLSCertHash)
+
+		s.DynaKube.Spec.SelfMonitoring = nil
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, getLeafUsages(t, c, secretKey))
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
@@ -295,7 +330,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 
 		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
 
-		assert.NotContains(t, mountNames(buildVolumeMounts(s)), prometheusmonitoring.TLSVolumeName)
+		assert.NotContains(t, mountNames(buildVolumeMounts(s)), consts.OTelTLSVolumeName)
 	})
 }
 
@@ -591,4 +626,37 @@ func TestProxyHashAnnotation(t *testing.T) {
 		require.NoError(t, mutateStatefulSet(sts, s))
 		assert.NotContains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
 	})
+}
+
+func TestCertHashAnnotation(t *testing.T) {
+	s := newTestScope(newTestPM("pm", "dynatrace"))
+	s.TLSCertHash = "cert-hash"
+	sts := &appsv1.StatefulSet{}
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.NotContains(t, sts.Spec.Template.Annotations, tls.CertHashAnnotation, "without self-monitoring a re-issued certificate is reloaded, no restart needed")
+
+	s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.Equal(t, "cert-hash", sts.Spec.Template.Annotations[tls.CertHashAnnotation], "the telemetry exporter loads the client certificate only at startup")
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	require.NoError(t, mutateStatefulSet(sts, s))
+	assert.NotContains(t, sts.Spec.Template.Annotations, tls.CertHashAnnotation, "the annotation is merged, so it has to be removed explicitly")
+}
+
+func TestSelfMonitoringTLS(t *testing.T) {
+	dk := &dynakube.DynaKube{Name: "dk", Spec: dynakube.DynaKubeSpec{SelfMonitoring: &dynakube.SelfMonitoringSpec{}}}
+
+	data := buildGatewayConfigData(dk)
+	assert.Equal(t, "https://dk-self-monitoring:4318", data.SelfMonitoringEndpoint)
+	assert.Equal(t, "/tls/auto/tls.crt", data.SelfMonitoringTLS.CertFile)
+
+	dk.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	data = buildGatewayConfigData(dk)
+	assert.Equal(t, "http://dk-self-monitoring:4318", data.SelfMonitoringEndpoint)
+	assert.Empty(t, data.SelfMonitoringTLS)
 }

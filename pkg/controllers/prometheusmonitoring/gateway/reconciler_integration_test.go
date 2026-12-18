@@ -11,6 +11,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/gateway"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
@@ -213,7 +214,7 @@ func runTLSOffPhase(t *testing.T, deps *lifecycleDeps) {
 	assert.True(t, k8serrors.IsNotFound(err))
 
 	for _, volume := range getStatefulSet(t, deps).Spec.Template.Spec.Volumes {
-		assert.NotEqual(t, prometheusmonitoring.TLSVolumeName, volume.Name)
+		assert.NotEqual(t, consts.OTelTLSVolumeName, volume.Name)
 	}
 }
 

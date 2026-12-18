@@ -14,10 +14,12 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -64,6 +66,7 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
+	TLSCertHash   string
 	Deployment    *appsv1.Deployment
 }
 
@@ -105,10 +108,17 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 
 	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelTargetAllocatorAppName, s.Spec.GetDeploymentName())
 
-	// The hash is not needed: the target allocator reloads a re-issued certificate and CA without a restart.
-	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+	ensure := issuer.EnsureServerCertSecret
+	if s.DynaKube.IsSelfMonitoringEnabled() {
+		ensure = issuer.EnsureServerClientCertSecret
+	}
+
+	hash, err := ensure(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	if err != nil {
 		return fmt.Errorf("ensure tls secret: %w", err)
 	}
+
+	s.TLSCertHash = hash
 
 	return nil
 }
@@ -186,9 +196,9 @@ func buildHTTPSConfig(dk *dynakube.DynaKube) *HTTPSConfig {
 	return &HTTPSConfig{
 		Enabled:         true,
 		ListenAddr:      ":8443",
-		TLSCertFilePath: filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
-		TLSKeyFilePath:  filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
-		CAFilePath:      filepath.Join(prometheusmonitoring.TLSMountPath, tls.CAKey),
+		TLSCertFilePath: filepath.Join(consts.OTelTLSMountPath, corev1.TLSCertKey),
+		TLSKeyFilePath:  filepath.Join(consts.OTelTLSMountPath, corev1.TLSPrivateKeyKey),
+		CAFilePath:      filepath.Join(consts.OTelTLSMountPath, tls.CAKey),
 	}
 }
 
@@ -268,6 +278,13 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
 
+	// The listener reloads a re-issued certificate, but the telemetry exporter loads it only at startup.
+	if s.DynaKube.IsTLSAutomatic() && s.DynaKube.IsSelfMonitoringEnabled() {
+		deploy.Spec.Template.Annotations[tls.CertHashAnnotation] = s.TLSCertHash
+	} else {
+		delete(deploy.Spec.Template.Annotations, tls.CertHashAnnotation)
+	}
+
 	if s.Spec.Replicas != nil {
 		deploy.Spec.Replicas = s.Spec.Replicas
 	}
@@ -292,14 +309,14 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) error {
 	deploy.Spec.Template.Spec.SecurityContext = &corev1.PodSecurityContext{FSGroup: new(int64(nonRootID))}
 	deploy.Spec.Template.Spec.Volumes = append(buildVolumes(s), s.Spec.Volumes.AsCoreV1()...)
 	deploy.Spec.Template.Spec.Containers = []corev1.Container{
-		buildContainer(s.Spec, s.Owner.Status.TargetAllocator.ResolvedImage, s.Owner.Namespace, buildVolumeMounts(s.DynaKube), k8scontainer.GetFirstInPodSpec(&deploy.Spec.Template.Spec)),
+		buildContainer(s.Spec, s.Owner.Status.TargetAllocator.ResolvedImage, buildEnv(s), buildVolumeMounts(s.DynaKube), k8scontainer.GetFirstInPodSpec(&deploy.Spec.Template.Spec)),
 	}
 
 	return nil
 }
 
 // Build the container for the target allocator. The created container should only cause an update if a mandated value changed.
-func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string, namespace string, mounts []corev1.VolumeMount, current corev1.Container) corev1.Container {
+func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string, env []corev1.EnvVar, mounts []corev1.VolumeMount, current corev1.Container) corev1.Container {
 	currentLivenessProbe := ptr.Deref(current.LivenessProbe, corev1.Probe{})
 	currentReadinessProbe := ptr.Deref(current.ReadinessProbe, corev1.Probe{})
 
@@ -307,8 +324,6 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 	if imagePullPolicy == "" {
 		imagePullPolicy = current.ImagePullPolicy
 	}
-
-	env := k8senv.AppendGoMemoryLimit([]corev1.EnvVar{{Name: "OTELCOL_NAMESPACE", Value: namespace}}, spec.Resources)
 
 	return corev1.Container{
 		Name:            prometheusmonitoring.TargetAllocatorContainerName,
@@ -372,7 +387,7 @@ func buildContainer(spec *prometheusmonitoring.TargetAllocator, imageURI string,
 func buildVolumes(s *reconcileScope) []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
-			Name: prometheusmonitoring.ConfigVolumeName,
+			Name: consts.OTelConfigVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name: s.Spec.GetDeploymentName(),
 				Items: []corev1.KeyToPath{
@@ -385,7 +400,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 	if s.DynaKube.IsTLSAutomatic() {
 		volumes = append(volumes, corev1.Volume{
-			Name: prometheusmonitoring.TLSVolumeName,
+			Name: consts.OTelTLSVolumeName,
 			Secret: &corev1.SecretVolumeSource{
 				SecretName: s.Spec.GetTLSSecretName(),
 				// Group-readable, the file holds the private key.
@@ -399,12 +414,34 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 func buildVolumeMounts(dk *dynakube.DynaKube) []corev1.VolumeMount {
 	mounts := []corev1.VolumeMount{
-		{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
+		{Name: consts.OTelConfigVolumeName, MountPath: consts.OTelConfigMountDir, ReadOnly: true},
 	}
 
 	if dk.IsTLSAutomatic() {
-		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+		mounts = append(mounts, corev1.VolumeMount{Name: consts.OTelTLSVolumeName, MountPath: consts.OTelTLSMountPath, ReadOnly: true})
 	}
 
 	return mounts
+}
+
+func buildEnv(s *reconcileScope) []corev1.EnvVar {
+	env := k8senv.AppendGoMemoryLimit([]corev1.EnvVar{{Name: "OTELCOL_NAMESPACE", Value: s.Owner.Namespace}}, s.Spec.Resources)
+
+	return append(env, buildTelemetryTLSEnv(s.DynaKube)...)
+}
+
+// buildTelemetryTLSEnv configures the TLS of the telemetry exporter. The target allocator does not apply the tls section
+// of its telemetry config to the otlp_http exporter, so the exporter falls back to the standard OTLP environment variables.
+func buildTelemetryTLSEnv(dk *dynakube.DynaKube) []corev1.EnvVar {
+	if !dk.IsSelfMonitoringEnabled() || !dk.IsTLSAutomatic() {
+		return nil
+	}
+
+	files := otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath, tls.CAKey)
+
+	return []corev1.EnvVar{
+		{Name: "OTEL_EXPORTER_OTLP_CERTIFICATE", Value: files.CAFile},
+		{Name: "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE", Value: files.CertFile},
+		{Name: "OTEL_EXPORTER_OTLP_CLIENT_KEY", Value: files.KeyFile},
+	}
 }

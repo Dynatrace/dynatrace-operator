@@ -15,6 +15,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
@@ -78,6 +79,7 @@ type reconcileScope struct {
 	AppLabels     *k8slabel.Labels
 	ImageClient   image.Client
 	ConfigMapHash string
+	TLSCertHash   string
 	StatefulSet   *appsv1.StatefulSet
 }
 
@@ -127,10 +129,17 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 
 	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
 
-	// The hash is not needed: the gateway reloads a re-issued certificate without a restart.
-	if _, err := issuer.EnsureServerCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName()); err != nil {
+	ensure := issuer.EnsureServerCertSecret
+	if s.DynaKube.IsSelfMonitoringEnabled() {
+		ensure = issuer.EnsureServerClientCertSecret
+	}
+
+	hash, err := ensure(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	if err != nil {
 		return fmt.Errorf("ensure tls secret: %w", err)
 	}
+
+	s.TLSCertHash = hash
 
 	return nil
 }
@@ -180,6 +189,7 @@ type gatewayConfigData struct {
 
 	// SelfMonitoringEndpoint is the OTLP/HTTP base URL the collector exports its own metrics to. Empty disables it.
 	SelfMonitoringEndpoint string
+	SelfMonitoringTLS      otelcfg.TelemetryTLS
 }
 
 // buildGatewayConfigData resolves the DynaKube-derived inputs to the relay.yaml template.
@@ -191,19 +201,23 @@ func buildGatewayConfigData(dk *dynakube.DynaKube) gatewayConfigData {
 
 	if dk.IsSelfMonitoringEnabled() {
 		data.SelfMonitoringEndpoint = dk.SelfMonitoringOTLPEndpoint()
+
+		if dk.IsTLSAutomatic() {
+			data.SelfMonitoringTLS = otelcfg.NewTelemetryTLS(consts.OTelTLSMountPath, tls.CAKey)
+		}
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, tls.TrustedCAsFileName)
+		data.CustomCAPath = filepath.Join(consts.OTelTrustedCAMountPath, tls.TrustedCAsFileName)
 	}
 
 	if dk.IsTLSAutomatic() {
 		data.TLS = otelcfg.ReceiverOpts{
-			CertFile:       filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSCertKey),
-			KeyFile:        filepath.Join(prometheusmonitoring.TLSMountPath, corev1.TLSPrivateKeyKey),
+			CertFile:       filepath.Join(consts.OTelTLSMountPath, corev1.TLSCertKey),
+			KeyFile:        filepath.Join(consts.OTelTLSMountPath, corev1.TLSPrivateKeyKey),
 			ReloadInterval: tlsReloadInterval,
 			// Only the scrapers, with a client certificate signed by the operator root CA, may send data.
-			ClientCAFile: filepath.Join(prometheusmonitoring.TLSMountPath, tls.CAKey),
+			ClientCAFile: filepath.Join(consts.OTelTLSMountPath, tls.CAKey),
 		}
 	}
 
@@ -264,6 +278,13 @@ func mutateStatefulSet(sts *appsv1.StatefulSet, s *reconcileScope) error {
 		sts.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
 	} else {
 		delete(sts.Spec.Template.Annotations, proxyHashAnnotation)
+	}
+
+	// The receiver reloads a re-issued certificate, but the collector's own telemetry exporter loads it only at startup.
+	if s.DynaKube.IsTLSAutomatic() && s.DynaKube.IsSelfMonitoringEnabled() {
+		sts.Spec.Template.Annotations[tls.CertHashAnnotation] = s.TLSCertHash
+	} else {
+		delete(sts.Spec.Template.Annotations, tls.CertHashAnnotation)
 	}
 
 	if s.Spec.Replicas != nil {
@@ -365,7 +386,7 @@ func buildArgs(s *reconcileScope) []string {
 	userArgs := s.Spec.SanitizedArgs()
 
 	args := make([]string, 0, 1+len(userArgs))
-	args = append(args, "--config="+filepath.Join(prometheusmonitoring.ConfigMountDir, relayConfigFile))
+	args = append(args, "--config="+filepath.Join(consts.OTelConfigMountDir, relayConfigFile))
 
 	return append(args, userArgs...)
 }
@@ -441,7 +462,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 	volumes := []corev1.Volume{
 		{
-			Name: prometheusmonitoring.ConfigVolumeName,
+			Name: consts.OTelConfigVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        s.Spec.GetStatefulSetName(),
 				Items:       []corev1.KeyToPath{{Key: gatewayConfigKey, Path: relayConfigFile}},
@@ -449,7 +470,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			},
 		},
 		{
-			Name: prometheusmonitoring.TokenVolumeName,
+			Name: consts.OTelTokenVolumeName,
 			Projected: &corev1.ProjectedVolumeSource{
 				// Group-readable, not world-readable: the pod's fsGroup grants read access to
 				// the container without exposing the file to any other UID.
@@ -470,7 +491,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 	if dk.Spec.TrustedCAs != "" {
 		volumes = append(volumes, corev1.Volume{
-			Name: prometheusmonitoring.CACertsVolumeName,
+			Name: consts.OTelCACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
 				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}},
@@ -481,7 +502,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 
 	if dk.IsTLSAutomatic() {
 		volumes = append(volumes, corev1.Volume{
-			Name: prometheusmonitoring.TLSVolumeName,
+			Name: consts.OTelTLSVolumeName,
 			Secret: &corev1.SecretVolumeSource{
 				SecretName: s.Spec.GetTLSSecretName(),
 				// Group-readable like the token, the file holds the private key.
@@ -497,16 +518,16 @@ func buildVolumeMounts(s *reconcileScope) []corev1.VolumeMount {
 	dk := s.DynaKube
 
 	mounts := []corev1.VolumeMount{
-		{Name: prometheusmonitoring.ConfigVolumeName, MountPath: prometheusmonitoring.ConfigMountDir, ReadOnly: true},
-		{Name: prometheusmonitoring.TokenVolumeName, MountPath: prometheusmonitoring.TokenMountPath, ReadOnly: true},
+		{Name: consts.OTelConfigVolumeName, MountPath: consts.OTelConfigMountDir, ReadOnly: true},
+		{Name: consts.OTelTokenVolumeName, MountPath: consts.OTelTokenMountPath, ReadOnly: true},
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.CACertsVolumeName, MountPath: prometheusmonitoring.TrustedCAMountPath, ReadOnly: true})
+		mounts = append(mounts, corev1.VolumeMount{Name: consts.OTelCACertsVolumeName, MountPath: consts.OTelTrustedCAMountPath, ReadOnly: true})
 	}
 
 	if dk.IsTLSAutomatic() {
-		mounts = append(mounts, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true})
+		mounts = append(mounts, corev1.VolumeMount{Name: consts.OTelTLSVolumeName, MountPath: consts.OTelTLSMountPath, ReadOnly: true})
 	}
 
 	return mounts

@@ -87,12 +87,18 @@ func (i *Issuer) EnsureServerCertSecret(ctx context.Context, owner client.Object
 	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageServerAuth)
 }
 
+// EnsureServerClientCertSecret is EnsureServerCertSecret for a certificate that is also valid as a client certificate,
+// for components that serve mTLS and call other mTLS servers.
+func (i *Issuer) EnsureServerClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
+	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth)
+}
+
 // EnsureClientCertSecret is EnsureServerCertSecret for a client certificate, the mTLS counterpart.
 func (i *Issuer) EnsureClientCertSecret(ctx context.Context, owner client.Object, secretName string) (string, error) {
 	return i.ensureCertSecret(ctx, owner, secretName, x509.ExtKeyUsageClientAuth)
 }
 
-func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, usage x509.ExtKeyUsage) (string, error) {
+func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secretName string, usages ...x509.ExtKeyUsage) (string, error) {
 	if owner == nil || owner.GetNamespace() == "" {
 		return "", errors.New("owner with a namespace is required to ensure a certificate secret")
 	}
@@ -127,7 +133,7 @@ func (i *Issuer) ensureCertSecret(ctx context.Context, owner client.Object, secr
 			return err
 		}
 
-		hash, reissued, err = i.mutate(secret, ca, dnsNames, usage, now)
+		hash, reissued, err = i.mutate(secret, ca, dnsNames, usages, now)
 
 		return err
 	})
@@ -156,7 +162,7 @@ func (i *Issuer) loadCA(ctx context.Context, now time.Time) (*certificates.CA, e
 }
 
 // mutate brings the secret to the desired state, the certificate is only re-issued if needed, so a valid secret stays unchanged.
-func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) (hash string, reissued bool, err error) {
+func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []string, usages []x509.ExtKeyUsage, now time.Time) (hash string, reissued bool, err error) {
 	// the type is immutable
 	if secret.ResourceVersion != "" && secret.Type != corev1.SecretTypeTLS {
 		return "", false, k8sobject.ErrRecreate
@@ -164,8 +170,8 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 
 	secret.Type = corev1.SecretTypeTLS
 
-	if needsReissue(secret, ca, dnsNames, usage, now) {
-		certPEM, keyPEM, err := ca.IssueCert(dnsNames, usage, now, certificates.ServerCertDuration)
+	if needsReissue(secret, ca, dnsNames, usages, now) {
+		certPEM, keyPEM, err := ca.IssueCert(dnsNames, usages, now, certificates.ServerCertDuration)
 		if err != nil {
 			return "", false, err
 		}
@@ -195,7 +201,7 @@ func (i *Issuer) mutate(secret *corev1.Secret, ca *certificates.CA, dnsNames []s
 	return hash, reissued, nil
 }
 
-func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []string, usage x509.ExtKeyUsage, now time.Time) bool {
+func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []string, usages []x509.ExtKeyUsage, now time.Time) bool {
 	if !bytes.Equal(existing.Data[CAKey], ca.CertPEM) {
 		return true
 	}
@@ -213,12 +219,17 @@ func needsReissue(existing *corev1.Secret, ca *certificates.CA, dnsNames []strin
 	want := slices.Compact(slices.Sorted(slices.Values(dnsNames)))
 	if leaf.Subject.CommonName != dnsNames[0] ||
 		!slices.Equal(slices.Sorted(slices.Values(leaf.DNSNames)), want) ||
-		!slices.Contains(leaf.ExtKeyUsage, usage) {
+		!slices.Equal(sortedUsages(leaf.ExtKeyUsage), sortedUsages(usages)) {
 		return true
 	}
 
 	// a leaf that is clamped to the CA validity can not be renewed any longer than it is
 	return now.Add(certificates.ServerCertRenewalThreshold).After(leaf.NotAfter) && leaf.NotAfter.Before(ca.Cert.NotAfter)
+}
+
+// sortedUsages is compared exactly, so a certificate does not keep a usage that is no longer requested.
+func sortedUsages(usages []x509.ExtKeyUsage) []x509.ExtKeyUsage {
+	return slices.Compact(slices.Sorted(slices.Values(usages)))
 }
 
 // computeHash computes the hash of the tls.crt and ca.crt entries of the given Secret data.

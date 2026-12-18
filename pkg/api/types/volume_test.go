@@ -4,6 +4,8 @@
 package types
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -71,4 +73,19 @@ func TestSpecsAsCoreV1(t *testing.T) {
 			{Name: "b", ConfigMap: &corev1.ConfigMapVolumeSource{}},
 		}, specs.AsCoreV1())
 	})
+}
+
+// Volume types that are not allowed by the Pod Security Admission "restricted" profile (e.g. hostPath) must never become part of AllowedVolumeSource.
+func TestAllowedVolumeSourceOnlyContainsRestrictedTypes(t *testing.T) {
+	allowed := []string{"configMap", "csi", "downwardAPI", "emptyDir", "ephemeral", "persistentVolumeClaim", "projected", "secret", "image"}
+
+	var fields []string
+
+	sourceType := reflect.TypeFor[AllowedVolumeSource]()
+	for field := range sourceType.Fields() {
+		fields = append(fields, strings.Split(field.Tag.Get("json"), ",")[0])
+	}
+
+	assert.ElementsMatch(t, allowed, fields)
+	assert.NotContains(t, fields, "hostPath")
 }
