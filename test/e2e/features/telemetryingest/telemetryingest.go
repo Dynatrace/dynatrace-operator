@@ -100,7 +100,8 @@ func WithReleasedOperator(t *testing.T, releaseTag string) features.Feature {
 	options := []componentDynakube.Option{
 		componentDynakube.WithName("telemetryingest-" + strings.ReplaceAll(releaseTag, ".", "-")),
 		componentDynakube.WithAPIURL(secretConfig.APIURL),
-		componentDynakube.WithTelemetryIngestEnabled(true),
+		// All protocols supported since 1.6, listed explicitly so newer protocols don't break older releases.
+		componentDynakube.WithTelemetryIngestEnabled(true, otelcfg.OTLPProtocol, otelcfg.JaegerProtocol, otelcfg.StatsdProtocol, otelcfg.ZipkinProtocol),
 		componentDynakube.WithOTelCollectorImageRef(t, collectorImage),
 	}
 

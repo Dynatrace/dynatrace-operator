@@ -73,6 +73,10 @@ test/e2e/no-csi:
 test/e2e/release:
 	$(GOTESTCMD) -timeout 120m ./test/e2e/scenarios/release $(SKIPCLEANUP)
 
+## Run telemetryIngest e2e tests with released operators only
+test/e2e/release/telemetryingest:
+	$(GOTESTCMD) -timeout 40m ./test/e2e/scenarios/release -run "^TestRelease_telemetryingest_" $(SKIPCLEANUP)
+
 ## Run deploy e2e test
 test/e2e/deploy:
 	$(GOTESTCMD) -timeout 60m ./test/e2e/scenarios/deploy $(SKIPCLEANUP)
