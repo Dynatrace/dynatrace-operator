@@ -10,6 +10,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/telemetryingest"
 	tokenupgrade "github.com/Dynatrace/dynatrace-operator/test/e2e/features/token/upgrade"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/upgrade"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
@@ -33,6 +34,7 @@ const (
 	releaseTag18  = "1.8.1"
 	releaseTag19  = "1.9.0"
 	releaseTag110 = "1.10.2"
+	releaseTag111 = "1.11.1"
 )
 
 func TestMain(m *testing.M) {
@@ -58,6 +60,10 @@ func TestMain(m *testing.M) {
 	})
 
 	os.Exit(testEnv.Run(m))
+}
+
+func TestRelease_operator_upgrade_111(t *testing.T) {
+	testEnv.Test(t, upgrade.Feature(t, releaseTag111))
 }
 
 func TestRelease_operator_upgrade_110(t *testing.T) {
@@ -86,4 +92,28 @@ func TestRelease_operator_upgrade_16(t *testing.T) {
 
 func TestRelease_platform_token_upgrade(t *testing.T) {
 	testEnv.Test(t, tokenupgrade.FromAPIToPlatformToken(t, releaseTag19))
+}
+
+func TestRelease_telemetryingest_111(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag111))
+}
+
+func TestRelease_telemetryingest_110(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag110))
+}
+
+func TestRelease_telemetryingest_19(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag19))
+}
+
+func TestRelease_telemetryingest_18(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag18))
+}
+
+func TestRelease_telemetryingest_17(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag17))
+}
+
+func TestRelease_telemetryingest_16(t *testing.T) {
+	testEnv.Test(t, telemetryingest.WithReleasedOperator(t, releaseTag16))
 }

@@ -57,6 +57,13 @@ func InstallWithoutSettingsScopes(builder *features.FeatureBuilder, secretConfig
 	install(builder, secretConfig.TokensWithoutSettingsScope(), dk)
 }
 
+// CleanupPreviousVersion registers the teardown of a previous version DynaKube and its tenant secret.
+// Use it when the installed operator doesn't serve the latest API version, e.g. a released operator.
+func CleanupPreviousVersion(builder *features.FeatureBuilder, prevDK *prevDynakube.DynaKube) {
+	builder.WithTeardown("dynakube deleted", helpers.SkipOnFailFast(remove(prevDK)))
+	builder.WithTeardown("deleted tenant secret", helpers.SkipOnFailFast(tenant.DeleteTenantSecret(prevDK.Name, prevDK.Namespace)))
+}
+
 func InstallPreviousVersion(builder *features.FeatureBuilder, level features.Level, secretConfig tenant.Secret, prevDK *prevDynakube.DynaKube) {
 	CreatePreviousVersion(builder, level, secretConfig.TokensWithSettingsScope(), prevDK)
 	VerifyStartupPreviousVersion(builder, level, prevDK)
@@ -278,7 +285,7 @@ func triggerReconciliation(dk *dynakube.DynaKube, waitForStatus bool) features.F
 	}
 }
 
-func remove(dk *dynakube.DynaKube) features.Func {
+func remove(dk k8s.Object) features.Func {
 	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
 		resources := envConfig.Client().Resources()
 
