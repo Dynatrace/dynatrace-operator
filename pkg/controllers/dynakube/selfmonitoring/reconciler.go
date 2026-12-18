@@ -5,14 +5,13 @@ package selfmonitoring
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
 	"strings"
 
+	"github.com/Dynatrace/dynatrace-operator/pkg/api"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
@@ -21,7 +20,9 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/condition"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/registry"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8scontainer"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -44,12 +45,11 @@ const (
 	// mounted as self-monitoring.yaml (see --config=/conf/self-monitoring.yaml on the container).
 	configKey            = "self-monitoring"
 	configFile           = "self-monitoring.yaml"
-	configHashAnnotation = "internal.operator.dynatrace.com/self-monitoring-config-hash"
+	configHashAnnotation = api.InternalFlagPrefix + "self-monitoring-config-hash"
+	proxyHashAnnotation  = api.InternalFlagPrefix + "self-monitoring-proxy-hash"
 
 	containerName = "self-monitoring"
 	componentName = "self-monitoring"
-
-	trustedCAFile = "rootca.pem"
 
 	otlpHTTPPortName = "otlp-http"
 
@@ -186,8 +186,16 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	checksum := sha256.Sum256([]byte(rendered))
-	s.ConfigMapHash = hex.EncodeToString(checksum[:])
+	// CA content is hashed too, so CA rotation rolls the pods.
+	trustedCAs, err := s.DynaKube.TrustedCAs(ctx, r.apiReader)
+	if err != nil && !k8serrors.IsNotFound(err) {
+		return err
+	}
+
+	s.ConfigMapHash, err = hasher.GenerateSecureHash([]any{rendered, trustedCAs})
+	if err != nil {
+		return fmt.Errorf("hash self-monitoring config: %w", err)
+	}
 
 	return nil
 }
@@ -200,7 +208,7 @@ func buildConfigData(dk *dynakube.DynaKube) selfMonitoringConfigData {
 	}
 
 	if dk.Spec.TrustedCAs != "" {
-		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, trustedCAFile)
+		data.CustomCAPath = filepath.Join(prometheusmonitoring.TrustedCAMountPath, tls.TrustedCAsFileName)
 	}
 
 	return data
@@ -254,6 +262,12 @@ func mutateDeployment(deploy *appsv1.Deployment, s *reconcileScope) {
 	// merge instead of replace to keep metadata applied by users or kubectl (e.g. restartedAt)
 	maps.Copy(deploy.Spec.Template.Annotations, s.Spec.Annotations)
 	deploy.Spec.Template.Annotations[configHashAnnotation] = s.ConfigMapHash
+
+	if s.DynaKube.HasProxy() {
+		deploy.Spec.Template.Annotations[proxyHashAnnotation] = s.DynaKube.Status.ProxyURLHash
+	} else {
+		delete(deploy.Spec.Template.Annotations, proxyHashAnnotation)
+	}
 
 	if s.Spec.Replicas != nil {
 		deploy.Spec.Replicas = s.Spec.Replicas
@@ -449,7 +463,7 @@ func buildVolumes(s *reconcileScope) []corev1.Volume {
 			Name: prometheusmonitoring.CACertsVolumeName,
 			ConfigMap: &corev1.ConfigMapVolumeSource{
 				Name:        dk.Spec.TrustedCAs,
-				Items:       []corev1.KeyToPath{{Key: "certs", Path: trustedCAFile}},
+				Items:       []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}},
 				DefaultMode: defaultMode,
 			},
 		})

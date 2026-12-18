@@ -84,6 +84,7 @@ var (
 		mutualExclusiveKubernetesMonitoring,
 		kubemonMutualExclusiveCustomPropertiesValue,
 		conflictingImageMode,
+		pullSecretReplicationFFNotAllowedWithoutCustomPullSecret,
 	}
 	validatorWarningFuncs = []validatorFunc{
 		missingActiveGateMemoryLimit,

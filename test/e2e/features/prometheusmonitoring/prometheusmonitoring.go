@@ -6,22 +6,36 @@
 package prometheusmonitoring
 
 import (
+	"context"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	pmapi "github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sdeployment"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sstatefulset"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/features/consts"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/operator"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/manifests"
 	k8sobject "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects"
+	e2edeployment "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8sdeployment"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/logs"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/registry"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/tenant"
+	"github.com/Dynatrace/dynatrace-operator/test/e2e/project"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/e2e-framework/klient/decoder"
+	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
@@ -29,7 +43,11 @@ const (
 	defaultTargetAllocatorRepo       = "public.ecr.aws/dynatrace/otel-target-allocator"
 	targetAllocatorImageEnvVar       = "E2E_TARGET_ALLOCATOR_IMAGE"
 	targetAllocatorImageDigestEnvVar = "E2E_TARGET_ALLOCATOR_IMAGE_DIGEST"
+
+	deniedFSAccessLogMessage = "dropping scrape config that references arbitrary file path"
 )
+
+var serviceMonitorFileRef = filepath.Join(project.TestDataDir(), "prometheusmonitoring/servicemonitor-file-ref.yaml")
 
 // e2eResources overrides the (large) CRD defaults so the components fit on small e2e clusters.
 func e2eResources() corev1.ResourceRequirements {
@@ -81,11 +99,20 @@ func Feature(t *testing.T) features.Feature {
 
 	builder.Assess("created PrometheusMonitoring", k8sobject.Create(pm))
 	builder.Assess("PrometheusMonitoring becomes ready", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
-	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("self-monitoring collector is ready", k8sobject.Expect(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
+
+	assessMTLS(builder, pm)
+
+	builder.Assess("target allocator denies file system access by default", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
+		return *pm.Spec.TargetAllocator.DenyFSAccessThroughSMs
+	}))
+	builder.Assess("created ServiceMonitor referencing a file", helpers.ToFeatureFunc(manifests.InstallFromFile(serviceMonitorFileRef, decoder.MutateNamespace(pm.Namespace)), true))
+	builder.Assess("target allocator denies the file reference", targetAllocatorLogsContain(pm, deniedFSAccessLogMessage))
+	builder.Assess("deleted ServiceMonitor", helpers.ToFeatureFunc(manifests.UninstallFromFile(serviceMonitorFileRef, decoder.MutateNamespace(pm.Namespace)), true))
 
 	var previousTargetAllocatorImage, previousScraperImage, previousGatewayImage string
 
@@ -100,9 +127,9 @@ func Feature(t *testing.T) features.Feature {
 	}))
 	builder.Assess("PrometheusMonitoring is deploying", waitForPhase(pm, status.Deploying))
 	builder.Assess("PrometheusMonitoring becomes ready after update", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready after update", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready after update", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready after update", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready after update", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready after update", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready after update", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
 	builder.Assess("resolved images changed", k8sobject.Expect(pm.Name, pm.Namespace, func(pm *pmapi.PrometheusMonitoring) bool {
 		return pm.Status.TargetAllocator.ResolvedImage != previousTargetAllocatorImage &&
@@ -154,15 +181,36 @@ func PublicRegistry(t *testing.T) features.Feature {
 
 	builder.Assess("created PrometheusMonitoring", k8sobject.Create(pm))
 	builder.Assess("PrometheusMonitoring becomes ready", waitForPhase(pm, status.Running))
-	builder.Assess("gateway is ready", k8sobject.Eventually(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
-	builder.Assess("scraper is ready", k8sobject.Eventually(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
-	builder.Assess("target allocator is ready", k8sobject.Eventually(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("gateway is ready", k8sobject.Expect(pm.Gateway().GetStatefulSetName(), pm.Namespace, k8sstatefulset.IsRolloutComplete))
+	builder.Assess("scraper is ready", k8sobject.Expect(pm.Scraper().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
+	builder.Assess("target allocator is ready", k8sobject.Expect(pm.TargetAllocator().GetDeploymentName(), pm.Namespace, k8sdeployment.IsRolloutComplete))
 
 	builder.Assess("self-monitoring collector is ready", k8sobject.Eventually(dk.SelfMonitoringName(), dk.Namespace, k8sdeployment.IsRolloutComplete))
 
 	builder.Teardown(k8sobject.Delete(pm))
 
 	return builder.Feature()
+}
+
+// targetAllocatorLogsContain waits until any target allocator pod has logged the expected message.
+func targetAllocatorLogsContain(pm *pmapi.PrometheusMonitoring, message string) features.Func {
+	return func(ctx context.Context, t *testing.T, envConfig *envconf.Config) context.Context {
+		key := client.ObjectKey{Name: pm.TargetAllocator().GetDeploymentName(), Namespace: pm.Namespace}
+
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			found := false
+
+			err := e2edeployment.NewQuery(ctx, envConfig.Client().Resources(), key).ForEachPod(func(pod *corev1.Pod) {
+				if strings.Contains(logs.ReadLog(ctx, t, envConfig, pod.Namespace, pod.Name, pmapi.TargetAllocatorContainerName), message) {
+					found = true
+				}
+			})
+			require.NoError(c, err)
+			assert.True(c, found, "target allocator did not log %q", message)
+		}, 2*time.Minute, 5*time.Second)
+
+		return ctx
+	}
 }
 
 func gatewayStatefulSet(pm *pmapi.PrometheusMonitoring) *appsv1.StatefulSet {

@@ -18,4 +18,5 @@ func TestScraper(t *testing.T) {
 	// visible on the PrometheusMonitoring it came from.
 	assert.Same(t, spec, scraper.ScraperSpec)
 	assert.Equal(t, "pm-scraper", scraper.GetDeploymentName())
+	assert.Equal(t, "pm-scraper-tls", scraper.GetTLSSecretName())
 }

@@ -19,7 +19,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/csi"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/components/webhook"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/kubernetes/objects/k8sdeployment"
-	"github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/platform"
+	e2eplatform "github.com/Dynatrace/dynatrace-operator/test/e2e/helpers/platform"
 	"github.com/Dynatrace/dynatrace-operator/test/e2e/project"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/klog/v2"
@@ -69,7 +69,7 @@ func InstallLocal(withCSI bool, extraOpts ...helm.Option) env.Func {
 		case os.Getenv("MANIFESTS") == "true":
 			warnExtraOptsIgnored("MANIFESTS", extraOpts)
 
-			p, err := platform.NewResolver().GetPlatform()
+			p, err := e2eplatform.NewResolver().GetPlatform()
 			if err != nil {
 				return ctx, err
 			}
@@ -110,7 +110,7 @@ func Uninstall(withCSI bool) env.Func {
 		case os.Getenv("OLM") == "true":
 			return ctx, execMakeCommand(rootDir, "bundle/cleanup")
 		case os.Getenv("MANIFESTS") == "true":
-			p, err := platform.NewResolver().GetPlatform()
+			p, err := e2eplatform.NewResolver().GetPlatform()
 			if err != nil {
 				return ctx, err
 			}
@@ -193,7 +193,7 @@ func execMakeCommand(rootDir, makeTarget string, envVariables ...string) error {
 func InstallViaHelm(releaseTag string, withCSI bool, extraOpts ...helm.Option) error {
 	manager := helm.New("''")
 
-	p, err := platform.NewResolver().GetPlatform()
+	p, err := e2eplatform.NewResolver().GetPlatform()
 	if err != nil {
 		return err
 	}
@@ -253,7 +253,7 @@ func UninstallViaManifests(platform string, withCSI bool) error {
 // InstallReleasedManifest downloads and applies operator manifests from a GitHub release.
 func InstallReleasedManifest(releaseTag string, withCSI bool) env.Func {
 	return func(ctx context.Context, envConfig *envconf.Config) (context.Context, error) {
-		p, err := platform.NewResolver().GetPlatform()
+		p, err := e2eplatform.NewResolver().GetPlatform()
 		if err != nil {
 			return ctx, err
 		}
@@ -284,6 +284,11 @@ func getHelmOptions(releaseTag, platform string, withCSI bool) ([]helm.Option, e
 		helm.WithArgs("--set", fmt.Sprintf("csidriver.enabled=%t", withCSI)),
 		helm.WithArgs("--set", "manifests=true"),
 		helm.WithArgs("--set", "debugLogs=true"),
+	}
+
+	// Installs the monitoring.coreos.com CRDs, must not be used on OCP as it has them builtin.
+	if os.Getenv("PROMETHEUS_CRDS") == "true" && platform != e2eplatform.OpenshiftEnvValue {
+		opts = append(opts, helm.WithArgs("--set", "prometheus.installCRDs=true"))
 	}
 
 	isFIPS := os.Getenv("FIPS") == "true"

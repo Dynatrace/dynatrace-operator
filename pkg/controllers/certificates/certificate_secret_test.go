@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -93,7 +94,7 @@ func TestAreConfigsValid(t *testing.T) {
 	t.Run("true if all CABundle matches certificate data, false otherwise", func(t *testing.T) {
 		certSecret := newCertificateSecret(&appsv1.Deployment{})
 		certSecret.certificates = &Certs{
-			Data: map[string][]byte{RootCert: testValue1},
+			Data: map[string][]byte{tls.CAKey: testValue1},
 		}
 
 		//nolint:prealloc // prefer cleaner syntax over preallocating
@@ -190,7 +191,7 @@ func TestCreateOrUpdateIfNecessary(t *testing.T) {
 func TestCertificateSecret_isBundleValid(t *testing.T) {
 	certSecret := &certificateSecret{
 		certificates: &Certs{
-			Data: map[string][]byte{RootCert: testValue1},
+			Data: map[string][]byte{tls.CAKey: testValue1},
 		},
 	}
 
@@ -226,7 +227,7 @@ func TestCertificateSecret_isBundleValid(t *testing.T) {
 func TestCertificateSecret_isCRDConversionValid(t *testing.T) {
 	certSecret := &certificateSecret{
 		certificates: &Certs{
-			Data: map[string][]byte{RootCert: testValue1},
+			Data: map[string][]byte{tls.CAKey: testValue1},
 		},
 	}
 

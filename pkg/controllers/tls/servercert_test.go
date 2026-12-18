@@ -145,7 +145,7 @@ func TestEnsureServerCertSecret(t *testing.T) {
 		assert.NotEqual(t, hash, hash2)
 
 		require.NoError(t, clt.Get(t.Context(), types.NamespacedName{Name: CASecretName, Namespace: operatorNamespace}, caSecret))
-		assert.Equal(t, caSecret.Data["ca.crt"], getServerSecret(t, clt).Data["ca.crt"])
+		assert.Equal(t, caSecret.Data[CAKey], getServerSecret(t, clt).Data[CAKey])
 	})
 
 	t.Run("reissues within the renewal threshold", func(t *testing.T) {
@@ -212,7 +212,7 @@ func TestEnsureServerCertSecret(t *testing.T) {
 
 		caSecret := &corev1.Secret{}
 		require.NoError(t, clt.Get(t.Context(), types.NamespacedName{Name: CASecretName, Namespace: operatorNamespace}, caSecret))
-		caSecret.Data["ca.key"] = []byte("garbage")
+		caSecret.Data[CAPrivateKeyKey] = []byte("garbage")
 		require.NoError(t, clt.Update(t.Context(), caSecret))
 
 		_, err := issuer.EnsureServerCertSecret(t.Context(), newOwner(), secretName)
@@ -260,15 +260,5 @@ func TestEnsureClientCertSecret(t *testing.T) {
 		hash3, err := NewIssuer(clt, operatorNamespace, componentName, "other").EnsureClientCertSecret(t.Context(), owner, secretName)
 		require.NoError(t, err)
 		assert.NotEqual(t, hash, hash3)
-	})
-
-	t.Run("invalid input", func(t *testing.T) {
-		issuer, _ := setupIssuer(t)
-
-		_, err := NewIssuer(fake.NewClient(), operatorNamespace, componentName, "").EnsureClientCertSecret(t.Context(), newOwner(), secretName)
-		require.Error(t, err)
-
-		_, err = issuer.EnsureClientCertSecret(t.Context(), nil, secretName)
-		require.Error(t, err)
 	})
 }

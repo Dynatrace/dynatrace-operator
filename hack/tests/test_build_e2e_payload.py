@@ -25,13 +25,13 @@ ENVIRONMENTS = [
 
 # as returned by get-matrix-outputs: one object per matrix job; dto-ocp-fips has no result
 RESULTS = [
-    {"dto-k8s-latest-flc": {"label": "k8s latest", "cluster_status": "success", "outcome": "success", "job_id": "1"}},
-    {"dto-k8s-latest-pt-flc": {"label": "k8s latest PT", "cluster_status": "skipped", "outcome": "failure", "job_id": "2"}},
-    {"dto-ocp-latest-flc": {"label": "ocp latest", "cluster_status": "success", "outcome": "failure", "job_id": "3"}},
+    {"dto-k8s-latest-flc": {"label": "k8s latest", "cluster_status": "success", "istio_version": "1.28.0", "outcome": "success", "job_id": "1"}},
+    {"dto-k8s-latest-pt-flc": {"label": "k8s latest PT", "cluster_status": "skipped", "istio_version": "n/a", "outcome": "failure", "job_id": "2"}},
+    {"dto-ocp-latest-flc": {"label": "ocp latest", "cluster_status": "success", "istio_version": "none", "outcome": "failure", "job_id": "3"}},
     {"dto-ocp-olm-flc": {"label": "ocp latest OLM", "cluster_status": "", "outcome": "skipped", "job_id": "4"}},
 ]
 
-HEADER = ["environment", "*result*", "environment", "*result*"]
+HEADER = ["environment", ":istio:", "*result*", "environment", ":istio:", "*result*"]
 
 
 def run_script(*args):
@@ -78,17 +78,18 @@ def render_table(payload):
 
 
 class BuildE2EPayloadTest(unittest.TestCase):
-    def test_table_has_a_pair_of_columns_per_platform(self):
+    def test_table_has_three_columns_per_platform(self):
         self.assertEqual(
             render_table(build()),
             [
                 HEADER,
-                ["k8s latest", f"[tests ]({RUN_URL}/job/1):white_check_mark:",
-                 "ocp latest", f"[tests ]({RUN_URL}/job/3):red_circle:"],
-                ["k8s latest PT", f"[tests ]({RUN_URL}/job/2):large_yellow_circle:",
-                 "ocp latest OLM", f"[tests ]({RUN_URL}/job/4):large_yellow_circle:"],
-                ["n/a", "n/a",
-                 "dto-ocp-fips", f"[tests ]({RUN_URL}):warning:"],
+                ["k8s latest", "1.28.0", f"[tests ]({RUN_URL}/job/1):white_check_mark:",
+                 "ocp latest", "none", f"[tests ]({RUN_URL}/job/3):red_circle:"],
+                ["k8s latest PT", "n/a", f"[tests ]({RUN_URL}/job/2):large_yellow_circle:",
+                 # no istio_version in the result
+                 "ocp latest OLM", "n/a", f"[tests ]({RUN_URL}/job/4):large_yellow_circle:"],
+                ["n/a", "n/a", "n/a",
+                 "dto-ocp-fips", "n/a", f"[tests ]({RUN_URL}):warning:"],
             ],
         )
 
@@ -115,16 +116,16 @@ class BuildE2EPayloadTest(unittest.TestCase):
                     render_table(build(environments=ENVIRONMENTS[:3], results=results)),
                     [
                         HEADER,
-                        ["dto-k8s-latest-flc", f"[tests ]({RUN_URL}):warning:",
-                         "dto-ocp-latest-flc", f"[tests ]({RUN_URL}):warning:"],
-                        ["dto-k8s-latest-pt-flc", f"[tests ]({RUN_URL}):warning:", "n/a", "n/a"],
+                        ["dto-k8s-latest-flc", "n/a", f"[tests ]({RUN_URL}):warning:",
+                         "dto-ocp-latest-flc", "n/a", f"[tests ]({RUN_URL}):warning:"],
+                        ["dto-k8s-latest-pt-flc", "n/a", f"[tests ]({RUN_URL}):warning:", "n/a", "n/a", "n/a"],
                     ],
                 )
 
-    def test_single_platform_has_two_columns(self):
+    def test_single_platform_has_three_columns(self):
         table = render_table(build(environments=ENVIRONMENTS[:2]))
 
-        self.assertEqual(table[0], ["environment", "*result*"])
+        self.assertEqual(table[0], ["environment", ":istio:", "*result*"])
         self.assertEqual(len(table), 3)
 
 

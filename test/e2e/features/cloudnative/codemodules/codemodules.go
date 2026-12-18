@@ -18,7 +18,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
-	opconsts "github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	dtcsi "github.com/Dynatrace/dynatrace-operator/pkg/controllers/csi"
 	dynakubeProxy "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -189,7 +188,7 @@ func getAgTLSSecret(secret *corev1.Secret) features.Func {
 		err := envConfig.Client().Resources().Get(ctx, secret.Name, secret.Namespace, secret)
 		require.NoError(t, err)
 
-		_, ok := secret.Data[opconsts.TLSServerCrtDataName]
+		_, ok := secret.Data[dynakube.TLSServerCrtDataName]
 		require.True(t, ok)
 
 		return ctx
@@ -208,7 +207,7 @@ func newAGTLSSecret(t *testing.T, namespace string) (*corev1.Secret, []byte) {
 
 	agSecret := k8ssecret.New(agSecretName, namespace,
 		map[string][]byte{
-			opconsts.TLSServerCrtDataName:   agCrt,
+			dynakube.TLSServerCrtDataName:   agCrt,
 			agCertificateAndPrivateKeyField: agP12,
 		})
 
@@ -318,8 +317,8 @@ func WithProxyAndAutomaticAGCert(t *testing.T, proxySpec *types.ValueSource) fea
 	}
 	builder.Assess("read AG TLS secret", getAgTLSSecret(&agTLSSecret))
 
-	cloudnative.AssessSampleContainer(builder, sampleApp, func() []byte { return agTLSSecret.Data[opconsts.TLSServerCrtDataName] }, nil)
-	cloudnative.AssessOneAgentContainer(builder, cloudNativeDynakube, func() []byte { return agTLSSecret.Data[opconsts.TLSServerCrtDataName] }, nil)
+	cloudnative.AssessSampleContainer(builder, sampleApp, func() []byte { return agTLSSecret.Data[dynakube.TLSServerCrtDataName] }, nil)
+	cloudnative.AssessOneAgentContainer(builder, cloudNativeDynakube, func() []byte { return agTLSSecret.Data[dynakube.TLSServerCrtDataName] }, nil)
 	cloudnative.AssessActiveGateContainer(builder, cloudNativeDynakube, nil)
 
 	// Register sample, dynakubeComponents and operator uninstall
@@ -511,8 +510,8 @@ func WithProxyCAAndAutomaticAGCert(t *testing.T, proxySpec *types.ValueSource) f
 	}
 	builder.Assess("read AG TLS secret", getAgTLSSecret(&agTLSSecret))
 
-	cloudnative.AssessSampleContainer(builder, sampleApp, func() []byte { return agTLSSecret.Data[opconsts.TLSServerCrtDataName] }, trustedCa)
-	cloudnative.AssessOneAgentContainer(builder, cloudNativeDynakube, func() []byte { return agTLSSecret.Data[opconsts.TLSServerCrtDataName] }, trustedCa)
+	cloudnative.AssessSampleContainer(builder, sampleApp, func() []byte { return agTLSSecret.Data[dynakube.TLSServerCrtDataName] }, trustedCa)
+	cloudnative.AssessOneAgentContainer(builder, cloudNativeDynakube, func() []byte { return agTLSSecret.Data[dynakube.TLSServerCrtDataName] }, trustedCa)
 	cloudnative.AssessActiveGateContainer(builder, cloudNativeDynakube, trustedCa)
 
 	// Register sample, dynakubeComponents and operator uninstall

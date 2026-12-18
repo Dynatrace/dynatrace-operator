@@ -251,7 +251,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		dk.Spec.ActiveGate.TLSSecretName = "ag-tls"
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 
 		mockK8sClient := fake.NewClient(dk, agTLSSecret)
 		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
@@ -266,7 +266,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
 
 		updatedAGTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		updatedAGTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("updated-ag-server-cert")
+		updatedAGTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("updated-ag-server-cert")
 		err = mockK8sClient.Update(t.Context(), updatedAGTLSSecret)
 		require.NoError(t, err)
 
@@ -283,7 +283,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		dk.Spec.ActiveGate.TLSSecretName = "ag-tls"
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 
 		mockK8sClient := fake.NewClient(dk, agTLSSecret)
 		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
@@ -298,7 +298,7 @@ func TestSecretHashAnnotation(t *testing.T) {
 		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
 
 		updatedAGTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "updated-ag-cert", "updated-ag-key")
-		updatedAGTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		updatedAGTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 		err = mockK8sClient.Update(t.Context(), updatedAGTLSSecret)
 		require.NoError(t, err)
 
@@ -328,8 +328,144 @@ func TestSecretHashAnnotation(t *testing.T) {
 		require.NotEmpty(t, originalHash)
 
 		agTLSSecret := getTLSSecret(dk.ActiveGate().GetTLSSecretName(), dk.Namespace, "ag-cert", "ag-key")
-		agTLSSecret.Data[consts.TLSServerCrtDataName] = []byte("ag-server-cert")
+		agTLSSecret.Data[dynakube.TLSServerCrtDataName] = []byte("ag-server-cert")
 		err = mockK8sClient.Create(t.Context(), agTLSSecret)
+		require.NoError(t, err)
+
+		err = reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, originalHash, statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash])
+	})
+	t.Run("annotation is updated when custom config ConfigMap gets updated", func(t *testing.T) {
+		statefulSet := &appsv1.StatefulSet{}
+		dk := getTestDynakube()
+		dk.Spec.Templates.ExtensionExecutionController.CustomConfig = testCustomConfigConfigMapName
+
+		customConfig := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: testCustomConfigConfigMapName, Namespace: dk.Namespace},
+			Data:       map[string]string{runtimeConfigurationFilename: "original"},
+		}
+
+		mockK8sClient := fake.NewClient(dk, customConfig)
+		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
+
+		reconciler := NewReconciler(mockK8sClient, mockK8sClient)
+		err := reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
+		require.NotEmpty(t, originalHash)
+
+		customConfig.Data[runtimeConfigurationFilename] = "updated"
+
+		err = mockK8sClient.Update(t.Context(), customConfig)
+		require.NoError(t, err)
+
+		err = reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, originalHash, statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash])
+	})
+	t.Run("annotation is updated when custom certificates Secret gets updated", func(t *testing.T) {
+		statefulSet := &appsv1.StatefulSet{}
+		dk := getTestDynakube()
+		dk.Spec.Templates.ExtensionExecutionController.CustomExtensionCertificates = "custom-certs"
+
+		customCerts := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "custom-certs", Namespace: dk.Namespace},
+			Data:       map[string][]byte{"ca.pem": []byte("original")},
+		}
+
+		mockK8sClient := fake.NewClient(dk, customCerts)
+		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
+
+		reconciler := NewReconciler(mockK8sClient, mockK8sClient)
+		err := reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
+		require.NotEmpty(t, originalHash)
+
+		customCerts.Data["ca.pem"] = []byte("updated")
+
+		err = mockK8sClient.Update(t.Context(), customCerts)
+		require.NoError(t, err)
+
+		err = reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, originalHash, statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash])
+	})
+	t.Run("missing custom config ConfigMap is tolerated and annotation is updated once it is created", func(t *testing.T) {
+		statefulSet := &appsv1.StatefulSet{}
+		dk := getTestDynakube()
+		dk.Spec.Templates.ExtensionExecutionController.CustomConfig = testCustomConfigConfigMapName
+
+		mockK8sClient := fake.NewClient(dk)
+		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
+
+		reconciler := NewReconciler(mockK8sClient, mockK8sClient)
+		err := reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
+		require.NotEmpty(t, originalHash)
+
+		customConfig := &corev1.ConfigMap{
+			ObjectMeta: metav1.ObjectMeta{Name: testCustomConfigConfigMapName, Namespace: dk.Namespace},
+			Data:       map[string]string{runtimeConfigurationFilename: "original"},
+		}
+
+		err = mockK8sClient.Create(t.Context(), customConfig)
+		require.NoError(t, err)
+
+		err = reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, originalHash, statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash])
+	})
+	t.Run("missing custom certificates Secret is tolerated and annotation is updated once it is created", func(t *testing.T) {
+		statefulSet := &appsv1.StatefulSet{}
+		dk := getTestDynakube()
+		dk.Spec.Templates.ExtensionExecutionController.CustomExtensionCertificates = "custom-certs"
+
+		mockK8sClient := fake.NewClient(dk)
+		mockK8sClient = mockTLSSecret(t, mockK8sClient, dk)
+
+		reconciler := NewReconciler(mockK8sClient, mockK8sClient)
+		err := reconciler.Reconcile(t.Context(), nil, dk)
+		require.NoError(t, err)
+
+		err = mockK8sClient.Get(t.Context(), client.ObjectKey{Name: dk.Extensions().GetExecutionControllerStatefulsetName(), Namespace: dk.Namespace}, statefulSet)
+		require.NoError(t, err)
+
+		originalHash := statefulSet.Spec.Template.Annotations[api.AnnotationExtensionsConfigurationHash]
+		require.NotEmpty(t, originalHash)
+
+		customCerts := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: "custom-certs", Namespace: dk.Namespace},
+			Data:       map[string][]byte{"ca.pem": []byte("original")},
+		}
+
+		err = mockK8sClient.Create(t.Context(), customCerts)
 		require.NoError(t, err)
 
 		err = reconciler.Reconcile(t.Context(), nil, dk)
@@ -1254,8 +1390,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1307,8 +1443,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1363,8 +1499,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1418,8 +1554,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1479,8 +1615,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1539,8 +1675,8 @@ func TestLegacyVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1586,8 +1722,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1630,8 +1766,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1677,8 +1813,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1723,8 +1859,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1775,8 +1911,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1826,8 +1962,8 @@ func TestVolumes(t *testing.T) {
 					SecretName:  dk.ActiveGate().GetTLSSecretName(),
 					Items: []corev1.KeyToPath{
 						{
-							Key:  consts.TLSServerCrtDataName,
-							Path: consts.TLSServerCrtDataName,
+							Key:  dynakube.TLSServerCrtDataName,
+							Path: dynakube.TLSServerCrtDataName,
 						},
 					},
 				},
@@ -1895,8 +2031,8 @@ func TestActiveGateVolumes(t *testing.T) {
 			SecretName:  tlsSecretName,
 			Items: []corev1.KeyToPath{
 				{
-					Key:  consts.TLSServerCrtDataName,
-					Path: consts.TLSServerCrtDataName,
+					Key:  dynakube.TLSServerCrtDataName,
+					Path: dynakube.TLSServerCrtDataName,
 				},
 			},
 		},
@@ -1908,8 +2044,8 @@ func TestActiveGateVolumes(t *testing.T) {
 			SecretName:  testDynakubeName + activegate.TLSSecretSuffix,
 			Items: []corev1.KeyToPath{
 				{
-					Key:  consts.TLSServerCrtDataName,
-					Path: consts.TLSServerCrtDataName,
+					Key:  dynakube.TLSServerCrtDataName,
+					Path: dynakube.TLSServerCrtDataName,
 				},
 			},
 		},

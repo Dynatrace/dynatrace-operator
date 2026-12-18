@@ -253,7 +253,7 @@ func newPublicRegistryDynaKube() *dynakube.DynaKube {
 		},
 		Status: dynakube.DynaKubeStatus{
 			APIToken: dynakube.APITokenStatus{
-				Platform: new(true),
+				TokenStatus: dynakube.TokenStatus{Platform: new(true)},
 			},
 		},
 	}

@@ -21,6 +21,8 @@ import (
 	oneagentclient "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	dtwebhook "github.com/Dynatrace/dynatrace-operator/pkg/webhook/mutation/pod/mutator"
 	oneagentclientmock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/oneagent"
 	"github.com/stretchr/testify/assert"
@@ -49,6 +51,9 @@ const (
 	testNamespaceDynatrace = "dynatrace"
 
 	testAPIurl = "https://" + testHost + "/e/" + testUUID + "/api"
+
+	testPullSecret  = "test-pull-secret"
+	testPullSecret2 = "test-pull-secret2"
 
 	oldCertValue = "old-cert-value"
 	oldTrustedCa = "old-trusted-ca"
@@ -162,7 +167,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -259,7 +264,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -387,7 +392,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -449,7 +454,7 @@ func TestGenerateForDynakube(t *testing.T) {
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -521,7 +526,7 @@ func TestGenerateForDynakubeWithAutomaticAGTLSCertificateDisabled(t *testing.T) 
 				token.APIKey: []byte(testAPIToken),
 			}),
 			clientSecret(dk.ActiveGate().TLSSecretName, testNamespaceDynatrace, map[string][]byte{
-				consts.TLSServerCrtDataName: []byte("test-cert-value"),
+				dynakube.TLSServerCrtDataName: []byte("test-cert-value"),
 			}),
 			clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
 				"tenant-token": []byte(testTenantToken),
@@ -641,6 +646,225 @@ func TestNeedsPGC(t *testing.T) {
 			assert.Equal(t, test.expected, NeedsPGC(dk))
 		})
 	}
+}
+
+func TestCustomPullSecret(t *testing.T) {
+	testCase := []struct {
+		name                          string
+		ffEnabled                     bool
+		customPullSecretsPresent      bool // custom pull secret
+		bootstrapperPullSecretCreated bool
+	}{
+		{
+			name:                          "ff disabled, no custom pull secrets",
+			ffEnabled:                     false,
+			customPullSecretsPresent:      false,
+			bootstrapperPullSecretCreated: false,
+		},
+		{
+			name:                          "ff enabled, custom pull secrets",
+			ffEnabled:                     true,
+			customPullSecretsPresent:      true,
+			bootstrapperPullSecretCreated: true,
+		},
+		{
+			name:                          "ff disabled, custom pull secrets",
+			ffEnabled:                     false,
+			customPullSecretsPresent:      true,
+			bootstrapperPullSecretCreated: false,
+		},
+	}
+
+	for _, tc := range testCase {
+		t.Run(tc.name, func(t *testing.T) {
+			dk := &dynakube.DynaKube{
+				Name:      testDynakube,
+				Namespace: testNamespaceDynatrace,
+				Spec: dynakube.DynaKubeSpec{
+					APIURL: testAPIurl,
+					OneAgent: oneagent.Spec{
+						CloudNativeFullStack: &oneagent.CloudNativeFullStackSpec{},
+					},
+				},
+				Status: dynakube.DynaKubeStatus{
+					KubernetesClusterMEID: "KUBERNETES_CLUSTER-test",
+				},
+			}
+			if tc.ffEnabled {
+				dk.Annotations = map[string]string{
+					exp.InjectionPullSecretReplicationKey: "true",
+				}
+			}
+
+			namespace := clientInjectedNamespace(testNamespace, testDynakube)
+			namespace2 := clientInjectedNamespace(testNamespace2, testDynakube)
+
+			objects := []client.Object{
+				dk,
+				namespace,
+				namespace2,
+				clientSecret(testDynakube, testNamespaceDynatrace, map[string][]byte{
+					token.APIKey: []byte(testAPIToken),
+				}),
+				clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
+					"tenant-token": []byte(testTenantToken),
+				}),
+			}
+
+			if tc.customPullSecretsPresent {
+				dk.Spec.CustomPullSecret = testPullSecret
+				t.Setenv(k8senv.DTOperatorPullSecretEnvName, testPullSecret2)
+
+				objects = append(objects, clientSecret(testPullSecret, testNamespaceDynatrace, map[string][]byte{
+					corev1.DockerConfigJsonKey: []byte("{\"auths\":{\"registry\":{\"username\":\"test\",\"password\":\"test\",\"auth\":\"abc\"}}}"),
+				}))
+				objects = append(objects, clientSecret(testPullSecret2, testNamespaceDynatrace, map[string][]byte{
+					corev1.DockerConfigJsonKey: []byte("{\"auths\":{\"registry2\":{\"username\":\"test\",\"password\":\"test\",\"auth\":\"abc\"}}}"),
+				}))
+			}
+
+			clt := fake.NewClientWithIndex(objects...)
+
+			mockDTClient := oneagentclientmock.NewClient(t)
+			mockDTClient.EXPECT().GetProcessModuleConfig(mock.Anything).Return(&oneagentclient.ProcessModuleConfig{}, nil).Once()
+			mockDTClient.EXPECT().GetProcessGroupingConfig(mock.Anything, mock.Anything, "").Return(&oneagentclient.ProcessGroupConfig{}, nil).Once()
+
+			secretGenerator := NewSecretGenerator(clt, clt, mockDTClient)
+			err := secretGenerator.GenerateForDynakube(t.Context(), dk, []corev1.Namespace{*namespace, *namespace2})
+			require.NoError(t, err)
+
+			var secret corev1.Secret
+			err = clt.Get(t.Context(), client.ObjectKey{Name: consts.BootstrapperPullSecretName, Namespace: testNamespace}, &secret)
+			if tc.bootstrapperPullSecretCreated {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+
+			err = clt.Get(t.Context(), client.ObjectKey{Name: consts.BootstrapperPullSecretName, Namespace: testNamespace2}, &secret)
+			if tc.bootstrapperPullSecretCreated {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+
+			c := meta.FindStatusCondition(*dk.Conditions(), PullSecretConditionType)
+			if tc.bootstrapperPullSecretCreated {
+				require.NotNil(t, c)
+			} else {
+				require.Nil(t, c)
+			}
+		})
+	}
+}
+
+func TestCustomPullSecretCleanupFFDisabled(t *testing.T) {
+	dk := &dynakube.DynaKube{
+		Name:      testDynakube,
+		Namespace: testNamespaceDynatrace,
+		Spec: dynakube.DynaKubeSpec{
+			APIURL: testAPIurl,
+			OneAgent: oneagent.Spec{
+				CloudNativeFullStack: &oneagent.CloudNativeFullStackSpec{},
+			},
+		},
+		Status: dynakube.DynaKubeStatus{
+			KubernetesClusterMEID: "KUBERNETES_CLUSTER-test",
+		},
+	}
+	k8sconditions.SetSecretCreatedOrUpdated(dk.Conditions(), PullSecretConditionType, consts.BootstrapperPullSecretName)
+
+	namespace := clientInjectedNamespace(testNamespace, testDynakube)
+	namespace2 := clientInjectedNamespace(testNamespace2, testDynakube)
+
+	objects := []client.Object{
+		dk,
+		namespace,
+		namespace2,
+		clientSecret(testDynakube, testNamespaceDynatrace, map[string][]byte{
+			token.APIKey: []byte(testAPIToken),
+		}),
+		clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
+			"tenant-token": []byte(testTenantToken),
+		}),
+		clientSecret(consts.BootstrapperPullSecretName, testNamespace, map[string][]byte{
+			corev1.DockerConfigJsonKey: []byte("{\"auths\":{\"registry\":{\"username\":\"test\",\"password\":\"test\",\"auth\":\"abc\"}}}"),
+		}),
+		clientSecret(consts.BootstrapperPullSecretName, testNamespace2, map[string][]byte{
+			corev1.DockerConfigJsonKey: []byte("{\"auths\":{\"registry2\":{\"username\":\"test\",\"password\":\"test\",\"auth\":\"abc\"}}}"),
+		}),
+	}
+
+	clt := fake.NewClientWithIndex(objects...)
+
+	mockDTClient := oneagentclientmock.NewClient(t)
+	mockDTClient.EXPECT().GetProcessModuleConfig(mock.Anything).Return(&oneagentclient.ProcessModuleConfig{}, nil).Once()
+	mockDTClient.EXPECT().GetProcessGroupingConfig(mock.Anything, mock.Anything, "").Return(&oneagentclient.ProcessGroupConfig{}, nil).Once()
+
+	secretGenerator := NewSecretGenerator(clt, clt, mockDTClient)
+	err := secretGenerator.GenerateForDynakube(t.Context(), dk, []corev1.Namespace{*namespace, *namespace2})
+	require.NoError(t, err)
+
+	var secret corev1.Secret
+	err = clt.Get(t.Context(), client.ObjectKey{Name: consts.BootstrapperPullSecretName, Namespace: testNamespace}, &secret)
+	require.Error(t, err)
+
+	err = clt.Get(t.Context(), client.ObjectKey{Name: consts.BootstrapperPullSecretName, Namespace: testNamespace2}, &secret)
+	require.Error(t, err)
+
+	c := meta.FindStatusCondition(*dk.Conditions(), PullSecretConditionType)
+	require.Nil(t, c)
+}
+
+// The pull secret cleanup must only run if this feature created something (PullSecretConditionType),
+// not merely because the config condition is set.
+func TestCustomPullSecretNoCleanupWithoutPullSecretCondition(t *testing.T) {
+	dk := &dynakube.DynaKube{
+		Name:      testDynakube,
+		Namespace: testNamespaceDynatrace,
+		Spec: dynakube.DynaKubeSpec{
+			APIURL: testAPIurl,
+			OneAgent: oneagent.Spec{
+				CloudNativeFullStack: &oneagent.CloudNativeFullStackSpec{},
+			},
+		},
+		Status: dynakube.DynaKubeStatus{
+			KubernetesClusterMEID: "KUBERNETES_CLUSTER-test",
+		},
+	}
+
+	namespace := clientInjectedNamespace(testNamespace, testDynakube)
+
+	clt := fake.NewClientWithIndex(
+		dk,
+		namespace,
+		clientSecret(testDynakube, testNamespaceDynatrace, map[string][]byte{
+			token.APIKey: []byte(testAPIToken),
+		}),
+		clientSecret(dk.OneAgent().GetTenantSecret(), testNamespaceDynatrace, map[string][]byte{
+			"tenant-token": []byte(testTenantToken),
+		}),
+		// not created by this feature (no PullSecretConditionType on the DynaKube), so it must be left alone
+		clientSecret(consts.BootstrapperPullSecretName, testNamespace, map[string][]byte{
+			corev1.DockerConfigJsonKey: []byte("{}"),
+		}),
+	)
+
+	mockDTClient := oneagentclientmock.NewClient(t)
+	mockDTClient.EXPECT().GetProcessModuleConfig(mock.Anything).Return(&oneagentclient.ProcessModuleConfig{}, nil).Once()
+	mockDTClient.EXPECT().GetProcessGroupingConfig(mock.Anything, mock.Anything, "").Return(&oneagentclient.ProcessGroupConfig{}, nil).Once()
+
+	secretGenerator := NewSecretGenerator(clt, clt, mockDTClient)
+	err := secretGenerator.GenerateForDynakube(t.Context(), dk, []corev1.Namespace{*namespace})
+	require.NoError(t, err)
+
+	// config condition is set by this run, pull secret condition is not
+	require.NotNil(t, meta.FindStatusCondition(*dk.Conditions(), ConfigConditionType))
+	require.Nil(t, meta.FindStatusCondition(*dk.Conditions(), PullSecretConditionType))
+
+	var secret corev1.Secret
+	err = clt.Get(t.Context(), client.ObjectKey{Name: consts.BootstrapperPullSecretName, Namespace: testNamespace}, &secret)
+	require.NoError(t, err)
 }
 
 func TestCleanup(t *testing.T) {

@@ -6,14 +6,15 @@ The rows come from the matrix of the run, so the message follows the matrix: the
   --environments  the matrix entries, as JSON: a list or {"include": [...]}.
                   Each entry has a "platform" and an "flc-environment", which is the key of its result.
   --results       the outputs of the matrix jobs, as collected by hoverkraft-tech/ci-github-common/actions/get-matrix-outputs:
-                  a JSON array of objects {"<flc-environment>": {"label": ..., "cluster_status": ..., "outcome": ..., "job_id": ...}}.
+                  a JSON array of objects {"<flc-environment>": {"label": ..., "cluster_status": ..., "istio_version": ..., "outcome": ..., "job_id": ...}}.
                   An environment without a result (job cancelled, runner lost, ...) still gets a row.
   --title         first line of the message (mrkdwn)
   --run-url       URL of the workflow run, e.g. https://github.com/<owner>/<repo>/actions/runs/<run id>: the links point into it
   --run-number    number of the workflow run, shown in the link to its logs
   --report-grid-job-id  check run id of the job that wrote the test report grid in the run summary
 
-The table has a pair of columns (environment, result) per platform, in the order of the matrix.
+The table has three columns (environment, istio, result) per platform, in the order of the matrix.
+The istio column is the version found on the cluster by .github/scripts/detect-istio.sh: "<version>", "none" or "n/a".
 
 Usage: build_e2e_payload.py --title <title> --run-url <url> --run-number <n> --environments <json> --results <json> [--report-grid-job-id <id>]
 (the payload is written to stdout)
@@ -95,8 +96,10 @@ def environment_cells(environment, results, run):
     key = environment.get("flc-environment", "")
     result = results.get(key)
     label = (result or {}).get("label") or key
+    istio = (result or {}).get("istio_version") or "n/a"
     return [
         cell(text(label)),
+        cell(text(istio)),
         cell(link(run.job_url((result or {}).get("job_id")), "tests "), {"type": "emoji", "name": emoji(result)}),
     ]
 
@@ -108,7 +111,7 @@ def table(environments, results, run):
 
     header = []
     for _ in platforms:
-        header += [cell(text("environment")), cell(text("result", bold=True))]
+        header += [cell(text("environment")), cell({"type": "emoji", "name": "istio"}), cell(text("result", bold=True))]
 
     rows = [header]
     # the platforms have a different number of environments: fill the shorter columns
@@ -116,7 +119,7 @@ def table(environments, results, run):
         row = []
         for environment in line:
             if environment is None:
-                row += [cell(text("n/a")), cell(text("n/a"))]
+                row += [cell(text("n/a")), cell(text("n/a")), cell(text("n/a"))]
             else:
                 row += environment_cells(environment, results, run)
         rows.append(row)

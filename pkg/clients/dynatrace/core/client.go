@@ -225,7 +225,7 @@ func (r *RequestImpl) buildURL() (*url.URL, error) {
 		return nil, errors.New("missing base URL")
 	}
 
-	u := r.client.cfg.BaseURL.JoinPath(r.path)
+	u := r.client.cfg.BaseURL.JoinPath(r.path) //nolint:gosec // path is built by the operator from API endpoint constants
 
 	if len(r.query) > 0 {
 		u.RawQuery = r.query.Encode()

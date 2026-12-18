@@ -69,6 +69,8 @@ spec:
       - maxSkew: 1
         topologyKey: kubernetes.io/hostname
         whenUnsatisfiable: ScheduleAnyway
+    terminationGracePeriodSeconds: 30
+    useEphemeralVolume: true
 
   oneAgent:
     hostGroup: hostgroup-value

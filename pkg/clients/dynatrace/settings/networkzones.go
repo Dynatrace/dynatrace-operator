@@ -19,7 +19,7 @@ const (
 	networkZonesScope         = "environment"
 )
 
-// Allowed values of NetworkZoneObject.FallbackMode, see the FallbackMode enum of the `builtin:networkzones.zones` schema.
+// Allowed values of NetworkZone.FallbackMode, see the FallbackMode enum of the `builtin:networkzones.zones` schema.
 const (
 	FallbackModeAnyActiveGate   = "ANY_ACTIVE_GATE"
 	FallbackModeOnlyDefaultZone = "ONLY_DEFAULT_ZONE"
@@ -30,8 +30,8 @@ var (
 	errMissingNetworkZoneID = errors.New("no network zone ID given")
 )
 
-// NetworkZoneObject is the relevant info of a `builtin:networkzones.zones` settings object.
-type NetworkZoneObject struct {
+// NetworkZone is the relevant info of a `builtin:networkzones.zones` settings object.
+type NetworkZone struct {
 	ID               string   `json:"id"`
 	FallbackMode     string   `json:"fallbackMode"`
 	Description      string   `json:"description,omitempty"`
@@ -44,7 +44,7 @@ type getNetworkZonesResponse struct {
 }
 
 type networkZoneItem struct {
-	Value NetworkZoneObject `json:"value"`
+	Value NetworkZone `json:"value"`
 }
 
 // IsEmpty reports whether the zone was not found. Such responses are not cached, so a zone created
@@ -53,10 +53,10 @@ func (r *getNetworkZonesResponse) IsEmpty() bool {
 	return len(r.Items) == 0
 }
 
-// GetNetworkZoneObject returns the network zone with the given ID, or an empty object if it does not exist.
-func (c *ClientImpl) GetNetworkZoneObject(ctx context.Context, networkZoneID string) (NetworkZoneObject, error) {
+// GetNetworkZone returns the network zone with the given ID, or an empty object if it does not exist.
+func (c *ClientImpl) GetNetworkZone(ctx context.Context, networkZoneID string) (NetworkZone, error) {
 	if networkZoneID == "" {
-		return NetworkZoneObject{}, errMissingNetworkZoneID
+		return NetworkZone{}, errMissingNetworkZoneID
 	}
 
 	var response getNetworkZonesResponse
@@ -69,20 +69,20 @@ func (c *ClientImpl) GetNetworkZoneObject(ctx context.Context, networkZoneID str
 		}).
 		Execute(&response)
 	if err != nil {
-		return NetworkZoneObject{}, fmt.Errorf("get network zone object: %w", err)
+		return NetworkZone{}, fmt.Errorf("get network zone object: %w", err)
 	}
 
 	if len(response.Items) == 0 {
-		return NetworkZoneObject{}, nil
+		return NetworkZone{}, nil
 	}
 
 	return response.Items[0].Value, nil
 }
 
-// CreateNetworkZoneObject returns the object ID of the created network zone.
+// CreateNetworkZone returns the object ID of the created network zone.
 // All fields are sent as given, so the caller must provide the full desired object.
 // The Settings API upserts: an existing zone with the same ID is replaced.
-func (c *ClientImpl) CreateNetworkZoneObject(ctx context.Context, zone NetworkZoneObject) (string, error) {
+func (c *ClientImpl) CreateNetworkZone(ctx context.Context, zone NetworkZone) (string, error) {
 	if zone.ID == "" {
 		return "", errMissingNetworkZoneID
 	}

@@ -26,6 +26,7 @@ import (
 	kubemoncustomproperties "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/customproperties"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon/statefulset"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
@@ -794,7 +795,7 @@ func TestReconcileTrustedCAs(t *testing.T) {
 		require.NotNil(t, volume, "trusted CAs volume not found")
 		require.NotNil(t, volume.ConfigMap)
 		assert.Equal(t, "my-trusted-cas", volume.ConfigMap.Name)
-		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: "rootca.pem"}}, volume.ConfigMap.Items)
+		assert.Equal(t, []corev1.KeyToPath{{Key: dynakube.TrustedCAKey, Path: tls.TrustedCAsFileName}}, volume.ConfigMap.Items)
 
 		mount, err := k8smount.Find(sts.Spec.Template.Spec.Containers[0].VolumeMounts, agconsts.TrustedCAsVolumeName)
 		require.NoError(t, err)

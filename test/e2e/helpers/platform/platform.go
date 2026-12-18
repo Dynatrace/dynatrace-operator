@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	openshiftPlatformEnvValue  = "openshift"
-	kubernetesPlatformEnvValue = "kubernetes"
+	OpenshiftEnvValue  = "openshift"
+	kubernetesEnvValue = "kubernetes"
 )
 
 const openshiftSecurityGVR = "security.openshift.io/v1"
@@ -57,10 +57,10 @@ func (p *Resolver) GetPlatform() (string, error) {
 		return "", err
 	}
 	if isOpenshift {
-		return openshiftPlatformEnvValue, nil
+		return OpenshiftEnvValue, nil
 	}
 
-	return kubernetesPlatformEnvValue, nil
+	return kubernetesEnvValue, nil
 }
 
 func getDiscoveryClient() (discovery.DiscoveryInterface, error) {

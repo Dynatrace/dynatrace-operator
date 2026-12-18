@@ -9,7 +9,6 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -106,15 +105,15 @@ func activeGateTLSCertificateTester(t *testing.T) {
 
 	t.Run("get tls certificates from server.crt", func(t *testing.T) {
 		testFunc(t, map[string][]byte{
-			consts.TLSServerCrtDataName: []byte(testSecretValue),
+			dynakube.TLSServerCrtDataName: []byte(testSecretValue),
 		})
 	})
 
 	t.Run("get tls certificates from tls.crt", func(t *testing.T) {
 		testFunc(t, map[string][]byte{
 			// prioritize tls.crt over server.crt
-			corev1.TLSCertKey:           []byte(testSecretValue),
-			consts.TLSServerCrtDataName: []byte(testSecretValueNew),
+			corev1.TLSCertKey:             []byte(testSecretValue),
+			dynakube.TLSServerCrtDataName: []byte(testSecretValueNew),
 		})
 	})
 }

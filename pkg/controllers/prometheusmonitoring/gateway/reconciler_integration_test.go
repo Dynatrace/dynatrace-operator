@@ -12,7 +12,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/image"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/prometheusmonitoring/gateway"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	imagemock "github.com/Dynatrace/dynatrace-operator/test/mocks/pkg/clients/dynatrace/image"
 	"github.com/stretchr/testify/assert"
@@ -52,7 +52,7 @@ func TestReconcileLifecycle(t *testing.T) {
 	integrationtests.CreateNamespace(t, clt, integrationNamespace)
 
 	// The gateway's server certificate is signed by the operator root CA, which the Operator creates at startup.
-	_, err := operatortls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	pm := &prometheusmonitoring.PrometheusMonitoring{
@@ -69,7 +69,7 @@ func TestReconcileLifecycle(t *testing.T) {
 
 	deps := &lifecycleDeps{
 		clt:        clt,
-		reconciler: &gateway.Reconciler{Client: clt, OperatorNamespace: integrationNamespace},
+		reconciler: gateway.NewReconciler(clt, integrationNamespace),
 		pm:         pm,
 		// A custom pull secret is set so imagePullSecrets is a non-empty value, letting the
 		// stabilize phase prove it reconciles without spurious Update calls.
@@ -144,7 +144,7 @@ func runStabilizePhase(t *testing.T, deps *lifecycleDeps) {
 	secretRV := getTLSSecret(t, deps).ResourceVersion
 
 	counting := &updateCallCounter{Client: deps.clt}
-	reconciler := &gateway.Reconciler{Client: counting, OperatorNamespace: deps.reconciler.OperatorNamespace}
+	reconciler := gateway.NewReconciler(counting, integrationNamespace)
 
 	for range 3 {
 		require.NoError(t, reconciler.Reconcile(t.Context(), deps.pm, deps.dk, deps.imageClient))

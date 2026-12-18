@@ -16,13 +16,13 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace"
 	oaclient "github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/oneagent"
-	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/connectioninfo"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/deploymentmetadata"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/oneagent/daemonset"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"github.com/Dynatrace/dynatrace-operator/pkg/injection/namespace/bootstrapperconfig"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8sconditions"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sconfigmap"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8sdaemonset"
@@ -82,6 +82,46 @@ func TestReconcile(t *testing.T) {
 		assert.Equal(t, dk.OneAgent().GetDaemonsetName(), dsActual.GetObjectMeta().GetName(), "wrong name")
 
 		assert.NotNil(t, dsActual.Spec.Template.Spec.Affinity)
+	})
+
+	t.Run("stale error condition is cleared even if DaemonSet is unchanged", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Name: dkName, Namespace: namespace,
+			Spec: dynakube.DynaKubeSpec{
+				OneAgent: oneagent.Spec{
+					CloudNativeFullStack: &oneagent.CloudNativeFullStackSpec{},
+				},
+			},
+		}
+		dk.Status.OneAgent.ConnectionInfo.TenantUUID = "test-tenant"
+		fakeClient := fake.NewClient(dk)
+
+		versionMock := newMockVersionReconciler(t)
+		versionMock.EXPECT().ReconcileOneAgent(anyCtx, mock.AnythingOfType("*dynakube.DynaKube"), mock.Anything, mock.Anything).Return(nil).Twice()
+
+		connectionInfoMock := newMockConnectionInfoReconciler(t)
+		connectionInfoMock.EXPECT().Reconcile(anyCtx, mock.Anything, mock.Anything).Return(nil).Twice()
+
+		reconciler := &Reconciler{
+			client:                   fakeClient,
+			apiReader:                fakeClient,
+			configmap:                k8sconfigmap.Query(fakeClient, fakeClient),
+			daemonset:                k8sdaemonset.Query(fakeClient, fakeClient),
+			versionReconciler:        versionMock,
+			connectionInfoReconciler: connectionInfoMock,
+		}
+
+		// first reconcile creates the DaemonSet
+		require.NoError(t, reconciler.Reconcile(ctx, dk, &dynatrace.Client{}, createTokens()))
+
+		// simulate a past, transient API error that left the condition False
+		k8sconditions.SetKubeAPIError(dk.Conditions(), oaConditionType, errors.New("transient"))
+		require.True(t, meta.IsStatusConditionFalse(*dk.Conditions(), oaConditionType))
+
+		// second reconcile finds nothing to update, but must still recover the condition
+		require.NoError(t, reconciler.Reconcile(ctx, dk, &dynatrace.Client{}, createTokens()))
+
+		assert.True(t, meta.IsStatusConditionTrue(*dk.Conditions(), oaConditionType))
 	})
 
 	t.Run("remove DaemonSet in case OneAgent is not needed + remove condition", func(t *testing.T) {
@@ -839,7 +879,7 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 
 	t.Run("secret found returns hash of server.crt", func(t *testing.T) {
 		certData := []byte("some-tls-cert")
-		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{consts.TLSServerCrtDataName: certData}))}
+		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{dynakube.TLSServerCrtDataName: certData}))}
 
 		hash, err := r.getActiveGateTLSCertHash(t.Context(), dk)
 		require.NoError(t, err)
@@ -851,14 +891,14 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 
 	t.Run("hash only depends on server.crt", func(t *testing.T) {
 		r1 := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{
-			consts.TLSServerCrtDataName: []byte("cert"),
-			corev1.TLSCertKey:           []byte("cert-1"),
-			corev1.TLSPrivateKeyKey:     []byte("key-1"),
+			dynakube.TLSServerCrtDataName: []byte("cert"),
+			corev1.TLSCertKey:             []byte("cert-1"),
+			corev1.TLSPrivateKeyKey:       []byte("key-1"),
 		}))}
 		r2 := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{
-			consts.TLSServerCrtDataName: []byte("cert"),
-			corev1.TLSCertKey:           []byte("cert-2"),
-			corev1.TLSPrivateKeyKey:     []byte("key-2"),
+			dynakube.TLSServerCrtDataName: []byte("cert"),
+			corev1.TLSCertKey:             []byte("cert-2"),
+			corev1.TLSPrivateKeyKey:       []byte("key-2"),
 		}))}
 
 		hash1, err := r1.getActiveGateTLSCertHash(t.Context(), dk)
@@ -885,7 +925,7 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 				ActiveGate: activegate.Spec{Capabilities: []activegate.CapabilityDisplayName{activegate.KubeMonCapability.DisplayName}},
 			},
 		}
-		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{consts.TLSServerCrtDataName: []byte("cert")}))}
+		r := &Reconciler{apiReader: fake.NewClient(newSecret(map[string][]byte{dynakube.TLSServerCrtDataName: []byte("cert")}))}
 
 		hash, err := r.getActiveGateTLSCertHash(t.Context(), kubeMonDK)
 		require.NoError(t, err)
@@ -1002,7 +1042,7 @@ func TestBuildDesiredDaemonSet_CertHashes(t *testing.T) {
 		secret := &corev1.Secret{
 			Name:      dk.ActiveGate().GetTLSSecretName(),
 			Namespace: dk.Namespace,
-			Data:      map[string][]byte{consts.TLSServerCrtDataName: []byte(cert)},
+			Data:      map[string][]byte{dynakube.TLSServerCrtDataName: []byte(cert)},
 		}
 		configMap := &corev1.ConfigMap{
 			Name:      trustedCAsName,
@@ -1057,8 +1097,8 @@ func TestBuildDesiredDaemonSet_CertHashes(t *testing.T) {
 				Name:      dk.ActiveGate().GetTLSSecretName(),
 				Namespace: dk.Namespace,
 				Data: map[string][]byte{
-					corev1.TLSCertKey:           []byte(tlsCrt),
-					consts.TLSServerCrtDataName: []byte(serverCrt),
+					corev1.TLSCertKey:             []byte(tlsCrt),
+					dynakube.TLSServerCrtDataName: []byte(serverCrt),
 				},
 			}
 			r := Reconciler{apiReader: fake.NewClient(secret)}

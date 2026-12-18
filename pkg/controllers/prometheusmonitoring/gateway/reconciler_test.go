@@ -5,11 +5,10 @@ package gateway
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/x509"
-	"encoding/hex"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
@@ -19,8 +18,9 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
+	"github.com/Dynatrace/dynatrace-operator/pkg/util/hasher"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8slabel"
 	"github.com/Dynatrace/dynatrace-operator/test/helpers"
@@ -46,7 +46,7 @@ func newClientWithCA(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
 
 	clt := fake.NewClient(objs...)
-	_, err := operatortls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
+	_, err := tls.NewController(clt, testOperatorNamespace).Reconcile(t.Context(), reconcile.Request{})
 	require.NoError(t, err)
 
 	return clt
@@ -80,7 +80,7 @@ func TestReconcileCondition(t *testing.T) {
 		dk := &dynakube.DynaKube{}
 		dk.Spec.APIURL = "https://abc12345.live.dynatrace.com/api"
 
-		r := &Reconciler{Client: newClientWithCA(t), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: newClientWithCA(t), operatorNamespace: testOperatorNamespace}
 		require.NoError(t, r.Reconcile(t.Context(), pm, dk, nil))
 
 		condition := meta.FindStatusCondition(pm.Status.Conditions, prometheusmonitoring.GatewayAvailable)
@@ -152,8 +152,9 @@ func TestReconcileConfigMap(t *testing.T) {
 
 		helpers.AssertGolden(t, filepath.Join("testdata", "configmap.yaml"), cm)
 
-		sum := sha256.Sum256([]byte(cm.Data[gatewayConfigKey]))
-		assert.Equal(t, hex.EncodeToString(sum[:]), s.ConfigMapHash)
+		expectedHash, err := hasher.GenerateSecureHash(cm.Data[gatewayConfigKey])
+		require.NoError(t, err)
+		assert.Equal(t, expectedHash, s.ConfigMapHash)
 	})
 
 	t.Run("resource attributes are rendered into the configmap", func(t *testing.T) {
@@ -252,7 +253,7 @@ func TestReconcileTLSSecret(t *testing.T) {
 	t.Run("tls automatic issues a server certificate for the gateway Service", func(t *testing.T) {
 		pm := newTestPM("pm", "dynatrace")
 		c := newClientWithCA(t)
-		r := &Reconciler{Client: c, OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), newTestScope(pm)))
 
@@ -267,16 +268,16 @@ func TestReconcileTLSSecret(t *testing.T) {
 		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage)
 
 		caSecret := &corev1.Secret{}
-		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: operatortls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
-		assert.Equal(t, caSecret.Data[operatortls.CACertKey], secret.Data[operatortls.CACertKey])
-		assert.NotContains(t, secret.Data, operatortls.CAKeyKey)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
+		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey])
+		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {
-		r := &Reconciler{Client: fake.NewClient(), OperatorNamespace: testOperatorNamespace}
+		r := &Reconciler{Client: fake.NewClient(), operatorNamespace: testOperatorNamespace}
 
 		err := r.reconcileTLSSecret(t.Context(), newTestScope(newTestPM("pm", "dynatrace")))
-		assert.True(t, operatortls.IsCAUnavailable(err))
+		assert.True(t, tls.IsCAUnavailable(err))
 	})
 
 	t.Run("tls off removes the server certificate", func(t *testing.T) {
@@ -287,9 +288,12 @@ func TestReconcileTLSSecret(t *testing.T) {
 		s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
 
 		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		require.NoError(t, c.Get(t.Context(), secretKey, &corev1.Secret{}), "kept until the StatefulSet no longer mounts it")
+
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s))
 		assert.True(t, k8serrors.IsNotFound(c.Get(t.Context(), secretKey, &corev1.Secret{})))
 
-		require.NoError(t, r.reconcileTLSSecret(t.Context(), s), "an absent secret is not an error")
+		require.NoError(t, r.cleanupTLSSecret(t.Context(), s), "an absent secret is not an error")
 
 		assert.NotContains(t, mountNames(buildVolumeMounts(s)), prometheusmonitoring.TLSVolumeName)
 	})
@@ -479,6 +483,29 @@ func TestNoProxyEnvVar(t *testing.T) {
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default", noProxy.Value)
 	})
 
+	t.Run("proxy enabled with self-monitoring", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Name:      "dynakube",
+			Namespace: "dynatrace",
+			Spec: dynakube.DynaKubeSpec{
+				Proxy:          &apitypes.ValueSource{Value: "http://proxy:8080"},
+				SelfMonitoring: &dynakube.SelfMonitoringSpec{},
+			},
+		}
+
+		rs := &reconcileScope{
+			Spec: &prometheusmonitoring.Gateway{
+				GatewaySpec: &prometheusmonitoring.GatewaySpec{},
+			},
+			DynaKube: dk,
+		}
+
+		envVars := buildEnv(rs)
+		noProxy := k8senv.Find(envVars, "NO_PROXY")
+		require.NotNil(t, noProxy)
+		assert.Contains(t, strings.Split(noProxy.Value, ","), "dynakube-self-monitoring")
+	})
+
 	t.Run("proxy disabled", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Status: dynakube.DynaKubeStatus{
@@ -533,5 +560,35 @@ func TestNoProxyEnvVar(t *testing.T) {
 		noProxy := k8senv.Find(envVars, "NO_PROXY")
 		require.NotNil(t, noProxy)
 		assert.Equal(t, "$(KUBERNETES_SERVICE_HOST),kubernetes.default,"+host1+","+host2, noProxy.Value)
+	})
+}
+
+func TestProxyHashAnnotation(t *testing.T) {
+	newScope := func(hash string) *reconcileScope {
+		dk := newTestDynaKube()
+		dk.Spec.Proxy = &apitypes.ValueSource{ValueFrom: "proxy-secret"}
+		dk.Status.ProxyURLHash = hash
+
+		return newTestScopeWithDynaKube(newTestPM("pm", dk.Namespace), dk)
+	}
+
+	t.Run("annotation follows the status hash", func(t *testing.T) {
+		sts := &appsv1.StatefulSet{}
+		require.NoError(t, mutateStatefulSet(sts, newScope("hash-a")))
+		assert.Equal(t, "hash-a", sts.Spec.Template.Annotations[proxyHashAnnotation])
+
+		require.NoError(t, mutateStatefulSet(sts, newScope("hash-b")))
+		assert.Equal(t, "hash-b", sts.Spec.Template.Annotations[proxyHashAnnotation])
+	})
+
+	t.Run("removing the proxy removes the annotation", func(t *testing.T) {
+		sts := &appsv1.StatefulSet{}
+		s := newScope("hash-a")
+		require.NoError(t, mutateStatefulSet(sts, s))
+		require.Contains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
+
+		s.DynaKube.Spec.Proxy = nil
+		require.NoError(t, mutateStatefulSet(sts, s))
+		assert.NotContains(t, sts.Spec.Template.Annotations, proxyHashAnnotation)
 	})
 }

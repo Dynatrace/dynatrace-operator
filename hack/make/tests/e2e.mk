@@ -67,7 +67,7 @@ test/e2e/istio:
 
 ## Run no-csi e2e test only
 test/e2e/no-csi:
-	$(GOTESTCMD) -timeout 200m ./test/e2e/scenarios/nocsi $(SKIPCLEANUP)
+	PROMETHEUS_CRDS=true $(GOTESTCMD) -timeout 200m ./test/e2e/scenarios/nocsi $(SKIPCLEANUP)
 
 ## Run release e2e test only
 test/e2e/release:
@@ -452,4 +452,4 @@ test/e2e/imagevolumes:
 
 ## Runs PrometheusMonitoring e2e test only
 test/e2e/prometheus-monitoring:
-	$(GOTESTCMD) -timeout 20m ./test/e2e/scenarios/nocsi -run "prometheus_monitoring" $(SKIPCLEANUP)
+	PROMETHEUS_CRDS=true $(GOTESTCMD) -timeout 20m ./test/e2e/scenarios/nocsi -run "prometheus_monitoring" $(SKIPCLEANUP)

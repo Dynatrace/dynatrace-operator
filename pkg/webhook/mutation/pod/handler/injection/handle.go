@@ -92,6 +92,10 @@ func (h *Handler) Handle(mutationRequest *dtwebhook.MutationRequest) error {
 		}
 	}
 
+	if dk.FF().IsPullSecretReplicationEnabled() && !h.isInputSecretPresent(mutationRequest, bootstrapperconfig.GetSourcePullSecretName(dk.Name), consts.BootstrapperPullSecretName) {
+		return nil
+	}
+
 	if err := h.handlePodMutation(mutationRequest); err != nil {
 		return err
 	}

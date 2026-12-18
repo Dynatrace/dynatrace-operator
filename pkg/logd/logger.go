@@ -17,6 +17,7 @@ import (
 const (
 	LogLevelEnv            = "LOG_LEVEL"
 	debugLogLevelElevation = 1
+	auditKey               = "audit"
 )
 
 var (
@@ -70,6 +71,12 @@ type Logger struct {
 // Debug can be used for verbose output that is supposed to be  valuable for troubleshooting
 func (l Logger) Debug(message string, keysAndValues ...any) {
 	l.debugLog(message, keysAndValues...)
+}
+
+// Audit logs an info-level message marked as an audit log entry ("audit": "true"),
+// so audit-relevant lines can be filtered from regular operator logs
+func (l Logger) Audit(message string, keysAndValues ...any) {
+	l.Info(message, append([]any{auditKey, "true"}, keysAndValues...)...)
 }
 
 func (l Logger) WithName(name string) Logger {

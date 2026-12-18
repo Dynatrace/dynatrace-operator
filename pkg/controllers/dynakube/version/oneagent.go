@@ -53,7 +53,6 @@ func (updater oneAgentUpdater) IsEnabled() bool {
 	}
 
 	updater.dk.Status.OneAgent.VersionStatus = status.VersionStatus{}
-	updater.dk.Status.OneAgent.Healthcheck = nil
 	_ = meta.RemoveStatusCondition(updater.dk.Conditions(), oaConditionType)
 
 	return updater.dk.OneAgent().IsDaemonsetRequired()

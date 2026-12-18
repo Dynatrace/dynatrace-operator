@@ -55,8 +55,7 @@ func TestOneAgentIsEnabled(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Status: dynakube.DynaKubeStatus{
 				OneAgent: oneagent.Status{
-					Version:     "prev",
-					Healthcheck: newHealthConfig([]string{"run", "this"}),
+					Version: "prev",
 				},
 			},
 		}
@@ -71,7 +70,6 @@ func TestOneAgentIsEnabled(t *testing.T) {
 		assert.Nil(t, condition)
 
 		assert.Empty(t, updater.Target())
-		assert.Empty(t, dk.Status.OneAgent.Healthcheck)
 	})
 }
 

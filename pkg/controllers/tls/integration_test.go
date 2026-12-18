@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
-	operatortls "github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/test/integrationtests"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,11 +31,11 @@ const (
 )
 
 func caSecretKey() types.NamespacedName {
-	return types.NamespacedName{Name: operatortls.CASecretName, Namespace: integrationNamespace}
+	return types.NamespacedName{Name: tls.CASecretName, Namespace: integrationNamespace}
 }
 
 func bundleKey() types.NamespacedName {
-	return types.NamespacedName{Name: operatortls.CABundleConfigMapName, Namespace: integrationNamespace}
+	return types.NamespacedName{Name: tls.CABundleConfigMapName, Namespace: integrationNamespace}
 }
 
 func getCASecret(t *testing.T, clt client.Client) (*corev1.Secret, error) {
@@ -76,7 +76,7 @@ func caChanged(t *testing.T, clt client.Client, secretBefore *corev1.Secret, cmB
 func requireCondition(t *testing.T, dk *dynakube.DynaKube, status metav1.ConditionStatus, reason string) {
 	t.Helper()
 
-	cond := meta.FindStatusCondition(dk.Status.Conditions, operatortls.ConditionType)
+	cond := meta.FindStatusCondition(dk.Status.Conditions, tls.ConditionType)
 	require.NotNil(t, cond)
 	assert.Equal(t, status, cond.Status)
 	assert.Equal(t, reason, cond.Reason)
@@ -92,22 +92,22 @@ func requireCAReplaced(t *testing.T, clt client.Client, old *corev1.Secret) {
 			return
 		}
 
-		assert.NotEqual(c, old.Data[operatortls.CACertKey], current.Data[operatortls.CACertKey])
-		assert.NotEqual(c, old.Data[operatortls.CAKeyKey], current.Data[operatortls.CAKeyKey])
+		assert.NotEqual(c, old.Data[tls.CAKey], current.Data[tls.CAKey])
+		assert.NotEqual(c, old.Data[tls.CAPrivateKeyKey], current.Data[tls.CAPrivateKeyKey])
 
 		cm, err := getBundle(t, clt)
 		if !assert.NoError(c, err) {
 			return
 		}
 
-		assert.Equal(c, string(current.Data[operatortls.CACertKey]), cm.Data[operatortls.CACertKey])
-		assert.NotContains(c, cm.Data, operatortls.CAKeyKey)
+		assert.Equal(c, string(current.Data[tls.CAKey]), cm.Data[tls.CAKey])
+		assert.NotContains(c, cm.Data, tls.CAPrivateKeyKey)
 	}, eventuallyTimeout, eventuallyInterval)
 }
 
 func TestOperatorRootCA(t *testing.T) {
 	clt := integrationtests.SetupManagerTestEnvironment(t, func(mgr ctrl.Manager) error {
-		return operatortls.Add(mgr, integrationNamespace)
+		return tls.Add(mgr, integrationNamespace)
 	})
 
 	integrationtests.CreateNamespace(t, clt, integrationNamespace)
@@ -129,8 +129,8 @@ func TestOperatorRootCA(t *testing.T) {
 			}
 
 			assert.Empty(c, secret.OwnerReferences)
-			assert.Contains(c, secret.Data, operatortls.CACertKey)
-			assert.Contains(c, secret.Data, operatortls.CAKeyKey)
+			assert.Contains(c, secret.Data, tls.CAKey)
+			assert.Contains(c, secret.Data, tls.CAPrivateKeyKey)
 
 			cm, err := getBundle(t, clt)
 			if !assert.NoError(c, err) {
@@ -147,8 +147,8 @@ func TestOperatorRootCA(t *testing.T) {
 				assert.True(c, *cm.Immutable)
 			}
 
-			assert.NotContains(c, cm.Data, operatortls.CAKeyKey)
-			assert.Equal(c, string(secret.Data[operatortls.CACertKey]), cm.Data[operatortls.CACertKey])
+			assert.NotContains(c, cm.Data, tls.CAPrivateKeyKey)
+			assert.Equal(c, string(secret.Data[tls.CAKey]), cm.Data[tls.CAKey])
 		}, eventuallyTimeout, eventuallyInterval)
 	})
 
@@ -158,10 +158,10 @@ func TestOperatorRootCA(t *testing.T) {
 		before, err := getCASecret(t, clt)
 		require.NoError(t, err)
 
-		require.NoError(t, operatortls.VerifyCA(t.Context(), clt, dk))
-		require.NoError(t, operatortls.VerifyCA(t.Context(), clt, dk))
+		require.NoError(t, tls.VerifyCA(t.Context(), clt, dk))
+		require.NoError(t, tls.VerifyCA(t.Context(), clt, dk))
 
-		requireCondition(t, dk, metav1.ConditionTrue, operatortls.ReasonCAReady)
+		requireCondition(t, dk, metav1.ConditionTrue, tls.ReasonCAReady)
 
 		after, err := getCASecret(t, clt)
 		require.NoError(t, err)
@@ -180,8 +180,8 @@ func TestOperatorRootCA(t *testing.T) {
 		before, err := getCASecret(t, clt)
 		require.NoError(t, err)
 
-		require.NoError(t, operatortls.VerifyCA(t.Context(), clt, dk2))
-		requireCondition(t, dk2, metav1.ConditionTrue, operatortls.ReasonCAReady)
+		require.NoError(t, tls.VerifyCA(t.Context(), clt, dk2))
+		requireCondition(t, dk2, metav1.ConditionTrue, tls.ReasonCAReady)
 
 		after, err := getCASecret(t, clt)
 		require.NoError(t, err)
@@ -217,8 +217,8 @@ func TestOperatorRootCA(t *testing.T) {
 		requireCAReplaced(t, clt, corrupted)
 
 		dk3 := &dynakube.DynaKube{Name: "third", Namespace: integrationNamespace}
-		require.NoError(t, operatortls.VerifyCA(t.Context(), clt, dk3))
-		requireCondition(t, dk3, metav1.ConditionTrue, operatortls.ReasonCAReady)
+		require.NoError(t, tls.VerifyCA(t.Context(), clt, dk3))
+		requireCondition(t, dk3, metav1.ConditionTrue, tls.ReasonCAReady)
 	})
 
 	t.Run("deleting the secret creates a new CA and updates the bundle", func(t *testing.T) {
@@ -240,8 +240,8 @@ func corruptCAKey(t *testing.T, clt client.Client, valid *corev1.Secret) *corev1
 		Name: valid.Name, Namespace: valid.Namespace, Labels: valid.Labels,
 		Immutable: valid.Immutable,
 		Data: map[string][]byte{
-			operatortls.CACertKey: valid.Data[operatortls.CACertKey],
-			operatortls.CAKeyKey:  []byte("garbage"),
+			tls.CAKey:           valid.Data[tls.CAKey],
+			tls.CAPrivateKeyKey: []byte("garbage"),
 		},
 	}
 
@@ -272,8 +272,8 @@ func TestVerifyCANeverCreatesCA(t *testing.T) {
 		Name:      "alone",
 		Namespace: integrationNamespace,
 	}
-	require.NoError(t, operatortls.VerifyCA(t.Context(), clt, dk))
-	requireCondition(t, dk, metav1.ConditionFalse, operatortls.ReasonCANotFound)
+	require.NoError(t, tls.VerifyCA(t.Context(), clt, dk))
+	requireCondition(t, dk, metav1.ConditionFalse, tls.ReasonCANotFound)
 
 	_, err := getCASecret(t, clt)
 	require.Error(t, err)
@@ -329,7 +329,7 @@ func TestWatchCA(t *testing.T) {
 			return requests
 		}
 
-		return operatortls.WatchCA(ctrl.NewControllerManagedBy(mgr).Named("watch-ca-test").For(&dynakube.DynaKube{}), integrationNamespace, mapFn).
+		return tls.WatchCA(ctrl.NewControllerManagedBy(mgr).Named("watch-ca-test").For(&dynakube.DynaKube{}), integrationNamespace, mapFn).
 			Complete(consumer)
 	})
 
@@ -366,7 +366,7 @@ func TestWatchCA(t *testing.T) {
 
 	t.Run("creation of the CA reconciles all DynaKubes", func(t *testing.T) {
 		requireAllReconciled(t, func() {
-			_, err := operatortls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
+			_, err := tls.NewController(clt, integrationNamespace).Reconcile(t.Context(), reconcile.Request{})
 			require.NoError(t, err)
 		})
 	})

@@ -38,9 +38,6 @@ const (
 	// CASecretName is the name of the Secret holding the operator root CA (certificate and key).
 	CASecretName = "dynatrace-tls-ca"
 
-	CACertKey = "ca.crt"
-	CAKeyKey  = "ca.key"
-
 	controllerName = "tls-ca-controller"
 )
 
@@ -129,7 +126,7 @@ func (c *Controller) ensureCA(ctx context.Context) (*corev1.Secret, error) {
 			}
 		}
 
-		_, err := certificates.ParseCA(secret.Data[CACertKey], secret.Data[CAKeyKey], time.Now())
+		_, err := certificates.ParseCA(secret.Data[CAKey], secret.Data[CAPrivateKeyKey], time.Now())
 		if err == nil {
 			return nil
 		}
@@ -153,8 +150,8 @@ func (c *Controller) ensureCA(ctx context.Context) (*corev1.Secret, error) {
 		}
 
 		secret.Data = map[string][]byte{
-			CACertKey: ca.CertPEM,
-			CAKeyKey:  ca.KeyPEM,
+			CAKey:           ca.CertPEM,
+			CAPrivateKeyKey: ca.KeyPEM,
 		}
 
 		secret.Immutable = new(true)
@@ -190,7 +187,7 @@ func (c *Controller) getOperatorDeployment(ctx context.Context) (*appsv1.Deploym
 // so it is recreated if the CA changed. It is owned by the CA Secret, so it is removed with it.
 func (c *Controller) ensureBundle(ctx context.Context, caSecret *corev1.Secret) error {
 	configMap := &corev1.ConfigMap{Name: CABundleConfigMapName, Namespace: c.namespace}
-	data := map[string]string{CACertKey: string(caSecret.Data[CACertKey])}
+	data := map[string]string{CAKey: string(caSecret.Data[CAKey])}
 
 	return k8sobject.RetryCreateOrUpdate(ctx, c.client, configMap, func() error {
 		if configMap.ResourceVersion != "" && !maps.Equal(configMap.Data, data) {
@@ -221,5 +218,5 @@ func loadCA(ctx context.Context, clt client.Client, namespace string, now time.T
 		return nil, fmt.Errorf("failed to get operator root CA secret: %w", err)
 	}
 
-	return certificates.ParseCA(secret.Data[CACertKey], secret.Data[CAKeyKey], now)
+	return certificates.ParseCA(secret.Data[CAKey], secret.Data[CAPrivateKeyKey], now)
 }

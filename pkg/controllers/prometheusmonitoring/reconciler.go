@@ -26,6 +26,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -42,9 +43,9 @@ func Add(mgr manager.Manager, namespace string) error {
 func NewReconciler(c client.Client, operatorNamespace string) *Reconciler {
 	return &Reconciler{
 		Client:             c,
-		targetAllocator:    &targetallocator.Reconciler{Client: c},
-		gateway:            &gateway.Reconciler{Client: c, OperatorNamespace: operatorNamespace},
-		scraper:            &scraper.Reconciler{Client: c},
+		targetAllocator:    targetallocator.NewReconciler(c, operatorNamespace),
+		gateway:            gateway.NewReconciler(c, operatorNamespace),
+		scraper:            scraper.NewReconciler(c, operatorNamespace),
 		newDynatraceClient: dynatrace.NewClientFromDynakube,
 	}
 }
@@ -364,7 +365,7 @@ func tokensConditionChanged(oldDK, newDK *dynakube.DynaKube) bool {
 }
 
 func dynaKubeProxyChanged(oldDK, newDK *dynakube.DynaKube) bool {
-	if (oldDK.Spec.Proxy != nil) != (newDK.Spec.Proxy != nil) {
+	if oldDK.Status.ProxyURLHash != newDK.Status.ProxyURLHash {
 		return true
 	}
 
@@ -373,9 +374,6 @@ func dynaKubeProxyChanged(oldDK, newDK *dynakube.DynaKube) bool {
 		return true
 	}
 
-	if oldDK.Spec.Proxy != nil {
-		return *oldDK.Spec.Proxy != *newDK.Spec.Proxy
-	}
-
-	return false
+	// gateway env references spec.proxy directly via secret name, so a rename with the same URL needs a reconcile
+	return !ptr.Equal(oldDK.Spec.Proxy, newDK.Spec.Proxy)
 }

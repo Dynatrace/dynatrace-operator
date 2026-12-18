@@ -1893,6 +1893,7 @@ spec:
                       format: date-time
                       type: string
                     message:
+                      default: ""
                       maxLength: 32768
                       type: string
                     observedGeneration:
@@ -1916,7 +1917,6 @@ spec:
                       type: string
                   required:
                   - lastTransitionTime
-                  - message
                   - reason
                   - status
                   - type
@@ -2626,6 +2626,8 @@ spec:
                               required:
                               - spec
                               type: object
+                          required:
+                          - volumeClaimTemplate
                           type: object
                         image:
                           properties:
@@ -3785,6 +3787,8 @@ spec:
                                     required:
                                     - spec
                                     type: object
+                                required:
+                                - volumeClaimTemplate
                                 type: object
                               fc:
                                 properties:
@@ -3924,7 +3928,6 @@ spec:
                                     type: string
                                 required:
                                 - iqn
-                                - lun
                                 - targetPortal
                                 type: object
                               name:
@@ -4251,8 +4254,8 @@ spec:
                                     type: string
                                 required:
                                 - gateway
-                                - secretRef
                                 - system
+                                - volumeName
                                 type: object
                               secret:
                                 properties:
@@ -4303,6 +4306,8 @@ spec:
                                     type: string
                                   volumeNamespace:
                                     type: string
+                                required:
+                                - volumeName
                                 type: object
                               vsphereVolume:
                                 properties:
@@ -6288,6 +6293,8 @@ spec:
                               required:
                               - spec
                               type: object
+                          required:
+                          - volumeClaimTemplate
                           type: object
                         image:
                           properties:
@@ -7429,6 +7436,8 @@ spec:
                     type: object
                   platform:
                     type: boolean
+                  publicID:
+                    type: string
                 type: object
               ca:
                 properties:
@@ -7456,6 +7465,7 @@ spec:
                       format: date-time
                       type: string
                     message:
+                      default: ""
                       maxLength: 32768
                       type: string
                     observedGeneration:
@@ -7479,7 +7489,6 @@ spec:
                       type: string
                   required:
                   - lastTransitionTime
-                  - message
                   - reason
                   - status
                   - type
@@ -7488,6 +7497,13 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              dataIngestToken:
+                properties:
+                  platform:
+                    type: boolean
+                  publicID:
+                    type: string
+                type: object
               extensions:
                 properties:
                   image:
@@ -7556,9 +7572,6 @@ spec:
                       tenantUUID:
                         type: string
                     type: object
-                  healthcheck:
-                    type: object
-                    x-kubernetes-preserve-unknown-fields: true
                   imageID:
                     type: string
                   instances:

@@ -13,9 +13,9 @@ KUSTOMIZE_VERSION ?= v5.8.3
 #renovate depName=sigs.k8s.io/controller-tools/cmd
 CONTROLLER_GEN_VERSION ?= v0.23.0
 # renovate depName=github.com/golangci/golangci-lint/v2
-GOLANGCI_LINT_VERSION ?= v2.15.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
 # renovate depName=golang.org/x/tools
-GOLANG_TOOLS_VERSION ?= v0.53.0
+GOLANG_TOOLS_VERSION ?= v0.54.0
 # renovate depName=github.com/vektra/mockery
 MOCKERY_VERSION ?= v3.9.2
 # renovate depName=github.com/igorshubovych/markdownlint-cli
@@ -32,7 +32,7 @@ OPENAPI_GENERATOR_CLI_VERSION ?= v2.41.0+incompatible
 ADDLICENSE_VERSION ?= v1.2.0
 
 # renovate depName=github.com/prometheus-operator/prometheus-operator
-PROMETHEUS_OPERATOR_VERSION ?= v0.95.2
+PROMETHEUS_OPERATOR_VERSION ?= v0.96.0
 
 # Enable renovate once project is migrated to newer structure
 OPERATOR_SDK_VERSION ?= v1.36.0
@@ -57,6 +57,8 @@ ENVTEST_VERSION ?= $(shell v='$(call gomodver,sigs.k8s.io/controller-runtime)'; 
 	printf '%s\n' "$$v" | sed -E 's/^v?([0-9]+)\.([0-9]+).*/release-\1.\2/')
 
 #ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
+# TODO(ICP-12748): envtest 1.38 binaries are not published yet. Remove this pin once they are.
+ENVTEST_K8S_VERSION ?= 1.37
 ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
 	[ -n "$$v" ] || { echo "Set ENVTEST_K8S_VERSION manually (k8s.io/api replace has no tag)" >&2; exit 1; }; \
 	printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')

@@ -40,6 +40,7 @@ rules:
     resourceNames:
       - dynatrace-bootstrapper-config
       - dynatrace-bootstrapper-certs
+      - dynatrace-bootstrapper-pullsecret
       - dynatrace-otlp-exporter-config
       - dynatrace-otlp-exporter-certs
     verbs:

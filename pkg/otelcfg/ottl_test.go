@@ -26,11 +26,23 @@ func TestRenameAttr(t *testing.T) {
 }
 
 func TestSetAttributeFromEnv(t *testing.T) {
-	assert.Equal(t, `set(attributes["a"], "${env:b}") where attributes["a"] == nil and Len("${env:b}") > 0`, SetAttrFromEnv("a", "b"))
+	assert.Equal(t, `set(attributes["a"], "${env:b}")`, SetAttrFromEnv("a", "b"))
+}
+
+func TestSetAttributeFromEnvIfAbsent(t *testing.T) {
+	assert.Equal(t, `set(attributes["a"], "${env:b}") where attributes["a"] == nil and Len("${env:b}") > 0`, SetAttrFromEnvIfAbsent("a", "b"))
 }
 
 func TestAttrRef(t *testing.T) {
 	assert.Equal(t, `attributes["k8s.pod.name"]`, attrRef("k8s.pod.name"))
+}
+
+func TestSetAttr(t *testing.T) {
+	assert.Equal(
+		t,
+		`set(attributes["k8s.cluster.uid"], attributes["a"])`,
+		SetAttr("k8s.cluster.uid", "a"),
+	)
 }
 
 func TestSetAttrIfAbsent(t *testing.T) {

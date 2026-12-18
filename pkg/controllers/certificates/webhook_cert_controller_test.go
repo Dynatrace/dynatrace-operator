@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/objects/k8scrd"
 	"github.com/Dynatrace/dynatrace-operator/pkg/webhook"
@@ -16,7 +17,7 @@ import (
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apiextensionsv1 "k8s.io/apiextensions-api/pkg/apis/apiextensions/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -47,14 +48,14 @@ func TestReconcileCertificate(t *testing.T) {
 
 		assert.NotNil(t, secret.Data)
 		assert.NotEmpty(t, secret.Data)
-		assert.Contains(t, secret.Data, RootKey)
-		assert.Contains(t, secret.Data, RootCert)
-		assert.Contains(t, secret.Data, RootCertOld)
+		assert.Contains(t, secret.Data, tls.CAPrivateKeyKey)
+		assert.Contains(t, secret.Data, tls.CAKey)
+		assert.Contains(t, secret.Data, tls.CAOldKey)
 		assert.Contains(t, secret.Data, corev1.TLSPrivateKeyKey)
 		assert.Contains(t, secret.Data, corev1.TLSCertKey)
-		assert.NotNil(t, secret.Data[RootCert])
-		assert.NotEmpty(t, secret.Data[RootCert])
-		assert.Empty(t, secret.Data[RootCertOld])
+		assert.NotNil(t, secret.Data[tls.CAKey])
+		assert.NotEmpty(t, secret.Data[tls.CAKey])
+		assert.Empty(t, secret.Data[tls.CAOldKey])
 
 		verifyCertificates(t, secret, clt, false)
 	})
@@ -82,14 +83,14 @@ func TestReconcileCertificate(t *testing.T) {
 
 		assert.NotNil(t, secret.Data)
 		assert.NotEmpty(t, secret.Data)
-		assert.Contains(t, secret.Data, RootKey)
-		assert.Contains(t, secret.Data, RootCert)
-		assert.Contains(t, secret.Data, RootCertOld)
+		assert.Contains(t, secret.Data, tls.CAPrivateKeyKey)
+		assert.Contains(t, secret.Data, tls.CAKey)
+		assert.Contains(t, secret.Data, tls.CAOldKey)
 		assert.Contains(t, secret.Data, corev1.TLSPrivateKeyKey)
 		assert.Contains(t, secret.Data, corev1.TLSCertKey)
-		assert.NotNil(t, secret.Data[RootCert])
-		assert.NotEmpty(t, secret.Data[RootCert])
-		assert.Equal(t, []byte{testBytes}, secret.Data[RootCertOld])
+		assert.NotNil(t, secret.Data[tls.CAKey])
+		assert.NotEmpty(t, secret.Data[tls.CAKey])
+		assert.Equal(t, []byte{testBytes}, secret.Data[tls.CAOldKey])
 
 		verifyCertificates(t, secret, clt, true)
 	})
@@ -222,8 +223,8 @@ func TestReconcile(t *testing.T) {
 
 func createInvalidTestCertData() map[string][]byte {
 	return map[string][]byte{
-		RootKey:                 {testBytes},
-		RootCert:                {testBytes},
+		tls.CAPrivateKeyKey:     {testBytes},
+		tls.CAKey:               {testBytes},
 		corev1.TLSPrivateKeyKey: {testBytes},
 		corev1.TLSCertKey:       {testBytes},
 	}
@@ -286,7 +287,7 @@ func verifyCertificates(t *testing.T, secret *corev1.Secret, clt client.Client, 
 		require.NotNil(t, webhookClientConfig)
 		require.NotEmpty(t, webhookClientConfig.CABundle)
 
-		expectedCert := secret.Data[RootCert]
+		expectedCert := secret.Data[tls.CAKey]
 		if isUpdate {
 			expectedCert = append(expectedCert, []byte{123}...)
 		}

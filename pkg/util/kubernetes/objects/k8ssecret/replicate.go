@@ -27,5 +27,5 @@ func GetSecretFromSource(ctx context.Context, query QueryObject, sourceKey, targ
 		return nil, err
 	}
 
-	return BuildForNamespace(targetKey.Name, targetKey.Namespace, sourceSecret.Data, SetLabels(sourceSecret.Labels))
+	return BuildForNamespace(targetKey.Name, targetKey.Namespace, sourceSecret.Data, SetLabels(sourceSecret.Labels), SetType(sourceSecret.Type))
 }
