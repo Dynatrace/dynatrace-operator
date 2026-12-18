@@ -248,6 +248,18 @@ func TestReconcileConfigMap(t *testing.T) {
 	})
 }
 
+func getLeafUsages(t *testing.T, c client.Client, key client.ObjectKey) []x509.ExtKeyUsage {
+	t.Helper()
+
+	secret := &corev1.Secret{}
+	require.NoError(t, c.Get(t.Context(), key, secret))
+
+	leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
+	require.NoError(t, err)
+
+	return leaf.ExtKeyUsage
+}
+
 func TestReconcileTLSSecret(t *testing.T) {
 	secretKey := client.ObjectKey{Name: "pm-gateway-tls", Namespace: "dynatrace"}
 
@@ -266,12 +278,34 @@ func TestReconcileTLSSecret(t *testing.T) {
 		leaf, err := certificates.ParseCertificatePEM(secret.Data[corev1.TLSCertKey])
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []string{"pm-gateway", "pm-gateway.dynatrace", "pm-gateway.dynatrace.svc", "pm-gateway.dynatrace.svc.cluster.local"}, leaf.DNSNames)
-		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, leaf.ExtKeyUsage, "also the client certificate for the self-monitoring collector")
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, leaf.ExtKeyUsage, "the client usage is only needed to send telemetry to the self-monitoring collector")
 
 		caSecret := &corev1.Secret{}
 		require.NoError(t, c.Get(t.Context(), client.ObjectKey{Name: tls.CASecretName, Namespace: testOperatorNamespace}, caSecret))
 		assert.Equal(t, caSecret.Data[tls.CAKey], secret.Data[tls.CAKey])
 		assert.NotContains(t, secret.Data, tls.CAPrivateKeyKey)
+	})
+
+	t.Run("self-monitoring adds the client usage, toggling it re-issues the certificate", func(t *testing.T) {
+		pm := newTestPM("pm", "dynatrace")
+		c := newClientWithCA(t)
+		r := &Reconciler{Client: c, operatorNamespace: testOperatorNamespace}
+		s := newTestScope(pm)
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, getLeafUsages(t, c, secretKey))
+		serverOnlyHash := s.TLSCertHash
+
+		s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.ElementsMatch(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth}, getLeafUsages(t, c, secretKey))
+		assert.NotEqual(t, serverOnlyHash, s.TLSCertHash)
+
+		s.DynaKube.Spec.SelfMonitoring = nil
+
+		require.NoError(t, r.reconcileTLSSecret(t.Context(), s))
+		assert.Equal(t, []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, getLeafUsages(t, c, secretKey))
 	})
 
 	t.Run("missing operator root CA", func(t *testing.T) {

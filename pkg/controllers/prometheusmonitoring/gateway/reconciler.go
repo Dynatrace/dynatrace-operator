@@ -129,8 +129,12 @@ func (r *Reconciler) reconcileTLSSecret(ctx context.Context, s *reconcileScope) 
 
 	issuer := tls.NewIssuer(r, r.operatorNamespace, k8slabel.OTelGatewayAppName, s.Spec.GetStatefulSetName())
 
-	// The certificate is also the client certificate for the self-monitoring collector.
-	hash, err := issuer.EnsureServerClientCertSecret(ctx, s.Owner, s.Spec.GetTLSSecretName())
+	ensure := issuer.EnsureServerCertSecret
+	if s.DynaKube.IsSelfMonitoringEnabled() {
+		ensure = issuer.EnsureServerClientCertSecret
+	}
+
+	hash, err := ensure(ctx, s.Owner, s.Spec.GetTLSSecretName())
 	if err != nil {
 		return fmt.Errorf("ensure tls secret: %w", err)
 	}
