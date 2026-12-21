@@ -1328,7 +1328,7 @@ func testEvents(t *testing.T, clt client.Client) {
 				})
 		})
 		t.Run("pod updating event is published", func(t *testing.T) {
-			startReinvocationMutatingWebhook(t, t.Context(), clt)
+			startReinvocationMutatingWebhook(t, clt)
 			integrationtests.CreateDynakube(t, clt,
 				&dynakube.DynaKube{
 					Name: "dynakube", Namespace: testNamespace,
@@ -1428,13 +1428,13 @@ func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-if err := json.NewEncoder(w).Encode(review); err != nil {
-    http.Error(w, err.Error(), http.StatusInternalServerError)
-}
+	if err := json.NewEncoder(w).Encode(review); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 // startReinvocationMutatingWebhook starts the HTTP server and register as webhook to k8s API
-func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client client.Client) {
+func startReinvocationMutatingWebhook(t *testing.T, client client.Client) {
 	reinvocationWebhookName := "reinvocation-mutator.test.example.com"
 
 	server := httptest.NewTLSServer(http.HandlerFunc(reinvocationHandler))
@@ -1475,7 +1475,7 @@ func startReinvocationMutatingWebhook(t *testing.T, ctx context.Context, client 
 		}},
 	}
 
-	if err := client.Create(ctx, cfg); err != nil {
+	if err := client.Create(t.Context(), cfg); err != nil {
 		t.Fatalf("registration of reinvocation mutating webhook failed: %v", err)
 	}
 
