@@ -1428,7 +1428,9 @@ func reinvocationHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(review)
+if err := json.NewEncoder(w).Encode(review); err != nil {
+    http.Error(w, err.Error(), http.StatusInternalServerError)
+}
 }
 
 // startReinvocationMutatingWebhook starts the HTTP server and register as webhook to k8s API
