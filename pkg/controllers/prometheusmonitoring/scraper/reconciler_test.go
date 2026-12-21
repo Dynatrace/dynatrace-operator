@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
 	apitypes "github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/tls"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/certificates"
 	"github.com/Dynatrace/dynatrace-operator/pkg/util/kubernetes/fields/k8senv"
@@ -385,10 +387,10 @@ func TestBuildVolumes(t *testing.T) {
 		mounts := buildVolumeMounts(s)
 
 		require.Len(t, volumes, 1)
-		assert.Equal(t, prometheusmonitoring.ConfigVolumeName, volumes[0].Name)
+		assert.Equal(t, consts.OTelConfigVolumeName, volumes[0].Name)
 		assert.Equal(t, "pm-scraper", volumes[0].ConfigMap.Name)
 		require.Len(t, mounts, 1)
-		assert.Equal(t, prometheusmonitoring.ConfigMountDir, mounts[0].MountPath)
+		assert.Equal(t, consts.OTelConfigMountDir, mounts[0].MountPath)
 	})
 
 	t.Run("tls automatic: the own client certificate", func(t *testing.T) {
@@ -398,13 +400,13 @@ func TestBuildVolumes(t *testing.T) {
 		mounts := buildVolumeMounts(s)
 
 		require.Len(t, volumes, 2)
-		assert.Equal(t, prometheusmonitoring.TLSVolumeName, volumes[1].Name)
+		assert.Equal(t, consts.OTelTLSVolumeName, volumes[1].Name)
 		require.NotNil(t, volumes[1].Secret)
 		// Not the gateway's Secret: the gateway's private key must not reach the scraper.
 		assert.Equal(t, "pm-scraper-tls", volumes[1].Secret.SecretName)
 
 		require.Len(t, mounts, 2)
-		assert.Equal(t, corev1.VolumeMount{Name: prometheusmonitoring.TLSVolumeName, MountPath: prometheusmonitoring.TLSMountPath, ReadOnly: true}, mounts[1])
+		assert.Equal(t, corev1.VolumeMount{Name: consts.OTelTLSVolumeName, MountPath: consts.OTelTLSMountPath, ReadOnly: true}, mounts[1])
 	})
 }
 
@@ -613,4 +615,19 @@ func mountNames(mounts []corev1.VolumeMount) []string {
 	}
 
 	return names
+}
+
+func TestSelfMonitoringTLS(t *testing.T) {
+	s := newTestScope(newTestPM("pm", "dynatrace"))
+	s.DynaKube.Spec.SelfMonitoring = &dynakube.SelfMonitoringSpec{}
+
+	data := buildScraperConfigData(s)
+	assert.True(t, strings.HasPrefix(data.SelfMonitoringEndpoint, "https://"))
+	assert.Equal(t, "/tls/auto/tls.key", data.SelfMonitoringTLS.KeyFile)
+
+	s.DynaKube.Spec.TLS.Mode = dynakube.TLSModeOff
+
+	data = buildScraperConfigData(s)
+	assert.True(t, strings.HasPrefix(data.SelfMonitoringEndpoint, "http://"))
+	assert.Empty(t, data.SelfMonitoringTLS)
 }

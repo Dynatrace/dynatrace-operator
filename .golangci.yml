@@ -279,7 +279,7 @@ linters:
           alias: "$1$2"
         - pkg: k8s.io/apimachinery/pkg/apis/meta/v1
           alias: metav1
-        - pkg: k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1
+        - pkg: k8s.io/apiextensions-api/pkg/apis/apiextensions/v1
           alias: apiextensionsv1
         # Istio client packages
         - pkg: istio.io/client-go/pkg/apis/networking/v1beta1
@@ -317,6 +317,12 @@ linters:
       - legacy
       - std-error-handling
     rules:
+      # k8s 1.38 marked these as deprecated. The operator still sets serviceAccount (the apiserver
+      # mirrors serviceAccountName into it, so leaving it out causes spec drift) and still reads
+      # and migrates the legacy AppArmor beta annotation.
+      - linters:
+          - staticcheck
+        text: "SA1019: .*(DeprecatedServiceAccount|DeprecatedAppArmorBeta)"
       - linters:
           - dupl
           - errcheck

@@ -16,7 +16,7 @@ env:
   branch: release-1.11
 
 permissions:
-  checks: write
+  contents: read
 
 # based on:
 # https://docs.dynatrace.com/docs/setup-and-configuration/technology-support/support-model-for-kubernetes
@@ -25,8 +25,9 @@ jobs:
   run-matrix:
     name: Run using version/platform
     permissions:
-      checks: write
-      pull-requests: write
+      contents: read
+      checks: write # publish-unit-test-result-action creates the test results check run
+      pull-requests: write # publish-unit-test-result-action comments results on the PR when dispatched on a PR branch
     strategy:
       # we don't want to cancel all in-progress jobs if any matrix job fails.
       fail-fast: false
@@ -51,6 +52,9 @@ jobs:
             token: platform
           - version: 1-37
             platform: k8s
+          - version: 1-38
+            platform: k8s
+            token: platform
           - version: 4-16
             platform: ocp
           - version: 4-17
@@ -153,7 +157,7 @@ jobs:
           if [[ "$CLUSTER_STATUS" == "skipped" ]]; then
             exit 1
           fi
-      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+      - uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@8a59f38999bcf4993b2edcaa43522d5d3d39078f # 7.0.2
         if: always()
         with:
           value: ${{ steps.prepare_outputs.outputs.matrix }}
@@ -201,7 +205,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+      - uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@8a59f38999bcf4993b2edcaa43522d5d3d39078f # 7.0.2
         id: get-matrix-outputs
         with:
           artifact-name: run-matrix-artifact

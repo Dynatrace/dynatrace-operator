@@ -468,6 +468,80 @@ func (_c *PodInterface_DeleteCollection_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
+// DeleteWithResult provides a mock function for the type PodInterface
+func (_mock *PodInterface) DeleteWithResult(ctx context.Context, name string, opts v10.DeleteOptions) (v10.APIResult, error) {
+	ret := _mock.Called(ctx, name, opts)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteWithResult")
+	}
+
+	var r0 v10.APIResult
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, v10.DeleteOptions) (v10.APIResult, error)); ok {
+		return returnFunc(ctx, name, opts)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, v10.DeleteOptions) v10.APIResult); ok {
+		r0 = returnFunc(ctx, name, opts)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(v10.APIResult)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, v10.DeleteOptions) error); ok {
+		r1 = returnFunc(ctx, name, opts)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// PodInterface_DeleteWithResult_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteWithResult'
+type PodInterface_DeleteWithResult_Call struct {
+	*mock.Call
+}
+
+// DeleteWithResult is a helper method to define mock.On call
+//   - ctx context.Context
+//   - name string
+//   - opts v10.DeleteOptions
+func (_e *PodInterface_Expecter) DeleteWithResult(ctx any, name any, opts any) *PodInterface_DeleteWithResult_Call {
+	return &PodInterface_DeleteWithResult_Call{Call: _e.mock.On("DeleteWithResult", ctx, name, opts)}
+}
+
+func (_c *PodInterface_DeleteWithResult_Call) Run(run func(ctx context.Context, name string, opts v10.DeleteOptions)) *PodInterface_DeleteWithResult_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 v10.DeleteOptions
+		if args[2] != nil {
+			arg2 = args[2].(v10.DeleteOptions)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *PodInterface_DeleteWithResult_Call) Return(aPIResult v10.APIResult, err error) *PodInterface_DeleteWithResult_Call {
+	_c.Call.Return(aPIResult, err)
+	return _c
+}
+
+func (_c *PodInterface_DeleteWithResult_Call) RunAndReturn(run func(ctx context.Context, name string, opts v10.DeleteOptions) (v10.APIResult, error)) *PodInterface_DeleteWithResult_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Evict provides a mock function for the type PodInterface
 func (_mock *PodInterface) Evict(ctx context.Context, eviction *v1beta1.Eviction) error {
 	ret := _mock.Called(ctx, eviction)
@@ -1088,6 +1162,86 @@ func (_c *PodInterface_Update_Call) Return(pod1 *v11.Pod, err error) *PodInterfa
 }
 
 func (_c *PodInterface_Update_Call) RunAndReturn(run func(ctx context.Context, pod *v11.Pod, opts v10.UpdateOptions) (*v11.Pod, error)) *PodInterface_Update_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateDynamic provides a mock function for the type PodInterface
+func (_mock *PodInterface) UpdateDynamic(ctx context.Context, podName string, pod *v11.Pod, opts v10.UpdateOptions) (*v11.Pod, error) {
+	ret := _mock.Called(ctx, podName, pod, opts)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateDynamic")
+	}
+
+	var r0 *v11.Pod
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *v11.Pod, v10.UpdateOptions) (*v11.Pod, error)); ok {
+		return returnFunc(ctx, podName, pod, opts)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *v11.Pod, v10.UpdateOptions) *v11.Pod); ok {
+		r0 = returnFunc(ctx, podName, pod, opts)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*v11.Pod)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *v11.Pod, v10.UpdateOptions) error); ok {
+		r1 = returnFunc(ctx, podName, pod, opts)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// PodInterface_UpdateDynamic_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateDynamic'
+type PodInterface_UpdateDynamic_Call struct {
+	*mock.Call
+}
+
+// UpdateDynamic is a helper method to define mock.On call
+//   - ctx context.Context
+//   - podName string
+//   - pod *v11.Pod
+//   - opts v10.UpdateOptions
+func (_e *PodInterface_Expecter) UpdateDynamic(ctx any, podName any, pod any, opts any) *PodInterface_UpdateDynamic_Call {
+	return &PodInterface_UpdateDynamic_Call{Call: _e.mock.On("UpdateDynamic", ctx, podName, pod, opts)}
+}
+
+func (_c *PodInterface_UpdateDynamic_Call) Run(run func(ctx context.Context, podName string, pod *v11.Pod, opts v10.UpdateOptions)) *PodInterface_UpdateDynamic_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 *v11.Pod
+		if args[2] != nil {
+			arg2 = args[2].(*v11.Pod)
+		}
+		var arg3 v10.UpdateOptions
+		if args[3] != nil {
+			arg3 = args[3].(v10.UpdateOptions)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *PodInterface_UpdateDynamic_Call) Return(pod1 *v11.Pod, err error) *PodInterface_UpdateDynamic_Call {
+	_c.Call.Return(pod1, err)
+	return _c
+}
+
+func (_c *PodInterface_UpdateDynamic_Call) RunAndReturn(run func(ctx context.Context, podName string, pod *v11.Pod, opts v10.UpdateOptions) (*v11.Pod, error)) *PodInterface_UpdateDynamic_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -4,10 +4,12 @@
 package dynakube
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
+	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/token"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,19 +20,32 @@ const (
 	TokenWithoutDataIngestConditionMessage  = "Token ready, DataIngest token not provided"
 	TokenVerificationFailedConditionMessage = "Token verification failed"
 	TokenScopesMissingConditionMessage      = "The following required scopes are missing: %s"
+
+	ReasonTrustedCAsError = "TrustedCAsError"
 )
 
 func (controller *Controller) setConditionTokenError(dk *dynakube.DynaKube, err error) {
 	msg := TokenVerificationFailedConditionMessage
+	reason := dynakube.ReasonTokenError
 
 	if missingScopes := token.GetMissingScopes(err); len(missingScopes) > 0 {
 		msg = fmt.Sprintf(TokenScopesMissingConditionMessage, strings.Join(missingScopes, ", "))
 	}
 
+	switch {
+	case errors.Is(err, dynatrace.ErrInvalidTrustedCAs):
+		msg = err.Error()
+		reason = ReasonTrustedCAsError
+	case errors.Is(err, dynatrace.ErrGetTrustedCAs):
+		// raw kube API errors can change between calls and would cause endless reconciles
+		msg = dynatrace.ErrGetTrustedCAs.Error()
+		reason = ReasonTrustedCAsError
+	}
+
 	tokenErrorCondition := metav1.Condition{
 		Type:    dynakube.TokenConditionType,
 		Status:  metav1.ConditionFalse,
-		Reason:  dynakube.ReasonTokenError,
+		Reason:  reason,
 		Message: msg,
 	}
 

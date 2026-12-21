@@ -9,6 +9,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/types"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -111,13 +112,13 @@ func TestValidateRejectsConflictingVolumes(t *testing.T) {
 	validator := &Validator{apiReader: fake.NewClient()}
 	pm := newTestPM()
 	pm.Spec.Gateway.Volumes = types.Volumes{{Name: "custom", AllowedVolumeSource: types.AllowedVolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}}}
-	pm.Spec.Gateway.VolumeMounts = []corev1.VolumeMount{{Name: "custom", MountPath: prometheusmonitoring.ConfigMountDir}}
+	pm.Spec.Gateway.VolumeMounts = []corev1.VolumeMount{{Name: "custom", MountPath: consts.OTelConfigMountDir}}
 
 	t.Run("ValidateCreate", func(t *testing.T) {
 		_, err := validator.ValidateCreate(t.Context(), pm)
 
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), prometheusmonitoring.ConfigMountDir)
+		assert.Contains(t, err.Error(), consts.OTelConfigMountDir)
 	})
 
 	t.Run("ValidateUpdate", func(t *testing.T) {

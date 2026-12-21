@@ -739,7 +739,7 @@ func TestUpdateStrategy(t *testing.T) {
 		assert.Equal(t, expected, *daemonset.Spec.UpdateStrategy.RollingUpdate.MaxUnavailable)
 	})
 	t.Run("returns update strategy", func(t *testing.T) {
-		maxUnavailable := intstr.FromInt(4)
+		maxUnavailable := intstr.FromInt32(4)
 		maxSurge := intstr.FromString("40%")
 
 		dk := &dynakube.DynaKube{

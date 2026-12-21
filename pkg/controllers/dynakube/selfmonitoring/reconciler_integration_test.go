@@ -25,7 +25,7 @@ func TestSelfMonitoring(t *testing.T) {
 	integrationtests.CreateDynakube(t, clt, dk)
 	integrationtests.CreateKubernetesObject(t, clt, newTokenSecret(true))
 
-	reconciler := NewReconciler(clt, clt)
+	reconciler := NewReconciler(clt, clt, testNamespace)
 	err := reconciler.Reconcile(ctx, imagemock.NewClient(t), dk)
 	require.NoError(t, err)
 

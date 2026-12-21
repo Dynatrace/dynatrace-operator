@@ -6,7 +6,7 @@ package gateway
 import (
 	"path/filepath"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/v1alpha1/prometheusmonitoring"
+	"github.com/Dynatrace/dynatrace-operator/pkg/consts"
 	"github.com/Dynatrace/dynatrace-operator/pkg/otelcfg"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
@@ -60,8 +60,8 @@ func buildConfig(data gatewayConfigData) *otelcfg.Config {
 			BearerTokenAuth: true,
 		}).
 		HealthCheck().
-		BearerTokenAuth(filepath.Join(prometheusmonitoring.TokenMountPath, tokenFileName)).
-		SelfMonitoring(data.SelfMonitoringEndpoint).
+		BearerTokenAuth(filepath.Join(consts.OTelTokenMountPath, tokenFileName)).
+		SelfMonitoring(data.SelfMonitoringEndpoint, data.SelfMonitoringTLS).
 		Build(pipeline.SignalMetrics)
 }
 
