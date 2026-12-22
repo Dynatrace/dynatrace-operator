@@ -442,11 +442,13 @@ func TestTokens_VerifyScopes(t *testing.T) {
 			shouldError: false,
 		},
 		{
-			title: "networkZone with fallback mode - optional scopes present",
+			title: "operator-managed networkZone - optional scopes present",
 			dk: &dynakube.DynaKube{
 				Spec: dynakube.DynaKubeSpec{
-					NetworkZone:             "test-nz",
-					NetworkZoneFallbackMode: dynakube.NZFallbackModeAny,
+					OperatorManagedNetworkZone: &dynakube.OperatorManagedNetworkZone{
+						ID:           "test-nz",
+						FallbackMode: dynakube.NZFallbackModeAny,
+					},
 				},
 			},
 			availableScopes: []string{
@@ -462,11 +464,13 @@ func TestTokens_VerifyScopes(t *testing.T) {
 			shouldError: false,
 		},
 		{
-			title: "networkZone with fallback mode - optional scopes missing",
+			title: "operator-managed networkZone - optional scopes missing",
 			dk: &dynakube.DynaKube{
 				Spec: dynakube.DynaKubeSpec{
-					NetworkZone:             "test-nz",
-					NetworkZoneFallbackMode: dynakube.NZFallbackModeAny,
+					OperatorManagedNetworkZone: &dynakube.OperatorManagedNetworkZone{
+						ID:           "test-nz",
+						FallbackMode: dynakube.NZFallbackModeAny,
+					},
 				},
 			},
 			availableScopes: []string{
@@ -480,7 +484,7 @@ func TestTokens_VerifyScopes(t *testing.T) {
 			shouldError: false,
 		},
 		{
-			title: "networkZone without fallback mode - optional scopes not requested",
+			title: "user-managed networkZone - optional scopes not requested",
 			dk: &dynakube.DynaKube{
 				Spec: dynakube.DynaKubeSpec{
 					NetworkZone: "test-nz",

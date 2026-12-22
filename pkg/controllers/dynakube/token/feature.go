@@ -105,12 +105,12 @@ func getFeaturesForAPIToken() []Feature {
 			},
 		},
 		{
-			Name: "NetworkZone Creation",
+			Name: "Network Zone Management",
 			OptionalScopes: []string{
 				tokenclient.ScopeSettingsRead,
 				tokenclient.ScopeSettingsWrite},
 			IsEnabled: func(dk *dynakube.DynaKube) bool {
-				return dk.Spec.NetworkZone != "" && dk.Spec.NetworkZoneFallbackMode != ""
+				return dk.Spec.OperatorManagedNetworkZone != nil
 			},
 		},
 	}
