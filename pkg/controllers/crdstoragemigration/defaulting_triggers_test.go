@@ -9,21 +9,30 @@ import (
 	"testing"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
+	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/scheme/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func TestTriggerDefaulting(t *testing.T) {
-	newDK := func(name, networkZone string) *dynakube.DynaKube {
-		return &dynakube.DynaKube{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
-			Spec:       dynakube.DynaKubeSpec{NetworkZone: networkZone},
+	newDK := func(name, networkZone string, routing bool) *dynakube.DynaKube {
+		dk := &dynakube.DynaKube{
+			Name:      name,
+			Namespace: testNamespace,
+			Spec:      dynakube.DynaKubeSpec{NetworkZone: networkZone},
 		}
+		if routing {
+			dk.Spec.ActiveGate.Capabilities = []activegate.CapabilityDisplayName{activegate.RoutingCapability.DisplayName}
+		}
+
+		return dk
 	}
+
+	managedDK := newDK("managed", "", true)
+	managedDK.Spec.OperatorManagedNetworkZone = &dynakube.OperatorManagedNetworkZone{ID: "k8s-uid"}
 
 	run := func(t *testing.T) []string {
 		t.Helper()
@@ -36,14 +45,18 @@ func TestTriggerDefaulting(t *testing.T) {
 
 				return c.Update(ctx, obj, opts...)
 			},
-		}, newDK("empty", ""), newDK("set", "zone"))
+		}, newDK("empty", "", true),
+			newDK("set", "zone", true),
+			managedDK,
+			newDK("no-routing", "", false),
+		)
 
 		require.NoError(t, TriggerDefaulting(t.Context(), clt, testNamespace))
 
 		return updated
 	}
 
-	t.Run("updates only DynaKubes with an empty network zone", func(t *testing.T) {
+	t.Run("updates only DynaKubes with a routing ActiveGate and no network zone", func(t *testing.T) {
 		assert.Equal(t, []string{"empty"}, run(t))
 	})
 
@@ -56,6 +69,6 @@ func TestTriggerDefaulting(t *testing.T) {
 			needsDefaulting: func(*dynakube.DynaKube) bool { return true },
 		})
 
-		assert.Equal(t, []string{"empty", "set"}, run(t))
+		assert.Equal(t, []string{"empty", "managed", "no-routing", "set"}, run(t))
 	})
 }

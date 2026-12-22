@@ -399,7 +399,7 @@ func (s *SecretGenerator) prepareDownloadConfig(ctx context.Context, dk *dynakub
 	downloadConfigJSON := download.Config{
 		APIToken:      string(tokens.Data[token.APIKey]),
 		NoProxy:       dk.FF().GetNoProxy(),
-		NetworkZone:   dk.Spec.NetworkZone,
+		NetworkZone:   dk.NetworkZone(),
 		HostGroup:     dk.OneAgent().GetHostGroup(),
 		SkipCertCheck: ptr.Deref(dk.Spec.SkipCertCheck, false),
 	}

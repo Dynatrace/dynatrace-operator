@@ -162,8 +162,8 @@ func addOneAgentEnvsToContainer(dk *dynakube.DynaKube, container *corev1.Contain
 	addPreloadEnv(container, installPath)
 	addDTStorageEnv(container)
 
-	if dk.Spec.NetworkZone != "" {
-		addNetworkZoneEnv(container, dk.Spec.NetworkZone)
+	if nz := dk.NetworkZone(); nz != "" {
+		addNetworkZoneEnv(container, nz)
 	}
 
 	if dk.FF().IsLabelVersionDetection() {

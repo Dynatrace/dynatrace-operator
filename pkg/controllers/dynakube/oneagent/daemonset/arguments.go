@@ -73,8 +73,8 @@ func appendOperatorVersionArg(argMap *prioritymap.Map) {
 }
 
 func (b *builder) appendNetworkZoneArg(argMap *prioritymap.Map) {
-	if b.dk != nil && b.dk.Spec.NetworkZone != "" {
-		argMap.Append(argumentPrefix+"set-network-zone", b.dk.Spec.NetworkZone)
+	if nz := b.dk.NetworkZone(); nz != "" {
+		argMap.Append(argumentPrefix+"set-network-zone", nz)
 	}
 }
 

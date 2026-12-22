@@ -29,7 +29,7 @@ var defaultingTriggers = []defaultingTrigger{
 	{
 		name: "network zone",
 		needsDefaulting: func(dk *dynakube.DynaKube) bool {
-			return dk.Spec.NetworkZone == ""
+			return dk.NetworkZone() == "" && dk.Spec.ActiveGate.IsRoutingEnabled()
 		},
 	},
 }

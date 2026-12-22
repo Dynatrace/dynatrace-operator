@@ -226,15 +226,15 @@ func conflictingHostGroupSettings(_ context.Context, _ *Validator, dk *dynakube.
 
 func deprecatedAutoUpdate(_ context.Context, _ *Validator, dk *dynakube.DynaKube) string {
 	oa := dk.OneAgent()
-	if oa.IsClassicFullStackMode() && dk.RemovedFields().AutoUpdate.Get() != nil {
+	if oa.IsClassicFullStackMode() && dynakube.NewRemovedFields(dk.Annotations).AutoUpdate.Get() != nil {
 		return warningDeprecatedAutoUpdate
 	}
 
-	if oa.IsHostMonitoringMode() && dk.RemovedFields().AutoUpdate.Get() != nil {
+	if oa.IsHostMonitoringMode() && dynakube.NewRemovedFields(dk.Annotations).AutoUpdate.Get() != nil {
 		return warningDeprecatedAutoUpdate
 	}
 
-	if oa.IsCloudNativeFullstackMode() && dk.RemovedFields().AutoUpdate.Get() != nil {
+	if oa.IsCloudNativeFullstackMode() && dynakube.NewRemovedFields(dk.Annotations).AutoUpdate.Get() != nil {
 		return warningDeprecatedAutoUpdate
 	}
 

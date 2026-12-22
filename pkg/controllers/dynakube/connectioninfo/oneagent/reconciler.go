@@ -149,7 +149,7 @@ func (r *Reconciler) setDynakubeStatus(dk *dynakube.DynaKube, connectionInfo one
 }
 
 func getRequiredActiveGateServiceIPs(dk *dynakube.DynaKube) []string {
-	if dk == nil || dk.Spec.NetworkZone == "" || !dk.ActiveGate().IsRoutingEnabled() || len(dk.Status.ActiveGate.ServiceIPs) == 0 {
+	if dk == nil || dk.NetworkZone() == "" || !dk.ActiveGate().IsRoutingEnabled() || len(dk.Status.ActiveGate.ServiceIPs) == 0 {
 		return nil
 	}
 

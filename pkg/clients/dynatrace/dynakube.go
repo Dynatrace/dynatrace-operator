@@ -45,8 +45,8 @@ func optionsFromDynakube(ctx context.Context, apiReader client.Reader, dk *dynak
 		WithConnectionTimeout(clientConnectionTimeout),
 	}
 
-	if dk.Spec.NetworkZone != "" {
-		options = append(options, WithNetworkZone(dk.Spec.NetworkZone))
+	if nz := dk.NetworkZone(); nz != "" {
+		options = append(options, WithNetworkZone(nz))
 	}
 
 	if dk.OneAgent().GetHostGroup() != "" {

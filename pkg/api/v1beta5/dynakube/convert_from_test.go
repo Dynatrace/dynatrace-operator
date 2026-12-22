@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Dynatrace/dynatrace-operator/pkg/api/conversion"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/exp"
 	dynakubelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	activegatelatest "github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube/activegate"
@@ -66,7 +65,7 @@ func TestConvertFrom(t *testing.T) {
 		err := to.ConvertFrom(&from)
 		require.NoError(t, err)
 
-		compareHostInjectSpec(t, *to.Spec.OneAgent.HostMonitoring, *from.Spec.OneAgent.HostMonitoring, from.RemovedFields())
+		compareHostInjectSpec(t, *to.Spec.OneAgent.HostMonitoring, *from.Spec.OneAgent.HostMonitoring, dynakubelatest.NewRemovedFields(from.Annotations))
 		compareBase(t, to, from)
 	})
 
@@ -83,7 +82,7 @@ func TestConvertFrom(t *testing.T) {
 		assert.Nil(t, to.Spec.OneAgent.ApplicationMonitoring)
 		assert.Nil(t, to.Spec.OneAgent.HostMonitoring)
 
-		compareHostInjectSpec(t, *to.Spec.OneAgent.ClassicFullStack, *from.Spec.OneAgent.ClassicFullStack, from.RemovedFields())
+		compareHostInjectSpec(t, *to.Spec.OneAgent.ClassicFullStack, *from.Spec.OneAgent.ClassicFullStack, dynakubelatest.NewRemovedFields(from.Annotations))
 		compareBase(t, to, from)
 	})
 
@@ -100,7 +99,7 @@ func TestConvertFrom(t *testing.T) {
 		assert.Nil(t, to.Spec.OneAgent.ApplicationMonitoring)
 		assert.Nil(t, to.Spec.OneAgent.HostMonitoring)
 
-		compareCloudNativeSpec(t, *to.Spec.OneAgent.CloudNativeFullStack, *from.Spec.OneAgent.CloudNativeFullStack, from.RemovedFields())
+		compareCloudNativeSpec(t, *to.Spec.OneAgent.CloudNativeFullStack, *from.Spec.OneAgent.CloudNativeFullStack, dynakubelatest.NewRemovedFields(from.Annotations))
 		compareBase(t, to, from)
 	})
 
@@ -206,7 +205,7 @@ func TestConvertFrom(t *testing.T) {
 	t.Run("clear default otelc image", func(t *testing.T) {
 		from := getNewDynakubeBase()
 		from.Spec.Templates.OpenTelemetryCollector = getNewOpenTelemetryTemplateSpec()
-		from.RemovedFields().DefaultOTelColImage.Set(new(true))
+		dynakubelatest.NewRemovedFields(from.Annotations).DefaultOTelColImage.Set(new(true))
 
 		to := DynaKube{}
 
@@ -215,7 +214,7 @@ func TestConvertFrom(t *testing.T) {
 
 		assert.Empty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Repository)
 		assert.Empty(t, to.Spec.Templates.OpenTelemetryCollector.ImageRef.Tag)
-		assert.Empty(t, to.Annotations[conversion.DefaultOTelColImageKey])
+		assert.Empty(t, to.Annotations[dynakubelatest.DefaultOTelColImageKey])
 
 		compareBase(t, to, from)
 	})
@@ -349,7 +348,7 @@ func compareBase(t *testing.T, oldDK DynaKube, newDK dynakubelatest.DynaKube) {
 	assert.Equal(t, oldDK.Spec.MetadataEnrichment.NamespaceSelector, newDK.Spec.MetadataEnrichment.NamespaceSelector)
 }
 
-func compareHostInjectSpec(t *testing.T, oldSpec oneagent.HostInjectSpec, newSpec oneagentlatest.HostInjectSpec, removedFields *conversion.RemovedFields) {
+func compareHostInjectSpec(t *testing.T, oldSpec oneagent.HostInjectSpec, newSpec oneagentlatest.HostInjectSpec, removedFields *dynakubelatest.RemovedFields) {
 	assert.Equal(t, oldSpec.Annotations, newSpec.Annotations)
 	assert.Equal(t, oldSpec.Args, newSpec.Args)
 	assert.Equal(t, *oldSpec.AutoUpdate, *removedFields.AutoUpdate.Get()) //nolint:staticcheck
@@ -371,7 +370,7 @@ func compareAppInjectionSpec(t *testing.T, oldSpec oneagent.AppInjectionSpec, ne
 	assert.Equal(t, oldSpec.NamespaceSelector, newSpec.NamespaceSelector)
 }
 
-func compareCloudNativeSpec(t *testing.T, oldSpec oneagent.CloudNativeFullStackSpec, newSpec oneagentlatest.CloudNativeFullStackSpec, removedFields *conversion.RemovedFields) {
+func compareCloudNativeSpec(t *testing.T, oldSpec oneagent.CloudNativeFullStackSpec, newSpec oneagentlatest.CloudNativeFullStackSpec, removedFields *dynakubelatest.RemovedFields) {
 	compareHostInjectSpec(t, oldSpec.HostInjectSpec, newSpec.HostInjectSpec, removedFields)
 	compareAppInjectionSpec(t, oldSpec.AppInjectionSpec, newSpec.AppInjectionSpec)
 }
@@ -536,7 +535,7 @@ func getNewDynakubeBase() dynakubelatest.DynaKube {
 		Annotations: map[string]string{
 			exp.AGIgnoreProxyKey:               "true", //nolint:staticcheck
 			exp.AGAutomaticK8sAPIMonitoringKey: "true",
-			conversion.AutoUpdateKey:           "false",
+			dynakubelatest.AutoUpdateKey:       "false",
 		},
 		Labels: map[string]string{
 			"label": "label-value",
