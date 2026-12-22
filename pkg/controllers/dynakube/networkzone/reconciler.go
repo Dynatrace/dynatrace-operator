@@ -26,6 +26,8 @@ const (
 	reasonInsufficientPermissions = "InsufficientPermissions"
 )
 
+var ErrNotReady = errors.New("operator managed network zone is not ready")
+
 // IsReady checks if the DynaKube condition indicates that downstream consumers can use the network zone.
 func IsReady(dk *dynakube.DynaKube) bool {
 	cond := meta.FindStatusCondition(dk.Status.Conditions, conditionType)
