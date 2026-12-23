@@ -536,7 +536,7 @@ func TestWebhook(t *testing.T) { //nolint:revive // Function too long
 				namespaceAnnotations: map[string]string{"metadata.dynatrace.com/ns-key": "ns/value"},
 				workloadAnnotations:  map[string]string{"metadata.dynatrace.com/workload-key": "workload:value"},
 				podAnnotations:       map[string]string{"metadata.dynatrace.com/pod-key": "pod value"},
-				expectAttributes:     map[string]string{"ns-key": "ns%2Fvalue", "workload-key": "workload%3Avalue", "pod-key": "pod+value"},
+				expectAttributes:     map[string]string{"ns-key": "ns%2Fvalue", "workload-key": "workload%3Avalue", "pod-key": "pod%20value"},
 			},
 			{
 				name: "first rule wins",

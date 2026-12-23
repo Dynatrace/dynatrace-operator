@@ -75,6 +75,67 @@ func TestConvert_Method(t *testing.T) {
 	})
 }
 
+func TestConvertWithEncodedValues(t *testing.T) {
+	encode := func(v string) string { return "enc(" + v + ")" }
+
+	newAttrs := func() *Pod {
+		attrs := newPodAttrs()
+		attrs.workloadInfo["k8s.workload.kind"] = "deployment"
+		attrs.rules["rule.attr"] = "rule"
+		attrs.dynakube["dk.attr"] = "dk"
+		attrs.dynakube["collision"] = "from-dynakube"
+		attrs.namespaceAnnotations["ns.attr"] = "ns"
+		attrs.workloadAnnotations["workload.attr"] = "workload"
+		attrs.podAnnotations["pod.attr"] = "pod"
+		attrs.deprecated["dt.kubernetes.workload.kind"] = "deployment"
+		attrs.custom["custom.attr"] = "a%20b"
+		attrs.custom["collision"] = "from-env"
+
+		return attrs
+	}
+
+	t.Run("encodes all values except the custom ones", func(t *testing.T) {
+		result := toResultMap(newAttrs().ConvertWithEncodedValues(encode, simpleConvertFunc, Container{ContainerName: "app"}))
+
+		assert.Equal(t, map[string]string{
+			"k8s.workload.kind":  "enc(deployment)",
+			K8sContainerNameAttr: "enc(app)",
+			"rule.attr":          "enc(rule)",
+			"dk.attr":            "enc(dk)",
+			"ns.attr":            "enc(ns)",
+			"workload.attr":      "enc(workload)",
+			"pod.attr":           "enc(pod)",
+			"custom.attr":        "a%20b",
+			"collision":          "from-env",
+		}, result)
+	})
+
+	t.Run("includes encoded deprecated attributes if enabled", func(t *testing.T) {
+		attrs := newAttrs()
+		attrs.useDeprecated = true
+
+		result := toResultMap(attrs.ConvertWithEncodedValues(encode, simpleConvertFunc))
+
+		assert.Equal(t, "enc(deployment)", result["dt.kubernetes.workload.kind"])
+		assert.Equal(t, "from-env", result["collision"])
+	})
+
+	t.Run("does not modify the stored attributes", func(t *testing.T) {
+		attrs := newAttrs()
+		attrs.ConvertWithEncodedValues(encode, simpleConvertFunc)
+
+		assert.Equal(t, "dk", attrs.dynakube["dk.attr"])
+		assert.Equal(t, "a%20b", attrs.custom["custom.attr"])
+	})
+}
+
+func TestSetDynakubeAttributes(t *testing.T) {
+	attrs := newPodAttrs()
+	attrs.SetDynakubeAttributes(t.Context(), map[string]string{"My.Key": "Value", "foo/bar": "v", "///": "dropped"})
+
+	assert.Equal(t, map[string]string{"My.Key": "Value", "foo_bar": "v"}, attrs.dynakube)
+}
+
 func TestConvert(t *testing.T) {
 	t.Run("applies convertFunc to each entry and returns all results", func(t *testing.T) {
 		attrs := map[string]string{

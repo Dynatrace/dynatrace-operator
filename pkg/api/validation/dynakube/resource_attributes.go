@@ -23,6 +23,14 @@ const (
 	// must fit within this limit.
 	annotationNameSegmentMaxLen = 63
 
+	// resourceAttributeValueMaxLen is the maximum length of a resource attribute value.
+	// It is the default maximum length of a dimension value in Dynatrace (OTLP metrics ingest); longer values would be truncated.
+	resourceAttributeValueMaxLen = 255
+
+	// minPrintableASCII and maxPrintableASCII delimit the characters allowed in resource attribute values (' ' to '~').
+	minPrintableASCII = 0x20
+	maxPrintableASCII = 0x7e
+
 	warningGlobalResourceAttributesExceedsLimit   = "This resource defines %d global resource attributes, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
 	warningOneAgentResourceAttributesExceedsLimit = "This resource defines %d resource attributes for the OneAgent, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
 	warningOTLPResourceAttributesExceedsLimit     = "This resource defines %d resource attributes for OTLP exporter auto-configuration, which exceeds the recommended limit of 10. Attributes increase ingestion volume resulting in higher ingest cost. Consider removing attributes or consolidating metadata before applying this DynaKube resource."
@@ -40,7 +48,7 @@ const (
 	errorResourceAttributesSanitizationOTLP     = "spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid keys:%s"
 )
 
-// validateResourceAttributeMap checks that every key is a qualified name and every value is a valid label value.
+// validateResourceAttributeMap checks that every key is a qualified name and every value is a valid resource attribute value.
 // Returns a comma-separated description of all violations, or an empty string when all entries are valid.
 func validateResourceAttributeMap(attrs map[string]string) string {
 	var errs []string
@@ -50,12 +58,42 @@ func validateResourceAttributeMap(attrs map[string]string) string {
 			errs = append(errs, fmt.Sprintf(", invalid key %q: %s", k, strings.Join(keyErrs, "; ")))
 		}
 
-		if valErrs := content.IsLabelValue(v); len(valErrs) > 0 {
+		if valErrs := validateResourceAttributeValue(v); len(valErrs) > 0 {
 			errs = append(errs, fmt.Sprintf(", invalid value %q for key %q: %s", v, k, strings.Join(valErrs, "; ")))
 		}
 	}
 
 	return strings.Join(errs, "")
+}
+
+// validateResourceAttributeValue checks a resource attribute value against the rules for Dynatrace dimension values,
+// further restricted so that the value can be passed on safely to all consumers:
+//   - at most 255 characters,
+//   - printable ASCII characters only (no control characters, no non-ASCII characters),
+//   - no ',' and no '=', as these separate attributes and key/value pairs in the formats used by the consumers,
+//   - no '$', so that no consumer ever evaluates $(...) or ${...} references in the value.
+func validateResourceAttributeValue(value string) []string {
+	var errs []string
+
+	if len(value) > resourceAttributeValueMaxLen {
+		errs = append(errs, fmt.Sprintf("must be no more than %d characters", resourceAttributeValueMaxLen))
+	}
+
+	var invalid []string
+
+	for _, r := range value {
+		if r == ',' || r == '=' || r == '$' || r < minPrintableASCII || r > maxPrintableASCII {
+			if c := fmt.Sprintf("%q", r); !slices.Contains(invalid, c) {
+				invalid = append(invalid, c)
+			}
+		}
+	}
+
+	if len(invalid) > 0 {
+		errs = append(errs, fmt.Sprintf("must not contain %s (allowed are printable ASCII characters except ',', '=' and '$')", strings.Join(invalid, " ")))
+	}
+
+	return errs
 }
 
 // checkResourceAttributeSanitization returns warning and error descriptions for keys that would
