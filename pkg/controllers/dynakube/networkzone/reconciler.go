@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/status"
@@ -62,10 +61,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, client settings.Client, dk *
 
 	actualNZ, err := client.GetNetworkZone(ctx, dk.Spec.OperatorManagedNetworkZone.ID)
 	if err != nil || needsUpdate(desiredNZ, actualNZ) {
-		switch core.StatusCode(err) {
-		case 0, http.StatusNotFound:
+		switch {
+		case err == nil, core.IsNotFound(err):
 			// Continue with either creating the zone or keeping it up-to-date
-		case http.StatusForbidden:
+		case core.IsForbidden(err):
 			setErrorCondition(dk, reasonInsufficientPermissions, "missing settings read permission")
 			logger.Debug("cannot read network zone due to missing token permissions")
 

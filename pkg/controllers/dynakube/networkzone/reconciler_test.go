@@ -110,11 +110,11 @@ func TestReconcile(t *testing.T) {
 		assertConditionFalse(t, dk, reasonInsufficientPermissions)
 	})
 
-	t.Run("handle generic read API error", func(t *testing.T) {
+	t.Run("handle generic read error", func(t *testing.T) {
 		dk := newDynaKube()
 
 		clt := settingsmock.NewClient(t)
-		clt.EXPECT().GetNetworkZone(anyCtx, "nz").Return(settings.NetworkZone{}, &core.HTTPError{StatusCode: http.StatusTeapot})
+		clt.EXPECT().GetNetworkZone(anyCtx, "nz").Return(settings.NetworkZone{}, &net.OpError{Err: errors.New("connection refused")})
 
 		require.Error(t, (&Reconciler{}).Reconcile(t.Context(), clt, dk))
 		assertConditionFalse(t, dk, k8sconditions.DynatraceAPIErrorReason)
