@@ -208,6 +208,24 @@ func TestCreateNetworkZone(t *testing.T) {
 		assert.Empty(t, objectID)
 	})
 
+	t.Run("network zones are disabled", func(t *testing.T) {
+		apiClient := coremock.NewClient(t)
+		request := coremock.NewRequest(t)
+		request.EXPECT().WithQueryParams(params).Return(request).Once()
+		request.EXPECT().WithJSONBody(matchBody(newZone)).Return(request).Once()
+		request.EXPECT().Execute(new([]postObjectsResponse)).Return(&core.HTTPError{
+			ServerErrors: []core.ServerError{
+				{Code: 400, ConstraintViolations: []core.ConstraintViolation{{Path: networkZonesSchemaID}}},
+			},
+		}).Once()
+		apiClient.EXPECT().POST(ctx, ObjectsPath).Return(request).Once()
+
+		client := NewClient(apiClient)
+		objectID, err := client.CreateNetworkZone(ctx, NetworkZone{ID: "zone-1", FallbackMode: FallbackModeNone})
+		require.ErrorIs(t, err, ErrNetworkZonesDisabled)
+		assert.Empty(t, objectID)
+	})
+
 	t.Run("response not exactly one entry", func(t *testing.T) {
 		apiClient := coremock.NewClient(t)
 		request := coremock.NewRequest(t)
