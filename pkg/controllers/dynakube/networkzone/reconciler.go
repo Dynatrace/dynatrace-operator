@@ -65,11 +65,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, client settings.Client, dk *
 		switch core.StatusCode(err) {
 		case 0, http.StatusNotFound:
 			// Continue with either creating the zone or keeping it up-to-date
-		case http.StatusBadRequest:
-			setErrorCondition(dk, reasonInsufficientPermissions, "not allowed because network zones are disabled")
-			logger.Debug("cannot read network zone because the feature is disabled")
-
-			return nil
 		case http.StatusForbidden:
 			setErrorCondition(dk, reasonInsufficientPermissions, "missing settings read permission")
 			logger.Debug("cannot read network zone due to missing token permissions")
@@ -86,13 +81,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, client settings.Client, dk *
 		}
 
 		if _, err := client.CreateNetworkZone(ctx, desiredNZ); err != nil {
-			switch core.StatusCode(err) {
-			case http.StatusBadRequest:
+			switch {
+			case errors.Is(err, settings.ErrNetworkZonesDisabled):
 				setErrorCondition(dk, reasonInsufficientPermissions, "not allowed because network zones are disabled")
 				logger.Debug("cannot write network zone because the feature is disabled")
 
 				return nil
-			case http.StatusForbidden:
+			case core.IsForbidden(err):
 				setErrorCondition(dk, reasonInsufficientPermissions, "missing settings write permission")
 				logger.Debug("cannot write network zone due to missing token permissions")
 

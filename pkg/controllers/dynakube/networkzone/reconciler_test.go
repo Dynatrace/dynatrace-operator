@@ -100,16 +100,6 @@ func TestReconcile(t *testing.T) {
 		assertConditionFalse(t, dk, reasonInsufficientPermissions)
 	})
 
-	t.Run("handle bad request on read", func(t *testing.T) {
-		dk := newDynaKube()
-
-		clt := settingsmock.NewClient(t)
-		clt.EXPECT().GetNetworkZone(anyCtx, "nz").Return(settings.NetworkZone{}, &core.HTTPError{StatusCode: http.StatusBadRequest})
-
-		require.NoError(t, (&Reconciler{}).Reconcile(t.Context(), clt, dk))
-		assertConditionFalse(t, dk, reasonInsufficientPermissions)
-	})
-
 	t.Run("handle missing read permission", func(t *testing.T) {
 		dk := newDynaKube()
 
@@ -145,7 +135,7 @@ func TestReconcile(t *testing.T) {
 		assertConditionTrue(t, dk)
 	})
 
-	t.Run("handle bad request on write", func(t *testing.T) {
+	t.Run("handle disabled network zones on write", func(t *testing.T) {
 		dk := newDynaKube()
 
 		clt := settingsmock.NewClient(t)
@@ -154,7 +144,7 @@ func TestReconcile(t *testing.T) {
 			ID:           "nz",
 			FallbackMode: settings.FallbackModeNone,
 			Description:  kubeSystemUUID,
-		}).Return("id", &core.HTTPError{StatusCode: http.StatusBadRequest})
+		}).Return("id", settings.ErrNetworkZonesDisabled)
 
 		require.NoError(t, (&Reconciler{}).Reconcile(t.Context(), clt, dk))
 		assertConditionFalse(t, dk, reasonInsufficientPermissions)

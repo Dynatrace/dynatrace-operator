@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	"github.com/Dynatrace/dynatrace-operator/pkg/clients/dynatrace/core"
@@ -27,9 +28,9 @@ const (
 	FallbackModeNone            = "NONE"
 )
 
-var (
-	errMissingNetworkZoneID = errors.New("no network zone ID given")
-)
+var ErrNetworkZonesDisabled = errors.New("not allowed because network zones are disabled")
+
+var errMissingNetworkZoneID = errors.New("no network zone ID given")
 
 // NetworkZone is the relevant info of a `builtin:networkzones.zones` settings object.
 type NetworkZone struct {
@@ -122,8 +123,23 @@ func (c *ClientImpl) CreateNetworkZone(ctx context.Context, zone NetworkZone) (s
 		WithJSONBody(body).
 		Execute(&response)
 	if err != nil {
+		if isNetworkZoneDisabledError(err) {
+			return "", ErrNetworkZonesDisabled
+		}
+
 		return "", fmt.Errorf("create network zone object: %w", err)
 	}
 
 	return getObjectID(response)
+}
+
+func isNetworkZoneDisabledError(err error) bool {
+	httpErr := new(core.HTTPError)
+
+	// The caller shouldn't really have to know about these details so handle them here.
+	return errors.As(err, &httpErr) &&
+		len(httpErr.ServerErrors) == 1 &&
+		httpErr.ServerErrors[0].Code == http.StatusBadRequest &&
+		len(httpErr.ServerErrors[0].ConstraintViolations) == 1 &&
+		httpErr.ServerErrors[0].ConstraintViolations[0].Path == networkZonesSchemaID
 }
