@@ -5,10 +5,10 @@ package dynakube
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -17,6 +17,9 @@ const (
 	ProxyKey   = "proxy"
 	NoProxyKey = "noProxy"
 )
+
+// ErrMissingProxyKey is returned when the secret referenced by spec.proxy.valueFrom has no proxy key.
+var ErrMissingProxyKey = errors.New("missing proxy key")
 
 func (dk *DynaKube) Proxy(ctx context.Context, kubeReader client.Reader) (string, error) {
 	if dk.Spec.Proxy == nil {
@@ -69,14 +72,12 @@ func (dk *DynaKube) proxyURLFromUserSecret(ctx context.Context, kubeReader clien
 
 	err := kubeReader.Get(ctx, client.ObjectKey{Name: secretName, Namespace: dk.Namespace}, &proxySecret)
 	if err != nil {
-		return "", errors.WithMessage(err, fmt.Sprintf("failed to get proxy from %s secret", secretName))
+		return "", fmt.Errorf("failed to get proxy from %s secret: %w", secretName, err)
 	}
 
 	proxy, hasKey := proxySecret.Data[ProxyKey]
 	if !hasKey {
-		err := errors.Errorf("missing token %s in proxy secret %s", ProxyKey, secretName)
-
-		return "", err
+		return "", fmt.Errorf("%w %q in secret %q", ErrMissingProxyKey, ProxyKey, secretName)
 	}
 
 	return string(proxy), nil

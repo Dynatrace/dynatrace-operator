@@ -260,7 +260,38 @@ func Test_optionsFromDynakube(t *testing.T) {
 		}
 		_, err := optionsFromDynakube(t.Context(), fake.NewClient(), dk, testAPIToken, "", testConnectionTimeout)
 
-		require.Error(t, err)
+		require.ErrorIs(t, err, ErrInvalidProxy)
+		assert.Contains(t, err.Error(), "not found")
+	})
+
+	t.Run("returns error when proxy secret has no proxy key", func(t *testing.T) {
+		dk := getDynakube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: testProxySecret}
+
+		fakeClient := fake.NewClient(&corev1.Secret{
+			Name: testProxySecret, Namespace: testNamespace,
+			Data: map[string][]byte{"unrelated": []byte("value")},
+		})
+		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
+		require.ErrorIs(t, err, ErrInvalidProxy)
+		require.ErrorIs(t, err, dynakube.ErrMissingProxyKey)
+		assert.Contains(t, err.Error(), `missing proxy key "proxy" in secret "test-proxy-secret"`)
+	})
+
+	t.Run("returns read error when proxy secret cannot be read", func(t *testing.T) {
+		dk := getDynakube()
+		dk.Spec.Proxy = &types.ValueSource{ValueFrom: testProxySecret}
+
+		fakeClient := fake.NewClientWithInterceptors(interceptor.Funcs{
+			Get: func(_ context.Context, _ client.WithWatch, _ client.ObjectKey, _ client.Object, _ ...client.GetOption) error {
+				return errors.New("api server unavailable")
+			},
+		})
+		_, err := optionsFromDynakube(t.Context(), fakeClient, dk, testAPIToken, "", testConnectionTimeout)
+		require.ErrorIs(t, err, ErrGetProxy)
+		require.NotErrorIs(t, err, ErrInvalidProxy)
+		assert.Contains(t, err.Error(), `failed to get proxy secret "test-proxy-secret"`)
+		assert.Contains(t, err.Error(), "api server unavailable")
 	})
 
 	t.Run("sets cacheTTL when cache TTL is set", func(t *testing.T) {
