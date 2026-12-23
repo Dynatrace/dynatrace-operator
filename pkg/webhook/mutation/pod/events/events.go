@@ -4,7 +4,7 @@
 package events
 
 import (
-	"fmt"
+	"cmp"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api/latest/dynakube"
 	corev1 "k8s.io/api/core/v1"
@@ -12,41 +12,49 @@ import (
 )
 
 const (
-	injectEvent          = "Inject"
-	updatePodEvent       = "UpdatePod"
-	missingDynakubeEvent = "MissingDynakube"
+	InjectEvent          = "Inject"
+	UpdatePodEvent       = "UpdatePod"
+	MissingDynakubeEvent = "MissingDynakube"
 )
 
 // EventRecorder is a type alias to not have to import both tools/events and this package.
 type EventRecorder = events.EventRecorder
 
 func SendPodInjectEvent(recorder events.EventRecorder, dk *dynakube.DynaKube, pod *corev1.Pod) {
-	msg := fmt.Sprintf("Injecting the necessary info into pod %s in namespace %s", pod.GenerateName, pod.Namespace)
-	recorder.Eventf(dk,
-		nil, // no related obj
+	recorder.Eventf(
+		dk,
+		pod,
 		corev1.EventTypeNormal,
-		injectEvent,
-		msg,
-		msg)
+		InjectEvent,
+		"Injected",
+		"Injecting configuration into pod %s in namespace %s",
+		cmp.Or(pod.Name, pod.GenerateName),
+		pod.Namespace,
+	)
 }
 
 func SendPodUpdateEvent(recorder events.EventRecorder, dk *dynakube.DynaKube, pod *corev1.Pod) {
-	msg := fmt.Sprintf("Updating pod %s in namespace %s with missing containers", pod.GenerateName, pod.Namespace)
-	recorder.Eventf(dk,
-		nil, // no related obj
+	recorder.Eventf(
+		dk,
+		pod,
 		corev1.EventTypeNormal,
-		updatePodEvent,
-		msg,
-		msg)
+		UpdatePodEvent,
+		"Updated",
+		"Updating configuration into pod %s in namespace %s",
+		cmp.Or(pod.Name, pod.GenerateName),
+		pod.Namespace,
+	)
 }
 
 func SendMissingDynaKubeEvent(recorder events.EventRecorder, namespaceName, dynakubeName string) {
-	msg := fmt.Sprintf("Namespace '%s' is assigned to DynaKube instance '%s' but this instance doesn't exist", namespaceName, dynakubeName)
 	recorder.Eventf(
 		&dynakube.DynaKube{Name: dynakubeName, Namespace: namespaceName},
 		nil, // no related obj
 		corev1.EventTypeWarning,
-		missingDynakubeEvent,
-		msg,
-		msg)
+		MissingDynakubeEvent,
+		"Validated",
+		"Namespace '%s' is assigned to DynaKube instance '%s' but this instance doesn't exist",
+		namespaceName,
+		dynakubeName,
+	)
 }
