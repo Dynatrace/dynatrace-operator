@@ -1193,6 +1193,55 @@ func TestTokenConditions(t *testing.T) {
 		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonProxyError,
 			"failed to get proxy secret")
 	})
+	t.Run("token condition recovers once the proxy secret is fixed", func(t *testing.T) {
+		const proxySecretName = "test-proxy"
+
+		dk := &dynakube.DynaKube{
+			Name:      testName,
+			Namespace: testNamespace,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL: "https://test.endpoint.com/api",
+				Proxy:  &apitypes.ValueSource{ValueFrom: proxySecretName},
+			},
+		}
+		tokenSecret := &corev1.Secret{
+			Name:      testName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{token.APIKey: []byte(testAPIToken)},
+		}
+		fakeClient := fake.NewClient(dk, tokenSecret)
+
+		mockedTokenClient := tokenclientmock.NewClient(t)
+		mockedTokenClient.EXPECT().GetScopes(anyCtx, testAPIToken).Return([]string{
+			tokenclient.ScopeDataExport,
+			tokenclient.ScopeSettingsRead,
+			tokenclient.ScopeSettingsWrite,
+			tokenclient.ScopeInstallerDownload,
+			tokenclient.ScopeActiveGateTokenCreate,
+		}, nil).Once()
+
+		controller := &Controller{
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: newValidatingClientFactory(&dynatrace.Client{Token: mockedTokenClient}),
+		}
+
+		_, err := controller.setupTokensAndClient(ctx, dk)
+		require.ErrorIs(t, err, dynatrace.ErrInvalidProxy)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionFalse, ReasonProxyError,
+			`invalid proxy: failed to get proxy from test-proxy secret: secrets "test-proxy" not found`)
+
+		require.NoError(t, fakeClient.Create(ctx, &corev1.Secret{
+			Name:      proxySecretName,
+			Namespace: testNamespace,
+			Data:      map[string][]byte{dynakube.ProxyKey: []byte("http://proxy.example.com:3128")},
+		}))
+
+		dtClient, err := controller.setupTokensAndClient(ctx, dk)
+		require.NoError(t, err)
+		assert.NotNil(t, dtClient)
+		assertCondition(t, dk, dynakube.TokenConditionType, metav1.ConditionTrue, dynakube.ReasonTokenReady, TokenWithoutDataIngestConditionMessage)
+	})
 	t.Run("token condition recovers once the trustedCAs configmap is fixed", func(t *testing.T) {
 		const caConfigMapName = "test-trusted-cas"
 
@@ -1224,16 +1273,9 @@ func TestTokenConditions(t *testing.T) {
 		}, nil).Once()
 
 		controller := &Controller{
-			client:    fakeClient,
-			apiReader: fakeClient,
-			// the real factory validates the trustedCAs, only the resulting client is replaced to not talk to a tenant
-			dtClientFactory: func(ctx context.Context, apiReader client.Reader, dk *dynakube.DynaKube, apiToken, userAgentSuffix string, timeout time.Duration) (*dynatrace.Client, error) {
-				if _, err := dynatrace.NewClientFromDynakube(ctx, apiReader, dk, apiToken, userAgentSuffix, timeout); err != nil {
-					return nil, err
-				}
-
-				return &dynatrace.Client{Token: mockedTokenClient}, nil
-			},
+			client:          fakeClient,
+			apiReader:       fakeClient,
+			dtClientFactory: newValidatingClientFactory(&dynatrace.Client{Token: mockedTokenClient}),
 		}
 
 		_, err = controller.setupTokensAndClient(ctx, dk)
@@ -1803,6 +1845,18 @@ func createCRD(t *testing.T) *apiextensionsv1.CustomResourceDefinition {
 
 func newClientFactory(dtClient *dynatrace.Client) dynatrace.ClientFactory {
 	return func(_ context.Context, _ client.Reader, _ *dynakube.DynaKube, _, _ string, _ time.Duration) (*dynatrace.Client, error) {
+		return dtClient, nil
+	}
+}
+
+// newValidatingClientFactory runs the real client setup, so options like proxy and trustedCAs are validated,
+// but returns the given client to not talk to a tenant.
+func newValidatingClientFactory(dtClient *dynatrace.Client) dynatrace.ClientFactory {
+	return func(ctx context.Context, apiReader client.Reader, dk *dynakube.DynaKube, apiToken, userAgentSuffix string, timeout time.Duration) (*dynatrace.Client, error) {
+		if _, err := dynatrace.NewClientFromDynakube(ctx, apiReader, dk, apiToken, userAgentSuffix, timeout); err != nil {
+			return nil, err
+		}
+
 		return dtClient, nil
 	}
 }

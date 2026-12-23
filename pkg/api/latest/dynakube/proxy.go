@@ -5,10 +5,10 @@ package dynakube
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -72,7 +72,7 @@ func (dk *DynaKube) proxyURLFromUserSecret(ctx context.Context, kubeReader clien
 
 	err := kubeReader.Get(ctx, client.ObjectKey{Name: secretName, Namespace: dk.Namespace}, &proxySecret)
 	if err != nil {
-		return "", errors.WithMessage(err, fmt.Sprintf("failed to get proxy from %s secret", secretName))
+		return "", fmt.Errorf("failed to get proxy from %s secret: %w", secretName, err)
 	}
 
 	proxy, hasKey := proxySecret.Data[ProxyKey]
