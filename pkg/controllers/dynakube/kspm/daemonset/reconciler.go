@@ -204,7 +204,7 @@ func (r *Reconciler) getTLSSecretHash(ctx context.Context, dk *dynakube.DynaKube
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(secret.Data)
+	hash, err := hasher.GenerateHash(secret.Data)
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash TLS secret")
 	}

@@ -173,7 +173,7 @@ func (r *Reconciler) reconcileConfigMap(ctx context.Context, s *reconcileScope) 
 		return err
 	}
 
-	s.ConfigMapHash, err = hasher.GenerateSecureHash(rendered)
+	s.ConfigMapHash, err = hasher.GenerateHash(rendered)
 	if err != nil {
 		return fmt.Errorf("hash gateway config: %w", err)
 	}

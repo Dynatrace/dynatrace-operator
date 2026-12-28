@@ -7,9 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"hash/fnv"
 	"reflect"
-	"strconv"
 
 	"github.com/Dynatrace/dynatrace-operator/pkg/api"
 	"github.com/pkg/errors"
@@ -19,28 +17,9 @@ import (
 const AnnotationHash = api.InternalFlagPrefix + "template-hash"
 
 // GenerateHash creates a hash from the provided input.
-// This hash is meant to be used for simplifying detecting differences between 2 objects.
-// Uses FNV-1 hashing, should be used for hashing not sensitive data.
-func GenerateHash(input any) (string, error) {
-	data, err := json.Marshal(input)
-	if err != nil {
-		return "", errors.WithStack(err)
-	}
-
-	hasher := fnv.New32()
-
-	_, err = hasher.Write(data)
-	if err != nil {
-		return "", errors.WithStack(err)
-	}
-
-	return strconv.FormatUint(uint64(hasher.Sum32()), 10), nil
-}
-
-// GenerateSecureHash creates a hash from the provided input.
 // This hash is meant to be used for simplifying detecting differences between 2 values.
-// Uses SHA256 hashing, can be used for hashing sensitive data.
-func GenerateSecureHash(input any) (string, error) {
+// Uses SHA256 hashing (truncated to 16 hex characters), can be used for hashing sensitive data.
+func GenerateHash(input any) (string, error) {
 	data, err := json.Marshal(input)
 	if err != nil {
 		return "", errors.WithStack(err)

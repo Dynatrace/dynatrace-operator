@@ -167,7 +167,7 @@ func (r *Reconciler) buildTemplateAnnotations(ctx context.Context, dk *dynakube.
 
 	// only server.crt is mounted from the ActiveGate TLS secret
 	// the EEC copies the custom config and custom certificates once on startup, so it has to be restarted when they change
-	configurationHash, err := hasher.GenerateSecureHash([]any{tlsSecret.Data, agTLSData[dynakube.TLSServerCrtDataName], customConfig, customCertificates})
+	configurationHash, err := hasher.GenerateHash([]any{tlsSecret.Data, agTLSData[dynakube.TLSServerCrtDataName], customConfig, customCertificates})
 	if err != nil {
 		return nil, err
 	}

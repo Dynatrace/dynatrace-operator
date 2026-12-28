@@ -130,7 +130,7 @@ func (r *Reconciler) calculateConfigurationHash(ctx context.Context, dk *dynakub
 	}
 
 	// only tls.crt is mounted from the EEC TLS secret
-	return hasher.GenerateSecureHash([]any{tlsSecret.Data[corev1.TLSCertKey], trustedCAs})
+	return hasher.GenerateHash([]any{tlsSecret.Data[corev1.TLSCertKey], trustedCAs})
 }
 
 type imageResolver struct{ *dynakube.DynaKube }

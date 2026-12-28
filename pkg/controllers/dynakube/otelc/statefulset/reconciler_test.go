@@ -315,7 +315,7 @@ func TestProxyHashAnnotation(t *testing.T) {
 
 		const proxyURL = "http://proxy:3128"
 
-		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		expectedHash, err := hasher.GenerateHash(proxyURL)
 		require.NoError(t, err)
 
 		dk := getTestDynakubeWithTelemetryIngest()
@@ -396,7 +396,7 @@ func TestActiveGateTLSSecretHashAnnotation(t *testing.T) {
 		dk := newDynakube()
 		agSecret := newAGSecret(dk.Namespace)
 
-		expectedHash, err := hasher.GenerateSecureHash(agSecret.Data[dynakube.TLSServerCrtDataName])
+		expectedHash, err := hasher.GenerateHash(agSecret.Data[dynakube.TLSServerCrtDataName])
 		require.NoError(t, err)
 
 		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), agSecret)
@@ -489,7 +489,7 @@ func TestTrustedCAsHashAnnotation(t *testing.T) {
 	t.Run("annotation holds the SHA hash of the trusted CAs", func(t *testing.T) {
 		dk := newDynakube()
 
-		expectedHash, err := hasher.GenerateSecureHash([]byte("ca-1"))
+		expectedHash, err := hasher.GenerateHash([]byte("ca-1"))
 		require.NoError(t, err)
 
 		sts := getStatefulset(t, dk, getTokens(dk.Tokens(), dk.Namespace), getConfigConfigMap(dk.Name, dk.Namespace), newTrustedCAs(dk.Namespace, "ca-1"))

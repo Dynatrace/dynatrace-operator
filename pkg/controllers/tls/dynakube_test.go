@@ -36,7 +36,7 @@ func TestDynaKubeReconcile(t *testing.T) {
 		assert.Equal(t, metav1.ConditionTrue, cond.Status)
 		assert.Equal(t, ReasonCAReady, cond.Reason)
 
-		expectedHash, err := hasher.GenerateSecureHash(string(getSecret(t, clt).Data[CAKey]))
+		expectedHash, err := hasher.GenerateHash(string(getSecret(t, clt).Data[CAKey]))
 		require.NoError(t, err)
 		assert.NotEmpty(t, dk.Status.CA.PublicHash)
 		assert.Equal(t, expectedHash, dk.Status.CA.PublicHash)

@@ -85,7 +85,7 @@ func (r *Reconciler) createProxyMap(ctx context.Context, dk *dynakube.DynaKube) 
 		return nil, err
 	}
 
-	dk.Status.ProxyURLHash, err = hasher.GenerateSecureHash(proxyURL)
+	dk.Status.ProxyURLHash, err = hasher.GenerateHash(proxyURL)
 	if err != nil {
 		return nil, err
 	}

@@ -340,7 +340,7 @@ func (r *Reconciler) buildDesiredDaemonSet(ctx context.Context, dk *dynakube.Dyn
 		ds.Spec.Template.Annotations[daemonset.AnnotationProxyHash] = dk.Status.ProxyURLHash
 	}
 
-	dsHash, err := hasher.GenerateSecureHash(ds)
+	dsHash, err := hasher.GenerateHash(ds)
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +415,7 @@ func (r *Reconciler) getActiveGateTLSCertHash(ctx context.Context, dk *dynakube.
 		return "", nil
 	}
 
-	return hasher.GenerateSecureHash(certData)
+	return hasher.GenerateHash(certData)
 }
 
 func (r *Reconciler) getTrustedCAsHash(ctx context.Context, dk *dynakube.DynaKube) (string, error) {
@@ -428,7 +428,7 @@ func (r *Reconciler) getTrustedCAsHash(ctx context.Context, dk *dynakube.DynaKub
 		return "", nil
 	}
 
-	return hasher.GenerateSecureHash(caData)
+	return hasher.GenerateHash(caData)
 }
 
 func getInstanceStatuses(pods []corev1.Pod) map[string]oneagent.Instance {

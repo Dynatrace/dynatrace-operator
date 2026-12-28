@@ -125,7 +125,7 @@ func (r *Reconciler) calculateActiveGateConfigurationHash(ctx context.Context, d
 		return "", err
 	}
 
-	return hasher.GenerateSecureHash([]any{customPropertyData, authTokenData, deploymentPropertiesData, tlsData, trustedCAs, proxyURL})
+	return hasher.GenerateHash([]any{customPropertyData, authTokenData, deploymentPropertiesData, tlsData, trustedCAs, proxyURL})
 }
 
 func (r *Reconciler) getCustomPropertyValue(ctx context.Context, dk *dynakube.DynaKube, agCapability capability.Capability) (string, error) {

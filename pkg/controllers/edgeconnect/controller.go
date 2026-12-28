@@ -930,7 +930,7 @@ func (controller *Controller) createOrUpdateEdgeConnectConfigSecret(ctx context.
 
 	k8sconditions.SetSecretCreated(ec.Conditions(), consts.SecretConfigConditionType, secretConfig.Name)
 
-	hash, err = hasher.GenerateSecureHash(secretConfig.Data)
+	hash, err = hasher.GenerateHash(secretConfig.Data)
 	if err != nil {
 		k8sconditions.SetSecretGenFailed(ec.Conditions(), consts.SecretConfigConditionType, err)
 	}
@@ -948,7 +948,7 @@ func (controller *Controller) getTrustedCAHash(ctx context.Context, ec *edgeconn
 		return "", nil
 	}
 
-	caHash, err := hasher.GenerateSecureHash(ca)
+	caHash, err := hasher.GenerateHash(ca)
 	if err != nil {
 		return "", err
 	}
