@@ -28,6 +28,7 @@ import (
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/kubemon"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/logmonitoring"
 	logmondaemonset "github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/logmonitoring/daemonset"
+	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/networkzone"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/oneagent"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/otelc"
 	"github.com/Dynatrace/dynatrace-operator/pkg/controllers/dynakube/proxy"
@@ -84,7 +85,8 @@ func NewController(mgr manager.Manager, clusterID string, defaultRequeueAfter ti
 		mgr.GetAPIReader(),
 		mgr.GetEventRecorder(controllerName),
 		mgr.GetConfig(),
-		clusterID)
+		clusterID,
+	)
 	controller.defaultRequeueAfter = defaultRequeueAfter
 	controller.requeueAfter = defaultRequeueAfter
 
@@ -101,6 +103,7 @@ func NewDynaKubeController(kubeClient client.Client, apiReader client.Reader, ev
 		clusterID:         clusterID,
 		dtClientFactory:   dynatrace.NewClientFromDynakube,
 
+		networkZoneReconciler:        &networkzone.Reconciler{},
 		extensionReconciler:          extension.NewReconciler(kubeClient, apiReader),
 		kspmReconciler:               kspm.NewReconciler(kubeClient, apiReader),
 		kubemonReconciler:            kubemon.NewReconciler(kubeClient),
@@ -214,6 +217,7 @@ type Controller struct {
 	apiReader     client.Reader
 	eventRecorder events.EventRecorder
 
+	networkZoneReconciler        dtSettingReconciler
 	extensionReconciler          extensionReconciler
 	k8sEntityReconciler          dtSettingReconciler
 	kspmReconciler               kspmReconciler
@@ -455,6 +459,11 @@ func (controller *Controller) reconcileComponents(ctx context.Context, dtClient 
 	if err := controller.selfMonitoringReconciler.Reconcile(ctx, dtClient.Images, dk); err != nil {
 		log.Info("could not reconcile self-monitoring")
 
+		componentErrors = append(componentErrors, err)
+	}
+
+	// Network zone needs to run before OA/AG
+	if err := controller.networkZoneReconciler.Reconcile(ctx, dtClient.Settings, dk); err != nil {
 		componentErrors = append(componentErrors, err)
 	}
 

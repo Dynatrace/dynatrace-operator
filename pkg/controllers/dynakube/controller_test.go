@@ -351,7 +351,7 @@ func TestReconcileComponents(t *testing.T) {
 		mockKubemonReconciler := newMockKubemonReconciler(t)
 		mockInjectionReconciler := newMockInjectionReconciler(t)
 		mockLogMonitoringReconciler := newMockLogMonitoringReconciler(t)
-
+		mockNetworkZoneReconciler := newMockDtSettingReconciler(t)
 		mockExtensionReconciler := newMockExtensionReconciler(t)
 		mockKSPMReconciler := newMockKspmReconciler(t)
 		mockK8sEntityReconciler := newMockDtSettingReconciler(t)
@@ -363,6 +363,7 @@ func TestReconcileComponents(t *testing.T) {
 			client:    fakeClient,
 			apiReader: fakeClient,
 
+			networkZoneReconciler:    mockNetworkZoneReconciler,
 			logMonitoringReconciler:  mockLogMonitoringReconciler,
 			extensionReconciler:      mockExtensionReconciler,
 			istioReconciler:          mockIstioReconciler,
@@ -389,6 +390,7 @@ func TestReconcileComponents(t *testing.T) {
 		expectReconcileError(t, mockSelfMonitoringReconciler, &err, dtClient.Images, dk)
 		expectReconcileError(t, mockKSPMReconciler, &err, dtClient, dk)
 		expectReconcileError(t, mockK8sEntityReconciler, &err, dtClient.Settings, dk)
+		expectReconcileError(t, mockNetworkZoneReconciler, &err, dtClient.Settings, dk)
 
 		err = controller.reconcileComponents(ctx, dtClient, dk)
 		require.Error(t, err)
@@ -406,6 +408,7 @@ func TestReconcileComponents(t *testing.T) {
 		k8sEntityReconciler := newMockDtSettingReconciler(t)
 		mockIstioReconciler := newMockIstioReconciler(t)
 		mockKSPMReconciler := newMockKspmReconciler(t)
+		mockNetworkZoneReconciler := newMockDtSettingReconciler(t)
 
 		dtClient := &dynatrace.Client{Images: image.NewClient(nil), Settings: settings.NewClient(nil)}
 
@@ -424,6 +427,7 @@ func TestReconcileComponents(t *testing.T) {
 			k8sEntityReconciler:      k8sEntityReconciler,
 			istioReconciler:          mockIstioReconciler,
 			kspmReconciler:           mockKSPMReconciler,
+			networkZoneReconciler:    mockNetworkZoneReconciler,
 		}
 
 		var err error
@@ -434,6 +438,7 @@ func TestReconcileComponents(t *testing.T) {
 		expectReconcileError(t, mockSelfMonitoringReconciler, &err, dtClient.Images, dk)
 		expectReconcileError(t, k8sEntityReconciler, &err, dtClient.Settings, dk)
 		expectReconcileError(t, mockKSPMReconciler, &err, dtClient, dk)
+		expectReconcileError(t, mockNetworkZoneReconciler, &err, dtClient.Settings, dk)
 
 		err = controller.reconcileComponents(ctx, dtClient, dk)
 		require.Error(t, err)
@@ -451,6 +456,7 @@ func TestReconcileComponents(t *testing.T) {
 		mockExtensionReconciler := newMockExtensionReconciler(t)
 		mockKSPMReconciler := newMockKspmReconciler(t)
 		mockK8sEntityReconciler := newMockDtSettingReconciler(t)
+		mockNetworkZoneReconciler := newMockDtSettingReconciler(t)
 		mockOTelColReconciler := newMockOTelColReconciler(t)
 		mockSelfMonitoringReconciler := newMockOTelColReconciler(t)
 
@@ -458,6 +464,7 @@ func TestReconcileComponents(t *testing.T) {
 			client:    fakeClient,
 			apiReader: fakeClient,
 
+			networkZoneReconciler:    mockNetworkZoneReconciler,
 			logMonitoringReconciler:  mockLogMonitoringReconciler,
 			extensionReconciler:      mockExtensionReconciler,
 			oTelColReconciler:        mockOTelColReconciler,
@@ -474,6 +481,7 @@ func TestReconcileComponents(t *testing.T) {
 		dtClient := &dynatrace.Client{Images: image.NewClient(nil), Settings: settings.NewClient(nil)}
 
 		mockK8sEntityReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, dk).Return(nil).Once()
+		mockNetworkZoneReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, dk).Return(nil).Once()
 		mockActiveGateReconciler.EXPECT().Reconcile(anyCtx, dk, dtClient, token.Tokens(nil)).Return(nil).Once()
 		mockKubemonReconciler.EXPECT().Reconcile(anyCtx, dk, dtClient, token.Tokens(nil)).Return(k8sstatefulset.ErrRolloutInProgress).Once()
 		mockExtensionReconciler.EXPECT().Reconcile(anyCtx, dtClient.Images, dk).Return(nil).Once()
@@ -501,6 +509,7 @@ func TestReconcileComponents(t *testing.T) {
 		mockExtensionReconciler := newMockExtensionReconciler(t)
 		mockKSPMReconciler := newMockKspmReconciler(t)
 		mockK8sEntityReconciler := newMockDtSettingReconciler(t)
+		mockNetworkZoneReconciler := newMockDtSettingReconciler(t)
 		mockOTelColReconciler := newMockOTelColReconciler(t)
 		mockSelfMonitoringReconciler := newMockOTelColReconciler(t)
 
@@ -508,6 +517,7 @@ func TestReconcileComponents(t *testing.T) {
 			client:    fakeClient,
 			apiReader: fakeClient,
 
+			networkZoneReconciler:    mockNetworkZoneReconciler,
 			logMonitoringReconciler:  mockLogMonitoringReconciler,
 			extensionReconciler:      mockExtensionReconciler,
 			oTelColReconciler:        mockOTelColReconciler,
@@ -524,6 +534,7 @@ func TestReconcileComponents(t *testing.T) {
 		dtClient := &dynatrace.Client{Images: image.NewClient(nil), Settings: settings.NewClient(nil)}
 
 		mockK8sEntityReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, dk).Return(nil).Once()
+		mockNetworkZoneReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, dk).Return(nil).Once()
 		mockActiveGateReconciler.EXPECT().Reconcile(anyCtx, dk, dtClient, token.Tokens(nil)).Return(nil).Once()
 		mockKubemonReconciler.EXPECT().Reconcile(anyCtx, dk, dtClient, token.Tokens(nil)).Return(kubemonconnectioninfo.ErrConnectionInfoNotReady).Once()
 		mockExtensionReconciler.EXPECT().Reconcile(anyCtx, dtClient.Images, dk).Return(nil).Once()
@@ -599,6 +610,8 @@ func TestReconcileDynaKube(t *testing.T) {
 
 	mockK8sEntityReconciler := newMockDtSettingReconciler(t)
 	mockK8sEntityReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, anyDynaKube).Return(nil)
+	mockNetworkZoneReconciler := newMockDtSettingReconciler(t)
+	mockNetworkZoneReconciler.EXPECT().Reconcile(anyCtx, dtClient.Settings, anyDynaKube).Return(nil)
 
 	mockKubemonReconciler := newMockKubemonReconciler(t)
 	mockKubemonReconciler.EXPECT().Reconcile(anyCtx, anyDynaKube, mock.Anything, mock.Anything).Return(nil)
@@ -618,6 +631,7 @@ func TestReconcileDynaKube(t *testing.T) {
 		kspmReconciler:               mockKSPMReconciler,
 		kubemonReconciler:            mockKubemonReconciler,
 		k8sEntityReconciler:          mockK8sEntityReconciler,
+		networkZoneReconciler:        mockNetworkZoneReconciler,
 		oneAgentReconciler:           mockOneAgentReconciler,
 		activeGateReconciler:         mockActiveGateReconciler,
 	}
