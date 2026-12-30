@@ -17,11 +17,19 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// ErrInvalidTrustedCAs is returned when the configmap referenced by spec.trustedCAs is missing or has no PEM certificate in its certs key.
-var ErrInvalidTrustedCAs = errors.New("invalid trustedCAs")
+var (
+	// ErrInvalidTrustedCAs is returned when the configmap referenced by spec.trustedCAs is missing or has no PEM certificate in its certs key.
+	ErrInvalidTrustedCAs = errors.New("invalid trustedCAs")
 
-// ErrGetTrustedCAs is returned when the configmap referenced by spec.trustedCAs could not be read, e.g. RBAC or API server errors.
-var ErrGetTrustedCAs = errors.New("failed to get trustedCAs configmap")
+	// ErrGetTrustedCAs is returned when the configmap referenced by spec.trustedCAs could not be read, e.g. RBAC or API server errors.
+	ErrGetTrustedCAs = errors.New("failed to get trustedCAs configmap")
+
+	// ErrInvalidProxy is returned when the secret referenced by spec.proxy.valueFrom is missing or has no proxy key.
+	ErrInvalidProxy = errors.New("invalid proxy")
+
+	// ErrGetProxy is returned when the secret referenced by spec.proxy.valueFrom could not be read, e.g. RBAC or API server errors.
+	ErrGetProxy = errors.New("failed to get proxy secret")
+)
 
 type ClientFactory func(ctx context.Context, apiReader client.Reader, dk *dynakube.DynaKube, apiToken, userAgentSuffix string, clientConnectionTimeout time.Duration) (*Client, error)
 
@@ -74,7 +82,11 @@ func optionsFromDynakube(ctx context.Context, apiReader client.Reader, dk *dynak
 	if dk.HasProxy() {
 		proxyURL, err := dk.Proxy(ctx, apiReader)
 		if err != nil {
-			return nil, errors.WithStack(err)
+			if k8serrors.IsNotFound(err) || errors.Is(err, dynakube.ErrMissingProxyKey) {
+				return nil, fmt.Errorf("%w: %w", ErrInvalidProxy, err)
+			}
+
+			return nil, fmt.Errorf("%w %q: %w", ErrGetProxy, dk.Spec.Proxy.ValueFrom, err)
 		}
 
 		options = append(options, WithProxy(proxyURL, dk.FF().GetNoProxy()))

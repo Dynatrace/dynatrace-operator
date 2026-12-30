@@ -22,6 +22,7 @@ const (
 	TokenScopesMissingConditionMessage      = "The following required scopes are missing: %s"
 
 	ReasonTrustedCAsError = "TrustedCAsError"
+	ReasonProxyError      = "ProxyError"
 )
 
 func (controller *Controller) setConditionTokenError(dk *dynakube.DynaKube, err error) {
@@ -40,6 +41,13 @@ func (controller *Controller) setConditionTokenError(dk *dynakube.DynaKube, err 
 		// raw kube API errors can change between calls and would cause endless reconciles
 		msg = dynatrace.ErrGetTrustedCAs.Error()
 		reason = ReasonTrustedCAsError
+	case errors.Is(err, dynatrace.ErrInvalidProxy):
+		msg = err.Error()
+		reason = ReasonProxyError
+	case errors.Is(err, dynatrace.ErrGetProxy):
+		// raw kube API errors can change between calls and would cause endless reconciles
+		msg = dynatrace.ErrGetProxy.Error()
+		reason = ReasonProxyError
 	}
 
 	tokenErrorCondition := metav1.Condition{
