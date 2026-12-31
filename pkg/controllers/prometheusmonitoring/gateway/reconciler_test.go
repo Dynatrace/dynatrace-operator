@@ -153,7 +153,7 @@ func TestReconcileConfigMap(t *testing.T) {
 
 		helpers.AssertGolden(t, filepath.Join("testdata", "configmap.yaml"), cm)
 
-		expectedHash, err := hasher.GenerateSecureHash(cm.Data[gatewayConfigKey])
+		expectedHash, err := hasher.GenerateHash(cm.Data[gatewayConfigKey])
 		require.NoError(t, err)
 		assert.Equal(t, expectedHash, s.ConfigMapHash)
 	})

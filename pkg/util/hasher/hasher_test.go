@@ -57,6 +57,7 @@ func TestGenerateHash(t *testing.T) {
 			initialHash, err := GenerateHash(c.in)
 			require.NoError(t, err)
 			require.NotEmpty(t, initialHash)
+			assert.Len(t, initialHash, 16)
 
 			rerunHash, err := GenerateHash(c.in)
 			require.NoError(t, err)
@@ -64,61 +65,16 @@ func TestGenerateHash(t *testing.T) {
 			assert.Equal(t, initialHash, rerunHash)
 		})
 	}
-}
 
-func TestGenerateSecureHash(t *testing.T) {
-	type testCase struct {
-		title string
-		in    any
-	}
+	t.Run("different input => different hash", func(t *testing.T) {
+		hashA, err := GenerateHash("password123")
+		require.NoError(t, err)
 
-	cases := []testCase{
-		{
-			title: "nil",
-			in:    nil,
-		},
-		{
-			title: "empty",
-			in:    "",
-		},
-		{
-			title: "int",
-			in:    1,
-		},
-		{
-			title: "string",
-			in:    "password123",
-		},
-		{
-			title: "[]string",
-			in:    []string{"password123", "password321"},
-		},
-		{
-			title: "map[string][]byte",
-			in:    map[string][]byte{"tokenField": []byte("password321")},
-		},
-		{
-			title: "PodTemplate",
-			in: corev1.PodTemplate{
-				Name:     "my-pod",
-				Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "my-container"}}}},
-			},
-		},
-	}
+		hashB, err := GenerateHash("password124")
+		require.NoError(t, err)
 
-	for _, c := range cases {
-		t.Run(c.title, func(t *testing.T) {
-			initialHash, err := GenerateSecureHash(c.in)
-			require.NoError(t, err)
-			require.NotEmpty(t, initialHash)
-			assert.Len(t, initialHash, 16)
-
-			rerunHash, err := GenerateSecureHash(c.in)
-			require.NoError(t, err)
-
-			assert.Equal(t, initialHash, rerunHash)
-		})
-	}
+		assert.NotEqual(t, hashA, hashB)
+	})
 }
 
 func TestIsDifferent(t *testing.T) {

@@ -884,7 +884,7 @@ func TestGetActiveGateTLSCertHash(t *testing.T) {
 		hash, err := r.getActiveGateTLSCertHash(t.Context(), dk)
 		require.NoError(t, err)
 
-		expectedHash, err := hasher.GenerateSecureHash(certData)
+		expectedHash, err := hasher.GenerateHash(certData)
 		require.NoError(t, err)
 		assert.Equal(t, expectedHash, hash)
 	})
@@ -963,7 +963,7 @@ func TestGetTrustedCAsHash(t *testing.T) {
 		hash, err := r.getTrustedCAsHash(t.Context(), dk)
 		require.NoError(t, err)
 
-		expectedHash, err := hasher.GenerateSecureHash([]byte(caData))
+		expectedHash, err := hasher.GenerateHash([]byte(caData))
 		require.NoError(t, err)
 		assert.Equal(t, expectedHash, hash)
 	})

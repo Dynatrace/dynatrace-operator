@@ -258,7 +258,7 @@ func TestReconcileProxyValueFrom(t *testing.T) {
 
 func TestReconcileProxyURLHash(t *testing.T) {
 	proxyURL := buildProxyURL(proxyHTTPScheme, proxyUsername, proxyPassword, proxyHost, proxyPort)
-	expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+	expectedHash, err := hasher.GenerateHash(proxyURL)
 	require.NoError(t, err)
 
 	t.Run("sets hash from proxy Value", func(t *testing.T) {

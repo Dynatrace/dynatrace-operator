@@ -236,7 +236,7 @@ func (r *Reconciler) calculateActiveGateTLSSecretHash(ctx context.Context, dk *d
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(certData)
+	hash, err := hasher.GenerateHash(certData)
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash ActiveGate TLS secret")
 	}
@@ -262,7 +262,7 @@ func (r *Reconciler) calculateTrustedCAsHash(ctx context.Context, dk *dynakube.D
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(trustedCAs)
+	hash, err := hasher.GenerateHash(trustedCAs)
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash trusted CAs")
 	}
@@ -281,7 +281,7 @@ func (r *Reconciler) calculateSecretHash(ctx context.Context, secretName string,
 		return "", err
 	}
 
-	tlsSecretHash, err := hasher.GenerateSecureHash(tlsSecret.Data)
+	tlsSecretHash, err := hasher.GenerateHash(tlsSecret.Data)
 	if err != nil {
 		return "", err
 	}
@@ -300,7 +300,7 @@ func (r *Reconciler) calculateConfigMapHash(ctx context.Context, configMapName s
 		return "", err
 	}
 
-	configConfigMaptHash, err := hasher.GenerateSecureHash(configConfigMap.Data)
+	configConfigMaptHash, err := hasher.GenerateHash(configConfigMap.Data)
 	if err != nil {
 		return "", err
 	}
@@ -316,7 +316,7 @@ func (r *Reconciler) calculateDataIngestTokenHash(ctx context.Context, dk *dynak
 		return "", err
 	}
 
-	return hasher.GenerateSecureHash(tokens.DataIngestToken().Value)
+	return hasher.GenerateHash(tokens.DataIngestToken().Value)
 }
 
 func (r *Reconciler) checkDataIngestTokenExists(ctx context.Context, dk *dynakube.DynaKube) bool {

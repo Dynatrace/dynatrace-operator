@@ -861,7 +861,7 @@ func TestReconcileProxy(t *testing.T) {
 	t.Run("annotation holds the hash of the proxy", func(t *testing.T) {
 		const proxyURL = "http://proxy:3128"
 
-		expectedHash, err := hasher.GenerateSecureHash(proxyURL)
+		expectedHash, err := hasher.GenerateHash(proxyURL)
 		require.NoError(t, err)
 
 		dk := newTestDynaKube()

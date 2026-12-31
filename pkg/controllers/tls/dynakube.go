@@ -48,7 +48,7 @@ func VerifyCA(ctx context.Context, clt client.Client, dk *dynakube.DynaKube) err
 
 	switch {
 	case err == nil:
-		hash, hashErr := hasher.GenerateSecureHash(string(ca.CertPEM))
+		hash, hashErr := hasher.GenerateHash(string(ca.CertPEM))
 		if hashErr != nil {
 			return hashErr
 		}

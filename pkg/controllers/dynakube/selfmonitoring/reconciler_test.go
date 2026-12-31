@@ -316,7 +316,7 @@ func TestReconcileConfigMap(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, trustedCAs)
 
-		expected, err := hasher.GenerateSecureHash([]any{cm.Data[configKey], trustedCAs})
+		expected, err := hasher.GenerateHash([]any{cm.Data[configKey], trustedCAs})
 		require.NoError(t, err)
 		assert.Equal(t, expected, s.ConfigMapHash)
 	})

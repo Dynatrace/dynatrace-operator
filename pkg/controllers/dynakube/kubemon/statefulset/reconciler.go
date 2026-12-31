@@ -647,7 +647,7 @@ func (r *Reconciler) getCustomPropertiesHash(ctx context.Context, dk *dynakube.D
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(string(data))
+	hash, err := hasher.GenerateHash(string(data))
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash custom properties")
 	}
@@ -709,7 +709,7 @@ func (r *Reconciler) getDeploymentPropertiesHash(ctx context.Context, dk *dynaku
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(string(data))
+	hash, err := hasher.GenerateHash(string(data))
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash deployment properties secret")
 	}
@@ -746,7 +746,7 @@ func (r *Reconciler) getTLSSecretHash(ctx context.Context, dk *dynakube.DynaKube
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(secret.Data)
+	hash, err := hasher.GenerateHash(secret.Data)
 	if err != nil {
 		return "", errors.Wrap(err, "failed to hash TLS secret")
 	}
@@ -768,7 +768,7 @@ func (r *Reconciler) getTrustedCAsHash(ctx context.Context, dk *dynakube.DynaKub
 		return "", nil
 	}
 
-	hash, err := hasher.GenerateSecureHash(trustedCAs)
+	hash, err := hasher.GenerateHash(trustedCAs)
 	if err != nil {
 		return "", errors.Wrap(err, "can't hash trusted CAs")
 	}

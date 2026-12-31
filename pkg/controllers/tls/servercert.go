@@ -234,7 +234,7 @@ func sortedUsages(usages []x509.ExtKeyUsage) []x509.ExtKeyUsage {
 
 // computeHash computes the hash of the tls.crt and ca.crt entries of the given Secret data.
 func computeHash(data map[string][]byte) (string, error) {
-	return hasher.GenerateSecureHash(map[string]string{
+	return hasher.GenerateHash(map[string]string{
 		corev1.TLSCertKey: string(data[corev1.TLSCertKey]),
 		CAKey:             string(data[CAKey]),
 	})
