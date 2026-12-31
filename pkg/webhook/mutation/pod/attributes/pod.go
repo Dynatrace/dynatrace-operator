@@ -6,6 +6,7 @@ package attributes
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/Dynatrace/dynatrace-bootstrapper/cmd/k8sinit/configure/attributes/pod"
 	"github.com/Dynatrace/dynatrace-operator/pkg/logd"
@@ -115,6 +116,25 @@ func (attrs *Pod) GetPodEnvVars() []corev1.EnvVar {
 
 func (attrs *Pod) Convert(c convertFunc, containerAttrs ...Container) []string {
 	combined := attrs.combineAll(containerAttrs...)
+
+	return convert(combined, c)
+}
+
+// ConvertWithEncodedValues works like Convert, but applies encode to every value except the
+// custom ones (e.g. a pre-existing OTEL_RESOURCE_ATTRIBUTES env var), which are already encoded
+// and are passed through unchanged. Custom values keep the highest precedence.
+func (attrs *Pod) ConvertWithEncodedValues(encode func(string) string, c convertFunc, containerAttrs ...Container) []string {
+	combinationCase := caseAll &^ withCustom
+	if attrs.useDeprecated {
+		combinationCase |= withDeprecated
+	}
+
+	combined := attrs.combine(combinationCase, flattenContainerAttrs(containerAttrs))
+	for key, value := range combined {
+		combined[key] = encode(value)
+	}
+
+	maps.Copy(combined, attrs.custom)
 
 	return convert(combined, c)
 }

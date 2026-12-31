@@ -107,14 +107,13 @@ func (m *Mutator) addResourceAttributes(podAttrs *attributes.Pod, c *corev1.Cont
 
 	mutated := false
 
-	// podAttrs also contains custom attributes (annotations, rules, ..) which take precedence
-	kvPairs := podAttrs.Convert(func(k, v string) string {
+	// podAttrs also contains custom attributes (annotations, rules, ..) which take precedence.
+	// Their values are encoded; the existing env values are already encoded and passed through as is.
+	kvPairs := podAttrs.ConvertWithEncodedValues(sanitizeValue, func(k, v string) string {
 		// avoid having key= in the OTEL_RESOURCE_ATTRIBUTES env var
 		if k == "" || v == "" {
 			return ""
 		}
-
-		v = sanitizeValue(v)
 
 		// resource attributes will be changed (==mutated) if new entries are added
 		if _, found := existingResourceAttrs[k]; !found {

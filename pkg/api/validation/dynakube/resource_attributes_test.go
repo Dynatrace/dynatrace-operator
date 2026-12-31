@@ -213,13 +213,74 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 			expectEmpty: false,
 		},
 		{
-			name:        "value with spaces is invalid (label value constraint)",
-			attrs:       map[string]string{"team": "my platform"},
+			name: "customer example values are valid",
+			attrs: map[string]string{
+				"dt.security_context": `v2\test\custom\resource`,
+				"foobar":              "v2/confidential/team/team-1/environment-6",
+				"foofoobarbar":        "aws-euwest2/team_1",
+				"quoted":              `Hello my "foobar" friend`,
+				"backslashes":         `Here\are\some\bits`,
+			},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with special printable ASCII characters is valid",
+			attrs:       map[string]string{"team": ` !"#%&'()*+-./:;<>?@[\]^_{|}~`},
+			expectEmpty: true,
+		},
+		{
+			name:        "empty value is valid",
+			attrs:       map[string]string{"team": ""},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with exactly 255 chars is valid",
+			attrs:       map[string]string{"team": strings.Repeat("a", 255)},
+			expectEmpty: true,
+		},
+		{
+			name:        "value with comma is invalid",
+			attrs:       map[string]string{"team": "a,b"},
 			expectEmpty: false,
 		},
 		{
-			name:        "value longer than 63 chars is invalid",
-			attrs:       map[string]string{"team": strings.Repeat("a", 64)},
+			name:        "value with equals sign is invalid",
+			attrs:       map[string]string{"team": "a=b"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with kubelet env var reference is invalid",
+			attrs:       map[string]string{"team": "n-$(K8S_NODE_NAME)"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with collector env var reference is invalid",
+			attrs:       map[string]string{"team": "h-${env:HOSTNAME}"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with plain dollar sign is invalid",
+			attrs:       map[string]string{"team": "price-$5"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with newline is invalid",
+			attrs:       map[string]string{"team": "a\nb"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with tab is invalid",
+			attrs:       map[string]string{"team": "a\tb"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value with non-ASCII character is invalid",
+			attrs:       map[string]string{"team": "plattform-ä"},
+			expectEmpty: false,
+		},
+		{
+			name:        "value longer than 255 chars is invalid",
+			attrs:       map[string]string{"team": strings.Repeat("a", 256)},
 			expectEmpty: false,
 		},
 		{
@@ -241,7 +302,52 @@ func TestValidateResourceAttributeMap(t *testing.T) {
 	}
 }
 
+func TestValidateResourceAttributeValue(t *testing.T) {
+	tests := []struct {
+		name     string
+		value    string
+		expected []string
+	}{
+		{name: "valid value", value: `v2\test "x"`, expected: nil},
+		{name: "too long", value: strings.Repeat("a", 256), expected: []string{"must be no more than 255 characters"}},
+		{name: "comma", value: "a,b", expected: []string{`must not contain ',' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "dollar", value: "a$(FOO)b$$", expected: []string{`must not contain '$' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "each invalid char reported once", value: "a=b=c\n", expected: []string{`must not contain '=' '\n' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "non-ASCII", value: "ä", expected: []string{`must not contain 'ä' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{name: "null byte", value: "a\x00", expected: []string{`must not contain '\x00' (allowed are printable ASCII characters except ',', '=' and '$')`}},
+		{
+			name:  "length and characters are both reported",
+			value: strings.Repeat("a", 255) + ",",
+			expected: []string{
+				"must be no more than 255 characters",
+				`must not contain ',' (allowed are printable ASCII characters except ',', '=' and '$')`,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, validateResourceAttributeValue(tt.value))
+		})
+	}
+}
+
 func TestResourceAttributesSyntaxValidation(t *testing.T) {
+	t.Run("customer example values are accepted", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL: testAPIURL,
+				ResourceAttributes: map[string]string{
+					"dt.security_context": `v2\test\custom\resource`,
+					"foobar":              "v2/confidential/team/team-1/environment-6",
+					"foofoobarbar":        "aws-euwest2/team_1",
+				},
+			},
+		}
+		assertAllowedWithoutWarnings(t, dk)
+	})
+
 	t.Run("valid global attributes are accepted", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			ObjectMeta: defaultDynakubeObjectMeta,
@@ -269,7 +375,7 @@ func TestResourceAttributesSyntaxValidation(t *testing.T) {
 			ObjectMeta: defaultDynakubeObjectMeta,
 			Spec: dynakube.DynaKubeSpec{
 				APIURL:             testAPIURL,
-				ResourceAttributes: map[string]string{"team": "my platform"},
+				ResourceAttributes: map[string]string{"team": "a,b"},
 			},
 		}
 		assertDenied(t, []string{"spec.resourceAttributes contains invalid entries"}, dk)
@@ -296,11 +402,34 @@ func TestResourceAttributesSyntaxValidation(t *testing.T) {
 			Spec: dynakube.DynaKubeSpec{
 				APIURL: testAPIURL,
 				OTLPExporterConfiguration: &otlp.ExporterConfigurationSpec{
-					AdditionalResourceAttributes: map[string]string{"team": "my platform"},
+					AdditionalResourceAttributes: map[string]string{"team": "a,b"},
 				},
 			},
 		}
 		assertDenied(t, []string{"spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid entries"}, dk)
+	})
+
+	t.Run("'$' in global and component attribute values is denied", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"node": "n-$(K8S_NODE_NAME)"},
+				OneAgent: oneagent.Spec{
+					ApplicationMonitoring: &oneagent.ApplicationMonitoringSpec{
+						AdditionalResourceAttributes: map[string]string{"host": "h-${env:HOSTNAME}"},
+					},
+				},
+				OTLPExporterConfiguration: &otlp.ExporterConfigurationSpec{
+					AdditionalResourceAttributes: map[string]string{"cost": "$5"},
+				},
+			},
+		}
+		assertDenied(t, []string{
+			"spec.resourceAttributes contains invalid entries",
+			"spec.oneAgent.*.additionalResourceAttributes contains invalid entries",
+			"spec.otlpExporterConfiguration.additionalResourceAttributes contains invalid entries",
+		}, dk)
 	})
 
 	t.Run("no component additional attributes configured - invalid global does not bleed into component error", func(t *testing.T) {
@@ -343,6 +472,42 @@ func TestResourceAttributesSanitizationValidation(t *testing.T) {
 		assert.Len(t, warnings, 1)
 		assert.Contains(t, warnings[0], `"foo/bar" will be renamed to "foo_bar"`)
 		assert.Contains(t, warnings[0], "spec.resourceAttributes")
+	})
+
+	t.Run("global key with uppercase letters is accepted unchanged", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"My.Key": "val"},
+			},
+		}
+		assertAllowedWithoutWarnings(t, dk)
+	})
+
+	t.Run("global key with uppercase letters and slash keeps its case in the rename warning", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"foo/Bar": "val"},
+			},
+		}
+		warnings, err := assertAllowed(t, dk)
+		require.NoError(t, err)
+		assert.Len(t, warnings, 1)
+		assert.Contains(t, warnings[0], `"foo/Bar" will be renamed to "foo_Bar"`)
+	})
+
+	t.Run("global keys that differ only in case are distinct keys", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			ObjectMeta: defaultDynakubeObjectMeta,
+			Spec: dynakube.DynaKubeSpec{
+				APIURL:             testAPIURL,
+				ResourceAttributes: map[string]string{"Team": "v1", "team": "v2"},
+			},
+		}
+		assertAllowedWithoutWarnings(t, dk)
 	})
 
 	t.Run("global key that sanitizes to empty string is an error", func(t *testing.T) {

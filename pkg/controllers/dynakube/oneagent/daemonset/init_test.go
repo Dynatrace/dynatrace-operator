@@ -259,6 +259,38 @@ func TestInitContainerArguments(t *testing.T) {
 		assert.Contains(t, attributes, "env=production")
 	})
 
+	t.Run("keeps key case", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Spec: dynakube.DynaKubeSpec{
+				ResourceAttributes: map[string]string{"My.Key": "Value"},
+				OneAgent:           oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
+			},
+			Status: baseStatus,
+		}
+		dsBuilder := builder{dk: dk}
+		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
+		assert.Contains(t, attributes, "My.Key=Value")
+	})
+
+	t.Run("customer example values are passed on unchanged", func(t *testing.T) {
+		dk := &dynakube.DynaKube{
+			Spec: dynakube.DynaKubeSpec{
+				ResourceAttributes: map[string]string{
+					"dt.security_context": `v2\test\custom\resource`,
+					"foobar":              "v2/confidential/team/team-1/environment-6",
+					"quoted":              `Hello my "foobar" friend`,
+				},
+				OneAgent: oneagent.Spec{HostMonitoring: &oneagent.HostInjectSpec{}},
+			},
+			Status: baseStatus,
+		}
+		dsBuilder := builder{dk: dk}
+		attributes := strings.Split(dsBuilder.initContainerArguments()[4], ",")
+		assert.Contains(t, attributes, `dt.security_context=v2\test\custom\resource`)
+		assert.Contains(t, attributes, "foobar=v2/confidential/team/team-1/environment-6")
+		assert.Contains(t, attributes, `quoted=Hello my "foobar" friend`)
+	})
+
 	t.Run("sanitizes newline in key", func(t *testing.T) {
 		dk := &dynakube.DynaKube{
 			Spec: dynakube.DynaKubeSpec{

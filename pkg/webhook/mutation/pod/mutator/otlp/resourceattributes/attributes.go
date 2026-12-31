@@ -34,21 +34,17 @@ func NewAttributesFromEnv(envs []corev1.EnvVar, name string) (map[string]string,
 
 // sanitizeValue percent-encodes value for use in OTEL_RESOURCE_ATTRIBUTES, except for the
 // small set of operator-injected env refs that the kubelet must expand at pod startup.
+// The value is raw text and is only encoded, never decoded: a literal "%41" is written as
+// "%2541", which the SDK decodes back to "%41".
+// The OTel spec uses percent-encoding (W3C Baggage style), where '+' is a literal character,
+// so a space must be written as "%20". url.QueryEscape writes a space as '+' and a literal '+'
+// as "%2B", so every '+' in its output is a space. '$' stays encoded, so the kubelet does not
+// expand "$(VAR)" references (url.PathEscape would leave '$' raw).
 // See https://opentelemetry.io/docs/specs/otel/resource/sdk/#specifying-resource-information-via-an-environment-variable
 func sanitizeValue(value string) string {
 	if slices.Contains(attributes.SafeEnvRefs, value) {
 		return value
 	}
 
-	// Decode any existing percent-encoding before re-encoding to prevent double-encoding
-	// already-sanitized values (e.g. values from a pre-existing OTEL_RESOURCE_ATTRIBUTES env var).
-	// url.QueryUnescape decodes both %XX sequences and + as space; if the string contains
-	// an invalid percent sequence (e.g. "100%") it returns an error and we fall back to
-	// encoding the raw string directly.
-	decoded, err := url.QueryUnescape(value)
-	if err != nil {
-		return url.QueryEscape(value)
-	}
-
-	return url.QueryEscape(decoded)
+	return strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
 }

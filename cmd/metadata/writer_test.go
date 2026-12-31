@@ -73,6 +73,13 @@ func Test_parseAttributes(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "k8s.cluster.name=test-cluster\n", content)
 	})
+
+	t.Run("keeps spaces, slashes, backslashes and quotes in values", func(t *testing.T) {
+		content, err := parseAttributes(`a=v2\test\custom\resource,b=v2/team/team-1,c=Hello my "foobar" friend`)
+
+		require.NoError(t, err)
+		assert.Equal(t, "a=v2\\test\\custom\\resource\nb=v2/team/team-1\nc=Hello my \"foobar\" friend\n", content)
+	})
 }
 
 func Test_writeMetadataFile(t *testing.T) {
